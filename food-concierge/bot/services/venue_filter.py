@@ -112,6 +112,35 @@ def search_dishes(
     return sorted(result, key=lambda x: (-x["relevance_score"], x.get("distance_km", 0)))
 
 
+def is_venue_valid(venue: dict) -> bool:
+    """Check if venue has minimum data quality for recommendation."""
+    try:
+        dishes = json.loads(venue.get("dishes_json") or "[]")
+    except Exception:
+        dishes = []
+    has_dishes = len(dishes) >= 2
+    has_cta = bool(venue.get("url_2gis") or venue.get("maps_url") or venue.get("url_yandex"))
+    has_address = bool(venue.get("address"))
+    return has_dishes and has_cta and has_address
+
+
+def two_stage_filter(
+    venues: list[dict],
+    user_lat: float,
+    user_lon: float,
+    primary_km: float = 2.0,
+    extended_km: float = 5.0,
+    min_valid: int = 3,
+) -> list[dict]:
+    """Two-stage radius: primary zone first, extend if not enough valid venues."""
+    primary = filter_venues_by_radius(venues, user_lat, user_lon, primary_km)
+    valid_primary = [v for v in primary if is_venue_valid(v)]
+    if len(valid_primary) >= min_valid:
+        return primary
+    extended = filter_venues_by_radius(venues, user_lat, user_lon, extended_km)
+    return extended
+
+
 def format_venues_for_prompt(venues: list[dict]) -> str:
     """Format venues with RAG-selected dishes for Claude context."""
     lines = []

@@ -16,7 +16,7 @@ from bot.db.queries import (
 )
 from bot.services.experiment import get_experiment_variants
 from bot.services.scenario import get_scenario_weights
-from bot.services.venue_filter import detect_dog_request
+from bot.services.venue_filter import detect_dog_request, two_stage_filter, is_venue_valid
 from bot.services.ranking import rank_venues, ScoredVenue
 from bot.services.confidence import calculate_confidence
 from bot.services.composer import compose_recommendations, RecommendationCard
@@ -103,6 +103,25 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     food_query = context.user_data.get("food_query", "посоветуй что поесть")
     restrictions = json.loads(user.get("restrictions") or "[]")
 
+    # 2b. Two-stage radius filter: extend from primary to 5 km if not enough valid venues
+    nearby_venues = two_stage_filter(all_venues, lat, lon, primary_km=config.VENUE_RADIUS_KM, extended_km=5.0)
+    valid = [v for v in nearby_venues if is_venue_valid(v)]
+
+    if not valid:
+        await log_event("empty_response", user_id=user["id"], payload={"query": food_query, "lat": lat, "lon": lon})
+        fallback_markup = ReplyKeyboardMarkup(
+            [["Без лимита бюджета"], ["Любая кухня"]],
+            resize_keyboard=True,
+            one_time_keyboard=True,
+        )
+        await update.message.reply_text(
+            "Рядом не нашлось сильных вариантов под твой запрос.\n\nПопробуй упростить запрос или нажми кнопку ниже.",
+            reply_markup=fallback_markup,
+        )
+        return ConversationHandler.END
+
+    degraded = len(valid) < 3
+
     # 3. Get user affinities
     affinities_list = await get_user_affinities(user["id"])
     affinities = {a["venue_id"]: a for a in affinities_list}
@@ -116,7 +135,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # 4. RANK venues (deterministic scoring)
     context_flags = {"dog_friendly": detect_dog_request(food_query), "experiments": experiment_variants}
     scored = rank_venues(
-        venues=all_venues,
+        venues=nearby_venues,
         user_lat=lat, user_lon=lon,
         user=user,
         query=food_query,
@@ -251,6 +270,14 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         ]
     ])
     await update.message.reply_text(response_text, reply_markup=keyboard)
+
+    # Degraded-response notice
+    if degraded:
+        await log_event("degraded_response", user_id=user["id"], payload={"valid_count": len(valid), "query": food_query})
+        await update.message.reply_text(
+            f"Нашёл только {len(valid)} подходящих мест. Для большего выбора попробуй другой запрос."
+        )
+
     return ConversationHandler.END
 
 
