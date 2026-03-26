@@ -3,6 +3,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, CallbackQueryHandler
 from bot.db.queries import get_user_by_platform, save_rich_feedback
 from bot.services.learning import process_feedback
+from bot.db.events import log_event
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,12 @@ async def handle_feedback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Save positive feedback
         await save_rich_feedback(user["id"], venue_name, 1, food_query, feedback_type="positive")
         await process_feedback(user["id"], venue_name, rating=1, matched_dishes=matched_dishes)
+        await log_event(
+            "feedback_submitted",
+            user_id=user["id"],
+            venue_id=None,
+            payload={"rating": 1, "venue_name": venue_name},
+        )
 
         # Ask follow-up
         keyboard = InlineKeyboardMarkup([
@@ -77,6 +84,12 @@ async def handle_feedback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reason = NEGATIVE_REASONS.get(data, data)
         await save_rich_feedback(user["id"], venue_name, -1, food_query, feedback_type="negative", detail=reason)
         await process_feedback(user["id"], venue_name, rating=-1, matched_dishes=matched_dishes)
+        await log_event(
+            "feedback_submitted",
+            user_id=user["id"],
+            venue_id=None,
+            payload={"rating": -1, "venue_name": venue_name, "reason": reason},
+        )
         await query.edit_message_reply_markup(reply_markup=None)
         await query.message.reply_text(f"Понял — {reason.lower()}. Учту в следующий раз!")
 
