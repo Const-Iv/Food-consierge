@@ -32,9 +32,12 @@ CREATE TABLE IF NOT EXISTS venues (
     avg_check   INTEGER,
     phone       TEXT,
     maps_url    TEXT,
+    yandex_maps_url TEXT,
+    venue_type  TEXT,                 -- restaurant/cafe/bar/fastfood/delivery/darkstore/bakery/canteen
     dishes_json     TEXT,
+    tags_json       TEXT DEFAULT '{}', -- JSON: {delivery, takeaway, dine_in, wifi, reservations, ...}
+    menu_source_url TEXT,
     menu_photos_json TEXT,            -- JSON array of 2GIS photo URLs for manual/bot use
-    tags            TEXT,             -- JSON array: ["dog_friendly", "outdoor", "quiet"]
     rating_2gis     REAL,             -- e.g. 4.7
     rating_yandex   REAL,
     url_2gis        TEXT,             -- direct link to 2GIS reviews page
@@ -196,4 +199,17 @@ CREATE TABLE IF NOT EXISTS saved_recommendations (
 
 MIGRATIONS_SQL = [
     "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'user'",
+    "ALTER TABLE venues ADD COLUMN yandex_maps_url TEXT",
+    "ALTER TABLE venues ADD COLUMN venue_type TEXT",
+    "ALTER TABLE venues ADD COLUMN tags_json TEXT DEFAULT '{}'",
+    "ALTER TABLE venues ADD COLUMN menu_source_url TEXT",
+    "ALTER TABLE users ADD COLUMN spice_tolerance TEXT",
+    "ALTER TABLE users ADD COLUMN health_goal TEXT",
+    "ALTER TABLE users ADD COLUMN service_pref TEXT",
+    "ALTER TABLE users ADD COLUMN profile_questions_asked INTEGER DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN discovery_pref TEXT DEFAULT 'balanced'",
+    "ALTER TABLE users ADD COLUMN safe_mode INTEGER DEFAULT 0",
+    "ALTER TABLE feedback_events ADD COLUMN feedback_type TEXT",
+    "ALTER TABLE feedback_events ADD COLUMN detail TEXT",
+    "CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY AUTOINCREMENT, reported_by INTEGER REFERENCES users(id), request_id INTEGER REFERENCES recommendation_requests(id), tag TEXT NOT NULL, description TEXT, status TEXT DEFAULT 'open', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
 ]

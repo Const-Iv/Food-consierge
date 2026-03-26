@@ -531,3 +531,103 @@ async def get_user_top_venues(user_id: int, limit: int = 3) -> list[dict]:
             (user_id, limit),
         ) as cursor:
             return [dict(r) for r in await cursor.fetchall()]
+
+
+async def save_rich_feedback(user_id: int, venue_name: str, rating: int, request_text: str, feedback_type: str | None = None, detail: str | None = None):
+    """Save rich feedback with type and detail."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT INTO feedback_events (user_id, venue_name, rating, request_text, feedback_type, detail) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, venue_name, rating, request_text, feedback_type, detail),
+        )
+        await db.commit()
+
+
+# ── Progressive Profiling ──────────────────────────────────────
+
+
+async def get_user_request_count(user_id: int) -> int:
+    """Count total recommendation requests for a user."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT COUNT(*) FROM recommendation_requests WHERE user_id = ?", (user_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+            return row[0]
+
+
+# ── Metrics & Incidents ──────────────────────────────────────────
+
+
+async def get_cohort_metrics() -> dict:
+    """Get metrics broken down by time-of-day cohort."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        metrics = {}
+        # Total requests by hour bucket
+        async with db.execute(
+            "SELECT "
+            "  CASE "
+            "    WHEN CAST(strftime('%H', created_at) AS INTEGER) BETWEEN 6 AND 11 THEN 'morning' "
+            "    WHEN CAST(strftime('%H', created_at) AS INTEGER) BETWEEN 12 AND 16 THEN 'lunch' "
+            "    WHEN CAST(strftime('%H', created_at) AS INTEGER) BETWEEN 17 AND 21 THEN 'dinner' "
+            "    ELSE 'night' "
+            "  END as cohort, COUNT(*) as cnt "
+            "FROM recommendation_requests GROUP BY cohort"
+        ) as cursor:
+            metrics["requests_by_time"] = {row[0]: row[1] for row in await cursor.fetchall()}
+
+        # Feedback by rating
+        async with db.execute(
+            "SELECT rating, COUNT(*) FROM feedback_events GROUP BY rating"
+        ) as cursor:
+            metrics["feedback"] = {row[0]: row[1] for row in await cursor.fetchall()}
+
+        # Avg latency
+        async with db.execute(
+            "SELECT AVG(latency_ms) FROM recommendation_responses WHERE latency_ms IS NOT NULL"
+        ) as cursor:
+            row = await cursor.fetchone()
+            metrics["avg_latency_ms"] = round(row[0]) if row[0] else 0
+
+        # Active users (made request in last 7 days)
+        async with db.execute(
+            "SELECT COUNT(DISTINCT user_id) FROM recommendation_requests "
+            "WHERE created_at > datetime('now', '-7 days')"
+        ) as cursor:
+            metrics["wau"] = (await cursor.fetchone())[0]
+
+        # Total favorites
+        async with db.execute("SELECT COUNT(*) FROM saved_recommendations") as cursor:
+            metrics["total_favorites"] = (await cursor.fetchone())[0]
+
+        return metrics
+
+
+async def create_incident(reported_by: int, request_id: int | None, tag: str, description: str) -> int:
+    """Create an incident report."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        cursor = await db.execute(
+            "INSERT INTO incidents (reported_by, request_id, tag, description) VALUES (?, ?, ?, ?)",
+            (reported_by, request_id, tag, description),
+        )
+        await db.commit()
+        return cursor.lastrowid
+
+
+async def get_open_incidents(limit: int = 10) -> list[dict]:
+    """Get open incidents."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM incidents WHERE status = 'open' ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ) as cursor:
+            return [dict(r) for r in await cursor.fetchall()]
+
+
+async def close_incident(incident_id: int):
+    """Close an incident."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("UPDATE incidents SET status = 'closed' WHERE id = ?", (incident_id,))
+        await db.commit()

@@ -13,6 +13,9 @@ from bot.handlers.recommend import get_recommend_handler, handle_menu_command
 from bot.handlers.feedback import get_feedback_handler
 from bot.handlers.admin import get_admin_handlers
 from bot.handlers.history import get_history_handlers
+from bot.handlers.safemode import get_safemode_handler
+from bot.handlers.discovery import get_discovery_handlers
+from bot.handlers.profile import handle_profile_command
 from bot.services.notifications import send_proactive_notifications
 import config
 
@@ -68,6 +71,10 @@ def main():
     app.add_handler(get_feedback_handler())
     for handler in get_history_handlers():
         app.add_handler(handler)
+    app.add_handler(get_safemode_handler())
+    for handler in get_discovery_handlers():
+        app.add_handler(handler)
+    app.add_handler(CommandHandler("profile", handle_profile_command))
     app.add_handler(CommandHandler("menu", handle_menu_command))
     app.add_handler(get_recommend_handler())
 
