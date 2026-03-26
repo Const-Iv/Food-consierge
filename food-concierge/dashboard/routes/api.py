@@ -1,0 +1,177 @@
+"""
+WebApp JSON API endpoints for the Telegram Mini App.
+
+Auth: X-Telegram-User-Id header (MVP simple auth).
+"""
+
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel
+
+from bot.db.queries import (
+    get_user_by_platform,
+    get_user_history,
+    save_feedback,
+)
+from bot.db.events import log_event
+from bot.services.affinity import update_affinity_from_visit
+
+router = APIRouter(prefix="/api", tags=["webapp"])
+
+
+# ── Helpers ──────────────────────────────────────────────────────
+
+
+async def _get_user(telegram_user_id: str) -> dict:
+    """Resolve Telegram user ID to internal user. Raises 404 if not found."""
+    user = await get_user_by_platform("telegram", telegram_user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+def _require_tg_header(x_telegram_user_id: str | None) -> str:
+    if not x_telegram_user_id:
+        raise HTTPException(status_code=401, detail="X-Telegram-User-Id header required")
+    return x_telegram_user_id
+
+
+# ── Request / Response models ────────────────────────────────────
+
+
+class RecommendRequest(BaseModel):
+    lat: float | None = None
+    lon: float | None = None
+    query: str = ""
+
+
+class FeedbackRequest(BaseModel):
+    venue_name: str
+    rating: int
+    comment: str = ""
+
+
+class VisitConfirmRequest(BaseModel):
+    venue_id: int
+    recommendation_id: int | None = None
+
+
+# ── Endpoints ────────────────────────────────────────────────────
+
+
+@router.post("/recommend")
+async def recommend(
+    body: RecommendRequest,
+    x_telegram_user_id: str | None = Header(None),
+):
+    """
+    Get a food recommendation. Mirrors the bot pipeline but returns JSON.
+    """
+    tg_id = _require_tg_header(x_telegram_user_id)
+    user = await _get_user(tg_id)
+
+    # Import here to avoid circular imports at module level
+    from bot.services.venue_filter import two_stage_filter, format_venues_for_prompt
+    from bot.services.prompt_builder import build_system_prompt, build_user_context
+    from bot.services.claude_client import get_recommendation
+
+    # Filter venues
+    venues = await two_stage_filter(
+        lat=body.lat,
+        lon=body.lon,
+        query=body.query,
+        user_id=user["id"],
+    )
+
+    if not venues:
+        return {"text": "К сожалению, подходящих заведений не найдено. Попробуйте другой запрос.", "venues": []}
+
+    # Build prompt
+    venue_text = format_venues_for_prompt(venues)
+    system_prompt = build_system_prompt()
+    user_context = await build_user_context(user["id"])
+    user_message = f"{body.query}\n\n{user_context}\n\nДоступные заведения:\n{venue_text}"
+
+    # Get recommendation
+    result = await get_recommendation(system_prompt, user_message)
+
+    await log_event("webapp_recommendation", user_id=user["id"], platform="webapp")
+
+    return {
+        "text": result,
+        "venues": [
+            {"name": v.get("name"), "address": v.get("address"), "cuisine": v.get("cuisine")}
+            for v in venues[:5]
+        ],
+    }
+
+
+@router.get("/profile")
+async def profile(x_telegram_user_id: str | None = Header(None)):
+    """Get user profile."""
+    tg_id = _require_tg_header(x_telegram_user_id)
+    user = await _get_user(tg_id)
+
+    # Strip sensitive fields
+    safe_fields = ["id", "username", "phone", "default_lat", "default_lon",
+                   "budget_pref", "cuisine_pref", "dietary_pref", "onboarding_done"]
+    return {k: user.get(k) for k in safe_fields}
+
+
+@router.get("/history")
+async def history(
+    x_telegram_user_id: str | None = Header(None),
+    limit: int = 10,
+):
+    """Get recommendation history for the user."""
+    tg_id = _require_tg_header(x_telegram_user_id)
+    user = await _get_user(tg_id)
+
+    items = await get_user_history(user["id"], limit=limit)
+    return {"items": items}
+
+
+@router.post("/feedback")
+async def feedback(
+    body: FeedbackRequest,
+    x_telegram_user_id: str | None = Header(None),
+):
+    """Save user feedback about a venue."""
+    tg_id = _require_tg_header(x_telegram_user_id)
+    user = await _get_user(tg_id)
+
+    await save_feedback(
+        user_id=user["id"],
+        venue_name=body.venue_name,
+        rating=body.rating,
+        request_text=body.comment,
+    )
+
+    await log_event(
+        "webapp_feedback",
+        user_id=user["id"],
+        platform="webapp",
+        payload={"venue": body.venue_name, "rating": body.rating},
+    )
+
+    return {"status": "ok"}
+
+
+@router.post("/visit/confirm")
+async def visit_confirm(
+    body: VisitConfirmRequest,
+    x_telegram_user_id: str | None = Header(None),
+):
+    """Confirm a visit and update affinity score."""
+    tg_id = _require_tg_header(x_telegram_user_id)
+    user = await _get_user(tg_id)
+
+    new_score = await update_affinity_from_visit(user["id"], body.venue_id)
+
+    await log_event(
+        "visit_confirmed",
+        user_id=user["id"],
+        venue_id=body.venue_id,
+        platform="webapp",
+    )
+
+    return {"status": "ok", "affinity_score": new_score}

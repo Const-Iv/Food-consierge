@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">KPI Dashboard</h1>
+    <div class="flex items-center space-x-2">
+        <span class="text-sm text-gray-500">Period:</span>
+        <a href="/dashboard?days=7" class="px-3 py-1 rounded text-sm {{ 'bg-amber-800 text-white' if days == 7 else 'bg-gray-200 text-gray-700 hover:bg-gray-300' }}">7d</a>
+        <a href="/dashboard?days=14" class="px-3 py-1 rounded text-sm {{ 'bg-amber-800 text-white' if days == 14 else 'bg-gray-200 text-gray-700 hover:bg-gray-300' }}">14d</a>
+        <a href="/dashboard?days=30" class="px-3 py-1 rounded text-sm {{ 'bg-amber-800 text-white' if days == 30 else 'bg-gray-200 text-gray-700 hover:bg-gray-300' }}">30d</a>
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+    <!-- WAU -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">Weekly Active Users</div>
+        <div class="mt-2 text-3xl font-bold text-gray-900">{{ metrics.wau }}</div>
+        <div class="mt-1 text-sm {{ 'text-green-600' if metrics.wau >= 5 else 'text-red-600' }}">
+            Target: 5+
+        </div>
+    </div>
+
+    <!-- Acceptance Rate -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">Acceptance Rate</div>
+        <div class="mt-2 text-3xl font-bold text-gray-900">{{ "%.1f"|format(metrics.acceptance_rate * 100) }}%</div>
+        <div class="mt-1 text-sm {{ 'text-green-600' if metrics.acceptance_rate >= 0.20 else 'text-red-600' }}">
+            Target: 20%+
+        </div>
+    </div>
+
+    <!-- Venue Selection Rate -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">Venue Selection Rate</div>
+        <div class="mt-2 text-3xl font-bold text-gray-900">{{ "%.1f"|format(metrics.venue_selection_rate * 100) }}%</div>
+        <div class="mt-1 text-sm {{ 'text-green-600' if metrics.venue_selection_rate >= 0.10 else 'text-red-600' }}">
+            Target: 10%+
+        </div>
+    </div>
+
+    <!-- Degraded Rate -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">Degraded Response Rate</div>
+        <div class="mt-2 text-3xl font-bold text-gray-900">{{ "%.1f"|format(metrics.degraded_rate * 100) }}%</div>
+        <div class="mt-1 text-sm {{ 'text-green-600' if metrics.degraded_rate <= 0.05 else 'text-red-600' }}">
+            Target: &lt;5%
+        </div>
+    </div>
+
+    <!-- Positive Fit Rate -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">Positive Fit Rate</div>
+        <div class="mt-2 text-3xl font-bold text-gray-900">{{ "%.1f"|format(metrics.positive_fit_rate * 100) }}%</div>
+        <div class="mt-1 text-sm {{ 'text-green-600' if metrics.positive_fit_rate >= 0.50 else 'text-red-600' }}">
+            Target: 50%+
+        </div>
+    </div>
+
+    <!-- RQI -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">Recommendation Quality Index</div>
+        <div class="mt-2 text-3xl font-bold {{ 'text-green-700' if metrics.rqi >= 0.15 else 'text-red-700' }}">{{ "%.3f"|format(metrics.rqi) }}</div>
+        <div class="mt-1 text-sm {{ 'text-green-600' if metrics.rqi >= 0.15 else 'text-red-600' }}">
+            Target: 0.150+
+        </div>
+    </div>
+</div>
+
+<!-- Ops Summary -->
+<div class="bg-white rounded-lg shadow p-6">
+    <h2 class="text-lg font-semibold text-gray-900 mb-4">Operations Summary</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <span class="text-gray-600">Active Venues</span>
+            <span class="font-bold text-gray-900">{{ venue_count }}</span>
+        </div>
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <span class="text-gray-600">Venues Without Menu</span>
+            <span class="font-bold {{ 'text-red-600' if venues_no_menu_count > 0 else 'text-green-600' }}">{{ venues_no_menu_count }}</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
