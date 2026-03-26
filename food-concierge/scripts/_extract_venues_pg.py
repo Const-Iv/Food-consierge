@@ -90,7 +90,7 @@ async def extract(db_url: str, org_ids: list[int]):
                 categories.append(cat)
                 if not r["name"] or not r["price"]:
                     continue
-                dish = {"name": r["name"], "price": int(r["price"]), "tags": [], "allergens": []}
+                dish = {"name": r["name"], "price": int(r["price"]), "tags": [], "allergens": [], "category": cat}
                 if r["description"]:
                     dish["description"] = r["description"]
                 if r["energy_amount"]:          dish["kcal"]      = round(float(r["energy_amount"]), 1)
