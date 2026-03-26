@@ -93,3 +93,55 @@ async def save_feedback(user_id: int, venue_name: str, rating: int, request_text
             (user_id, venue_name, rating, request_text),
         )
         await db.commit()
+
+
+async def upsert_venue(
+    name: str,
+    address: str,
+    lat: float | None,
+    lon: float | None,
+    cuisine: str | None,
+    avg_check: int | None,
+    phone: str | None,
+    maps_url: str,
+    dishes_json: str,
+) -> int:
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            """
+            INSERT INTO venues (name, address, lat, lon, cuisine, avg_check, phone, maps_url, dishes_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(name, address) DO UPDATE SET
+                lat=excluded.lat,
+                lon=excluded.lon,
+                cuisine=excluded.cuisine,
+                avg_check=excluded.avg_check,
+                phone=excluded.phone,
+                maps_url=excluded.maps_url,
+                dishes_json=excluded.dishes_json
+            """,
+            (name, address, lat, lon, cuisine, avg_check, phone, maps_url, dishes_json),
+        )
+        await db.commit()
+        async with db.execute(
+            "SELECT id FROM venues WHERE name = ? AND address = ?", (name, address)
+        ) as cursor:
+            row = await cursor.fetchone()
+            return row[0]
+
+
+async def get_venues_without_menu() -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM venues WHERE is_active = 1 AND (dishes_json IS NULL OR dishes_json = '[]')"
+        ) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(r) for r in rows]
+
+
+async def get_venue_count() -> int:
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute("SELECT COUNT(*) FROM venues WHERE is_active = 1") as cursor:
+            row = await cursor.fetchone()
+            return row[0]

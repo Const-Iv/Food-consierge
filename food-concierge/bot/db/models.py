@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS venues (
     phone       TEXT,
     maps_url    TEXT,
     dishes_json TEXT,
-    is_active   INTEGER DEFAULT 1
+    is_active   INTEGER DEFAULT 1,
+    UNIQUE(name, address)
 );
 
 CREATE TABLE IF NOT EXISTS feedback_events (
