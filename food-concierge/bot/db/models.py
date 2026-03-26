@@ -216,4 +216,10 @@ MIGRATIONS_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_events_name_time ON events(event_name, event_time)",
     "CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_id, event_time)",
     "CREATE INDEX IF NOT EXISTS idx_events_request ON events(request_id)",
+    "CREATE TABLE IF NOT EXISTS review_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, severity TEXT DEFAULT 'P2', issue_type TEXT NOT NULL, status TEXT DEFAULT 'new', description TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, resolved_at DATETIME)",
+    "CREATE INDEX IF NOT EXISTS idx_review_severity ON review_queue(severity, status)",
+    "ALTER TABLE menus ADD COLUMN freshness_score REAL DEFAULT 1.0",
+    "ALTER TABLE menus ADD COLUMN dish_count INTEGER DEFAULT 0",
+    "ALTER TABLE menus ADD COLUMN checksum TEXT",
+    "CREATE TABLE IF NOT EXISTS menu_diffs (id INTEGER PRIMARY KEY AUTOINCREMENT, venue_id INTEGER NOT NULL, old_menu_id INTEGER, new_menu_id INTEGER NOT NULL, added_json TEXT, removed_json TEXT, changed_json TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
 ]
