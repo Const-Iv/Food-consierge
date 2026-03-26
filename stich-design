@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,700;1,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "surface-dim": "#dedcb1",
+              "background": "#fefccf",
+              "tertiary-container": "#939292",
+              "on-primary-fixed": "#3e0500",
+              "inverse-on-surface": "#f5f3c7",
+              "primary-container": "#e2725b",
+              "on-error": "#ffffff",
+              "on-secondary-fixed-variant": "#5c4300",
+              "surface-container-highest": "#e6e5b9",
+              "secondary-fixed-dim": "#fbbc00",
+              "tertiary-fixed-dim": "#c8c6c6",
+              "on-background": "#1d1d03",
+              "primary-fixed-dim": "#ffb4a5",
+              "surface-container": "#f2f0c4",
+              "surface-container-low": "#f8f6c9",
+              "on-primary-fixed-variant": "#802918",
+              "outline": "#89726d",
+              "outline-variant": "#ddc0ba",
+              "inverse-primary": "#ffb4a5",
+              "on-primary-container": "#5a0d02",
+              "primary-fixed": "#ffdad3",
+              "surface": "#fefccf",
+              "on-secondary-container": "#6d5000",
+              "on-tertiary-fixed": "#1b1c1c",
+              "secondary-fixed": "#ffdfa0",
+              "on-tertiary-container": "#2b2b2b",
+              "secondary": "#795900",
+              "on-surface-variant": "#56423e",
+              "tertiary": "#5f5e5e",
+              "error-container": "#ffdad6",
+              "error": "#ba1a1a",
+              "surface-bright": "#fefccf",
+              "surface-tint": "#9f402d",
+              "surface-container-high": "#eceabe",
+              "primary": "#9f402d",
+              "surface-variant": "#e6e5b9",
+              "secondary-container": "#ffbf00",
+              "tertiary-fixed": "#e4e2e1",
+              "inverse-surface": "#323214",
+              "on-secondary": "#ffffff",
+              "on-surface": "#1d1d03",
+              "on-primary": "#ffffff",
+              "on-error-container": "#93000a",
+              "on-tertiary": "#ffffff",
+              "on-secondary-fixed": "#261a00",
+              "on-tertiary-fixed-variant": "#474747",
+              "surface-container-lowest": "#ffffff"
+            },
+            fontFamily: {
+              "headline": ["Noto Serif"],
+              "body": ["Inter"],
+              "label": ["Inter"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        body { font-family: 'Inter', sans-serif; }
+        h1, h2, h3 { font-family: 'Noto Serif', serif; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen pb-32">
+<!-- TopAppBar -->
+<header class="bg-[#fefccf] dark:bg-stone-950 flex justify-between items-center w-full px-6 py-4 max-w-screen-xl mx-auto sticky top-0 z-50">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#9f402d] dark:text-[#e2725b]" data-icon="location_on">location_on</span>
+<span class="text-on-surface-variant font-medium text-sm">In-office, 1:00 PM</span>
+</div>
+<h1 class="font-['Noto_Serif'] font-bold text-2xl tracking-tight text-[#9f402d] dark:text-[#e2725b]">The Curator</h1>
+<button class="text-[#9f402d] dark:text-[#e2725b] hover:opacity-80 transition-opacity active:scale-95 duration-150">
+<span class="material-symbols-outlined" data-icon="tune">tune</span>
+</button>
+</header>
+<main class="px-6 pt-4 max-w-md mx-auto">
+<!-- Hero Section -->
+<section class="mb-8">
+<h2 class="text-4xl font-bold text-on-background mb-2">Where to Eat Now?</h2>
+<p class="text-on-surface-variant text-lg leading-relaxed">Curated dining recommendations tailored to your schedule and nutrition goals.</p>
+</section>
+<!-- Feed List -->
+<div class="space-y-11">
+<!-- Card 1: The Familiar -->
+<article class="bg-surface-container-low rounded-lg overflow-hidden flex flex-col shadow-[0_8px_32px_rgba(29,29,3,0.04)]">
+<div class="relative h-48">
+<img alt="Healthy grilled chicken salad" class="w-full h-full object-cover" data-alt="Close-up of a vibrant grilled chicken salad with fresh greens, cherry tomatoes, and balsamic glaze on a ceramic plate" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD5NIa7eSTokecnNfnq6Gaqb2_ID6BzXJjOnd4HTe--z0BPz1wZNzMpN0pACoTuYgSpa-Nk8VVlDKuLGkLtEOl4gRT89ZKlzgFgYAZrXkU-K8XZB0XzbIi-icGRXPQJURmJ9vytYpTLHzh1Ph6bGPw3mySw_SyStBgUfAh4UxqFDZtOxtY_2YoSqn1WUBR5NN4rzbor2EG3EGA67l2MmskcPAsKziP2F6Fy3yajBVBLKodL808RJTNGQqKmKG46a7NjfhBbEbVrUg"/>
+<div class="absolute top-4 left-4 flex gap-2">
+<span class="bg-secondary-container text-on-secondary-container text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="verified" style="font-variation-settings: 'FILL' 1;">verified</span> Verified 98%
+                        </span>
+</div>
+</div>
+<div class="p-6">
+<div class="flex justify-between items-start mb-3">
+<div>
+<h3 class="text-2xl font-bold text-on-surface">The Familiar</h3>
+<p class="text-secondary font-semibold">Green Garden • 5 min away • $$</p>
+</div>
+</div>
+<div class="bg-surface-container-highest/40 p-4 rounded-lg mb-4 italic text-on-surface-variant">
+                        "High consistency, satisfies your protein goal today."
+                    </div>
+<div class="space-y-4 mb-6">
+<div class="flex justify-between items-center group">
+<div>
+<p class="font-bold text-on-surface">Grilled Chicken Salad</p>
+<p class="text-xs text-on-surface-variant">$14 • 35g protein • Low Risk</p>
+</div>
+<span class="material-symbols-outlined text-primary" data-icon="add_circle">add_circle</span>
+</div>
+<div class="flex justify-between items-center">
+<div>
+<p class="font-bold text-on-surface">Quinoa Bowl</p>
+<p class="text-xs text-on-surface-variant">$12 • Low carb • High Fiber</p>
+</div>
+<span class="material-symbols-outlined text-primary" data-icon="add_circle">add_circle</span>
+</div>
+</div>
+<button class="w-full py-4 bg-primary text-on-primary font-bold rounded-full shadow-lg hover:opacity-90 transition-opacity active:scale-95 duration-150">
+                        Order Now
+                    </button>
+</div>
+</article>
+<!-- Card 2: The New -->
+<article class="bg-surface-container-low rounded-lg overflow-hidden flex flex-col shadow-[0_8px_32px_rgba(29,29,3,0.04)]">
+<div class="relative h-48">
+<img alt="Exotic lamb tagine" class="w-full h-full object-cover" data-alt="Overhead shot of an authentic lamb tagine in a traditional clay pot with vibrant spices and dried apricots" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUaMgoDoiVOxIBq8hSF9d00zw0lcolx9L2UZmH14GArh61UdLUPlnnuvUx0ZHh11lTtZcXpecbnK0i4PwUE2C8GChHhq20TYajTHJ1Ygc1VfiIcY9jrDD-hGM7uH80RZc8V10O3jF_YYBnBy4Nl_-IurgTijO4aTZ-I9xmLQ5tZLKFFUsmJ-YunGc8LloIurfBm2rlYHPdJLw2jDLEumOB76PQUuKMg78ZgTgJQqy-xz8iw85RXtYUalRWG_eigm4GyyK6qyex5w"/>
+<div class="absolute top-4 left-4">
+<span class="bg-tertiary-fixed text-on-tertiary-fixed-variant text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="query_stats">query_stats</span> Estimated 82%
+                        </span>
+</div>
+</div>
+<div class="p-6">
+<div class="flex justify-between items-start mb-3">
+<div>
+<h3 class="text-2xl font-bold text-on-surface">The New</h3>
+<p class="text-secondary font-semibold">Saffron Bistro • 10 min • $$$</p>
+</div>
+</div>
+<div class="bg-surface-container-highest/40 p-4 rounded-lg mb-4 italic text-on-surface-variant">
+                        "Try something new with high health safety rating."
+                    </div>
+<div class="space-y-4 mb-6">
+<div class="flex justify-between items-center">
+<div>
+<p class="font-bold text-on-surface">Lamb Tagine</p>
+<p class="text-xs text-on-surface-variant">Chef's Special • Nutrient Dense</p>
+</div>
+<span class="material-symbols-outlined text-primary" data-icon="add_circle">add_circle</span>
+</div>
+<div class="flex justify-between items-center">
+<div>
+<p class="font-bold text-on-surface">Roasted Roots</p>
+<p class="text-xs text-on-surface-variant">Vegan • Seasonal Freshness</p>
+</div>
+<span class="material-symbols-outlined text-primary" data-icon="add_circle">add_circle</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<button class="py-4 bg-primary text-on-primary font-bold rounded-full text-center hover:opacity-90 active:scale-95">
+                            Order Now
+                        </button>
+<button class="py-4 border-2 border-primary text-primary font-bold rounded-full text-center active:scale-95">
+                            Directions
+                        </button>
+</div>
+</div>
+</article>
+<!-- Card 3: Quick Pick -->
+<article class="bg-surface-container-low rounded-lg overflow-hidden flex flex-col shadow-[0_8px_32px_rgba(29,29,3,0.04)]">
+<div class="relative h-48">
+<img alt="Quick avocado toast" class="w-full h-full object-cover" data-alt="Stylized avocado toast with poached egg and chili flakes on artisan sourdough bread with bright morning light" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAck38ObWIfyXPFdwWiCsnl81MDNAzvsV0RECYoaYVqduonqw-j1JVH6PYkmWYJaU9VCRQRKZz-6QoeUVr55aDtCCImqpdcW2owu6-ax70W604_AwCYYG22bh20fYaYeAeAmQesEDPq2ubU0TOocejigmayJU2DquKm6EZMpFSnUg546N3NpwG-X78rb7Xg_YCEHmiAFD2lN2RPL97NLB4K9l8gm1xaPUFCWiG2Me-pX5X9SMAXNwntY3Y7bIetNubBXnIA2nkAkQ"/>
+<div class="absolute top-4 left-4">
+<span class="bg-secondary-container/80 backdrop-blur-sm text-on-secondary-container text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="account_tree" style="font-variation-settings: 'FILL' 1;">account_tree</span> Structured 90%
+                        </span>
+</div>
+</div>
+<div class="p-6">
+<div class="flex justify-between items-start mb-3">
+<div>
+<h3 class="text-2xl font-bold text-on-surface">Quick Pick</h3>
+<p class="text-secondary font-semibold">Deli Express • 2 min • $</p>
+</div>
+</div>
+<div class="bg-surface-container-highest/40 p-4 rounded-lg mb-4 italic text-on-surface-variant">
+                        "Meeting in 20 min? This is your fastest safe bet."
+                    </div>
+<div class="space-y-4 mb-6">
+<div class="flex justify-between items-center">
+<div>
+<p class="font-bold text-on-surface">Avocado Toast</p>
+<p class="text-xs text-on-surface-variant">Quick Prep • Healthy Fats</p>
+</div>
+<span class="material-symbols-outlined text-primary" data-icon="add_circle">add_circle</span>
+</div>
+</div>
+<button class="w-full py-4 bg-primary text-on-primary font-bold rounded-full shadow-lg hover:opacity-90 active:scale-95">
+                        Get Directions
+                    </button>
+</div>
+</article>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-8 pb-8 pt-4 bg-[#fefccf]/80 dark:bg-stone-900/80 backdrop-blur-xl shadow-[0_-8px_32px_rgba(29,29,3,0.06)] rounded-t-[3rem]">
+<!-- Home Active -->
+<a class="flex flex-col items-center justify-center bg-[#9f402d] text-[#fefccf] rounded-full px-5 py-2 transition-all duration-300 active:scale-90 tap-highlight-none" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="font-['Inter'] text-[11px] uppercase tracking-widest font-semibold mt-1">Home</span>
+</a>
+<!-- History -->
+<a class="flex flex-col items-center justify-center text-[#9f402d]/60 dark:text-stone-400 px-5 py-2 hover:bg-[#9f402d]/10 dark:hover:bg-white/5 rounded-full transition-all active:scale-90 tap-highlight-none" href="#">
+<span class="material-symbols-outlined" data-icon="history">history</span>
+<span class="font-['Inter'] text-[11px] uppercase tracking-widest font-semibold mt-1">History</span>
+</a>
+<!-- Profile -->
+<a class="flex flex-col items-center justify-center text-[#9f402d]/60 dark:text-stone-400 px-5 py-2 hover:bg-[#9f402d]/10 dark:hover:bg-white/5 rounded-full transition-all active:scale-90 tap-highlight-none" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-['Inter'] text-[11px] uppercase tracking-widest font-semibold mt-1">Profile</span>
+</a>
+</nav>
+</body></html>
