@@ -66,10 +66,17 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await update.message.reply_text("🔍 Ищу адрес...", reply_markup=ReplyKeyboardRemove())
         result = await geocode_address(update.message.text)
         if not result:
-            await update.message.reply_text(
-                "Не нашёл адрес 😔 Попробуй ещё раз или отправь геолокацию."
+            location_button = KeyboardButton("📍 Моя геолокация", request_location=True)
+            reply_markup = ReplyKeyboardMarkup(
+                [[location_button], ["🏠 Я дома"]],
+                resize_keyboard=True,
+                one_time_keyboard=True,
             )
-            return ConversationHandler.END
+            await update.message.reply_text(
+                "Не нашёл адрес 😔 Попробуй написать точнее или отправь геолокацию.",
+                reply_markup=reply_markup,
+            )
+            return WAIT_LOCATION
         lat, lon, _ = result
 
     await update.message.reply_text("🔍 Подбираю варианты рядом...", reply_markup=ReplyKeyboardRemove())
