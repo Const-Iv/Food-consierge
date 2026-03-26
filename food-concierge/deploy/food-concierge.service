@@ -1,0 +1,19 @@
+[Unit]
+Description=Food Concierge Telegram Bot
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/food-concierge
+Environment="TELEGRAM_TOKEN=REPLACE_ME"
+Environment="CLAUDE_PROXY_API_KEY=REPLACE_ME"
+Environment="CLAUDE_PROXY_BASE_URL=https://console.kubn8n.store/api/v1/claude"
+Environment="DB_PATH=/root/food-concierge/data/food_concierge.db"
+Environment="VENUE_RADIUS_KM=2.0"
+ExecStart=/root/food-concierge/venv/bin/python bot/main.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
