@@ -1,5 +1,8 @@
 import json
-from bot.services.venue_filter import haversine_km, filter_venues_by_radius, format_venues_for_prompt
+from bot.services.venue_filter import (
+    haversine_km, filter_venues_by_radius, format_venues_for_prompt,
+    search_dishes, extract_keywords,
+)
 
 
 def test_haversine_same_point():
@@ -7,7 +10,6 @@ def test_haversine_same_point():
 
 
 def test_haversine_known_distance():
-    # Moscow → Saint Petersburg ~633 km
     dist = haversine_km(55.7558, 37.6173, 59.9343, 30.3351)
     assert 620 < dist < 650
 
@@ -43,18 +45,57 @@ def test_filter_venues_skips_missing_coords():
     assert result[0]["name"] == "С координатами"
 
 
+def test_extract_keywords():
+    kws = extract_keywords("хочу бургер с картошкой")
+    assert "бургер" in kws
+    assert "картошкой" in kws
+    assert "хочу" not in kws
+
+
+def test_search_dishes_finds_matching():
+    venues = [
+        {
+            "name": "Кафе",
+            "distance_km": 0.5,
+            "dishes_json": json.dumps([
+                {"name": "Биф-Бургер", "price": 650, "category": "Бургеры"},
+                {"name": "Зелёный чай", "price": 200, "category": "Напитки"},
+            ]),
+        }
+    ]
+    result = search_dishes(venues, "хочу бургер")
+    assert result[0]["matched_dishes"][0]["name"] == "Биф-Бургер"
+    assert result[0]["relevance_score"] > 0
+
+
+def test_search_dishes_ranks_by_relevance():
+    venues = [
+        {
+            "name": "Без бургеров",
+            "distance_km": 0.1,
+            "dishes_json": json.dumps([{"name": "Суши", "price": 500, "category": "Японская"}]),
+        },
+        {
+            "name": "С бургерами",
+            "distance_km": 1.0,
+            "dishes_json": json.dumps([{"name": "Чиз-Бургер", "price": 600, "category": "Бургеры"}]),
+        },
+    ]
+    result = search_dishes(venues, "бургер")
+    assert result[0]["name"] == "С бургерами"
+
+
 def test_format_venues_for_prompt():
     venues = [
         {
             "name": "Тест Кафе",
             "address": "ул. Тестовая, 1",
             "avg_check": 700,
-            "phone": "+7 999",
             "maps_url": "https://maps.example.com",
             "distance_km": 0.5,
-            "dishes_json": json.dumps([
-                {"name": "Блюдо 1", "price": 400, "tags": ["dairy_free"], "allergens": []}
-            ]),
+            "matched_dishes": [
+                {"name": "Блюдо 1", "price": 400, "tags": [], "allergens": []}
+            ],
         }
     ]
     text = format_venues_for_prompt(venues)

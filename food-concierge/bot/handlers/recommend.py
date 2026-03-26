@@ -6,7 +6,7 @@ from telegram.ext import (
     CommandHandler, filters,
 )
 from bot.db.queries import get_user_by_platform, get_venues_all
-from bot.services.venue_filter import filter_venues_by_radius, format_venues_for_prompt, detect_dog_request
+from bot.services.venue_filter import filter_venues_by_radius, format_venues_for_prompt, search_dishes, detect_dog_request
 from bot.services.prompt_builder import build_system_prompt, build_user_context
 from bot.services.claude_client import get_recommendation
 from bot.services.geocoder import geocode_address
@@ -95,14 +95,18 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # Build Claude context
     cuisines = json.loads(user.get("preferred_cuisines") or "[]")
     restrictions = json.loads(user.get("restrictions") or "[]")
-    venues_text = format_venues_for_prompt(nearby[:10])
     food_query = context.user_data.get("food_query", "посоветуй что поесть")
+    budget_max = user.get("budget_max", 2000)
+
+    # RAG: find relevant dishes per venue, re-rank by relevance
+    ranked = search_dishes(nearby[:20], food_query, budget_max=budget_max)
+    venues_text = format_venues_for_prompt(ranked[:5])
 
     user_context = build_user_context(
         cuisines=cuisines,
         restrictions=restrictions,
         budget_min=user.get("budget_min", 0),
-        budget_max=user.get("budget_max", 2000),
+        budget_max=budget_max,
         venues_text=venues_text,
         user_query=food_query,
         context_flags={"dog_friendly": detect_dog_request(food_query)},

@@ -12,7 +12,7 @@ def test_system_prompt_contains_format():
     prompt = build_system_prompt()
     assert "Вариант 1" in prompt
     assert "Вариант 2" in prompt
-    assert "Риск" in prompt
+    assert "бюджет" in prompt.lower()
 
 
 def test_user_context_contains_profile():

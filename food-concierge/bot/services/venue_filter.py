@@ -1,17 +1,25 @@
 import json
 import math
+import re
 
 DOG_KEYWORDS = ["с собакой", "с питомцем", "с псом", "собака", "пёс", "пес", "собак"]
 
+# Words to skip when extracting search keywords
+_STOP_WORDS = {
+    "хочу", "хочется", "дай", "покажи", "найди", "подбери", "что", "нибудь",
+    "поесть", "съесть", "заказать", "купить", "взять", "можно", "какой",
+    "рядом", "сейчас", "сегодня", "быстро", "недорого", "вкусно",
+    "на", "в", "за", "с", "без", "и", "или", "не", "но", "по", "из",
+    "для", "до", "от", "при", "под", "над",
+}
+
 
 def detect_dog_request(query: str) -> bool:
-    """Return True if query mentions bringing a dog."""
     q = query.lower()
     return any(kw in q for kw in DOG_KEYWORDS)
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Distance between two geo points in kilometers."""
     R = 6371.0
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
@@ -23,7 +31,6 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 def filter_venues_by_radius(
     venues: list[dict], user_lat: float, user_lon: float, radius_km: float
 ) -> list[dict]:
-    """Return venues within radius, sorted by distance ascending."""
     result = []
     for v in venues:
         if v.get("lat") is None or v.get("lon") is None:
@@ -34,34 +41,97 @@ def filter_venues_by_radius(
     return sorted(result, key=lambda x: x["distance_km"])
 
 
-def format_venues_for_prompt(venues: list[dict]) -> str:
-    """Format venue list for injection into Claude prompt."""
-    lines = []
+def extract_keywords(query: str) -> list[str]:
+    """Extract meaningful search keywords from user query."""
+    words = re.findall(r"[а-яёА-ЯЁa-zA-Z]+", query.lower())
+    return [w for w in words if len(w) > 2 and w not in _STOP_WORDS]
+
+
+def _score_dish(dish: dict, keywords: list[str], budget_max: int) -> float:
+    name = (dish.get("name") or "").lower()
+    desc = (dish.get("description") or "").lower()
+    category = (dish.get("category") or "").lower()
+    price = dish.get("price") or 0
+
+    score = 0.0
+    for kw in keywords:
+        if kw in name:
+            score += 3.0       # совпадение в названии — самый сильный сигнал
+        elif kw in category:
+            score += 2.0       # совпадение в категории — "бургер" в категории "Бургеры"
+        elif kw in desc:
+            score += 1.0       # совпадение в описании
+
+    if budget_max and price > budget_max:
+        score -= 1.0  # soft penalty, не жёсткий блок
+
+    return score
+
+
+def search_dishes(
+    venues: list[dict],
+    query: str,
+    budget_max: int = 9999,
+    top_per_venue: int = 6,
+) -> list[dict]:
+    """
+    RAG retrieval: for each venue find dishes matching query keywords.
+    Returns venues enriched with 'matched_dishes' and 'relevance_score',
+    sorted by relevance desc then distance asc.
+    """
+    keywords = extract_keywords(query)
+
+    result = []
     for v in venues:
-        dishes = []
         try:
             dishes = json.loads(v.get("dishes_json") or "[]")
-        except (json.JSONDecodeError, TypeError):
-            pass
+        except Exception:
+            dishes = []
 
-        lines.append(f"\n🍽️ {v['name']} ({v.get('distance_km', '?')} км)")
-        lines.append(f"   Адрес: {v.get('address', '—')}")
-        lines.append(f"   Средний чек: ~{v.get('avg_check', '?')}р")
-        if v.get("phone"):
-            lines.append(f"   Тел: {v['phone']}")
+        if keywords:
+            scored = sorted(
+                ((d, _score_dish(d, keywords, budget_max)) for d in dishes),
+                key=lambda x: -x[1],
+            )
+            matched = [d for d, s in scored if s > 0][:top_per_venue]
+            relevance = sum(s for _, s in scored[:top_per_venue] if s > 0)
+        else:
+            # No keywords — show cheapest food items as sample
+            food = [d for d in dishes if 100 < (d.get("price") or 0) < budget_max]
+            matched = sorted(food, key=lambda d: d.get("price") or 0)[:top_per_venue]
+            relevance = 0.0
+
+        result.append({**v, "matched_dishes": matched, "relevance_score": relevance})
+
+    return sorted(result, key=lambda x: (-x["relevance_score"], x.get("distance_km", 0)))
+
+
+def format_venues_for_prompt(venues: list[dict]) -> str:
+    """Format venues with RAG-selected dishes for Claude context."""
+    lines = []
+    for v in venues:
+        lines.append(f"\n{v['name']} ({v.get('distance_km', '?')} км)")
+        lines.append(f"  Адрес: {v.get('address', '—')}")
+        lines.append(f"  Средний чек: ~{v.get('avg_check', '?')}р")
         if v.get("maps_url"):
-            lines.append(f"   Карты: {v['maps_url']}")
+            lines.append(f"  Карты: {v['maps_url']}")
 
+        dishes = v.get("matched_dishes") or []
         if dishes:
-            lines.append("   Меню:")
-            for d in dishes[:8]:
-                tags = ", ".join(d.get("tags", []))
-                allergens = ", ".join(d.get("allergens", []))
-                line = f"     • {d['name']} — {d.get('price', '?')}р"
-                if tags:
-                    line += f" [{tags}]"
-                if allergens:
-                    line += f" (аллергены: {allergens})"
+            lines.append("  Релевантные блюда:")
+            for d in dishes:
+                line = f"    • {d['name']} — {d.get('price', '?')}р"
+                kbzhu = []
+                if d.get("kcal"):      kbzhu.append(f"{d['kcal']} ккал")
+                if d.get("protein_g"): kbzhu.append(f"Б{d['protein_g']}г")
+                if d.get("fat_g"):     kbzhu.append(f"Ж{d['fat_g']}г")
+                if d.get("carbs_g"):   kbzhu.append(f"У{d['carbs_g']}г")
+                if kbzhu:
+                    line += f" ({', '.join(kbzhu)})"
+                if d.get("allergens"):
+                    line += f" [аллергены: {', '.join(d['allergens'])}]"
                 lines.append(line)
+        else:
+            lines.append("  (блюда по запросу не найдены — порекомендуй исходя из кухни заведения)")
 
     return "\n".join(lines)
