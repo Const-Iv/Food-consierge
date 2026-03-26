@@ -1,3 +1,6 @@
+# DB query functions do not catch exceptions.
+# Callers (pipeline, handlers) are responsible for handling aiosqlite errors.
+
 import aiosqlite
 from bot.db.database import get_db_path
 
@@ -127,6 +130,8 @@ async def upsert_venue(
             "SELECT id FROM venues WHERE name = ? AND address = ?", (name, address)
         ) as cursor:
             row = await cursor.fetchone()
+            if not row:
+                raise ValueError(f"Venue not found after upsert: {name!r} / {address!r}")
             return row[0]
 
 
