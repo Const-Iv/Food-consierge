@@ -24,6 +24,7 @@ from bot.services.menu_options import generate_menu_options, format_menu_options
 from bot.services.prompt_builder import build_structured_system_prompt, build_structured_user_context
 from bot.services.claude_client import get_recommendation
 from bot.services.geocoder import geocode_address
+from bot.db.events import log_event
 import config
 
 logger = logging.getLogger(__name__)
@@ -134,6 +135,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     cards = compose_recommendations(scored[:10], confidences, food_query)
 
     if not cards:
+        await log_event("empty_response", user_id=user["id"], payload={"query": food_query, "lat": lat, "lon": lon})
         await update.message.reply_text("Не нашёл подходящих заведений \U0001f614 Попробуй другой запрос.")
         return ConversationHandler.END
 
@@ -221,6 +223,18 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         ensure_ascii=False,
     )
     await save_recommendation_response(request_id, cards_json, config.CLAUDE_MODEL, latency_ms)
+
+    # Log recommendation event
+    await log_event(
+        "recommendation_shown",
+        user_id=user["id"],
+        payload={
+            "cards_count": len(cards),
+            "query": food_query,
+            "lat": lat,
+            "lon": lon,
+        },
+    )
 
     # Save context for feedback / learning pipeline
     context.user_data["last_venues"] = [c.venue["name"] for c in cards]

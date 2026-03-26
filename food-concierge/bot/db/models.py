@@ -212,4 +212,8 @@ MIGRATIONS_SQL = [
     "ALTER TABLE feedback_events ADD COLUMN feedback_type TEXT",
     "ALTER TABLE feedback_events ADD COLUMN detail TEXT",
     "CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY AUTOINCREMENT, reported_by INTEGER REFERENCES users(id), request_id INTEGER REFERENCES recommendation_requests(id), tag TEXT NOT NULL, description TEXT, status TEXT DEFAULT 'open', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, event_name TEXT NOT NULL, event_time DATETIME DEFAULT CURRENT_TIMESTAMP, user_id INTEGER, request_id INTEGER, response_id INTEGER, venue_id INTEGER, platform TEXT DEFAULT 'telegram', payload TEXT)",
+    "CREATE INDEX IF NOT EXISTS idx_events_name_time ON events(event_name, event_time)",
+    "CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_id, event_time)",
+    "CREATE INDEX IF NOT EXISTS idx_events_request ON events(request_id)",
 ]
