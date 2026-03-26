@@ -882,7 +882,7 @@ Event schema и dashboards делаются не “потом”, а в MVP bui
 * ✅ history — `/history` команда (реализовано 2026-03-26)
 * ✅ affinity — user\_venue\_affinity + user\_dish\_affinity + feedback reweighting (реализовано 2026-03-26)
 * ✅ better feedback — granular negative reasons + positive follow-up (реализовано 2026-03-26)
-* scenario tuning
+* ✅ scenario tuning — auto-detect 5 сценариев (lunch/dinner/meeting/family/budget) + weight adjustment (реализовано 2026-03-26)
 * ✅ safe mode — `/safemode` toggle, confidence thresholds 0.65/0.75 (реализовано 2026-03-26)
 * ✅ progressive profiling — periodic questions (spice/health/service) every 3rd rec (реализовано 2026-03-26)
 
