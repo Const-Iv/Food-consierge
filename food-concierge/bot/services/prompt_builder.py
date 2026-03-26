@@ -34,14 +34,20 @@ def build_user_context(
     budget_max: int,
     venues_text: str,
     user_query: str,
+    context_flags: dict | None = None,
 ) -> str:
     cuisines_str = ", ".join(cuisines) if cuisines else "любые"
     restrictions_str = ", ".join(restrictions) if restrictions else "нет"
 
+    extras = []
+    if context_flags and context_flags.get("dog_friendly"):
+        extras.append("• С собакой — нужна терраса или dog-friendly заведение")
+    extras_str = ("\n" + "\n".join(extras)) if extras else ""
+
     return f"""ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ:
 • Предпочитает кухни: {cuisines_str}
 • Ограничения/диета: {restrictions_str}
-• Бюджет: {budget_min}–{budget_max}р
+• Бюджет: {budget_min}–{budget_max}р{extras_str}
 
 РЕСТОРАНЫ РЯДОМ:
 {venues_text}

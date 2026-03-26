@@ -6,7 +6,7 @@ from telegram.ext import (
     CommandHandler, filters,
 )
 from bot.db.queries import get_user_by_platform, get_venues_all
-from bot.services.venue_filter import filter_venues_by_radius, format_venues_for_prompt
+from bot.services.venue_filter import filter_venues_by_radius, format_venues_for_prompt, detect_dog_request
 from bot.services.prompt_builder import build_system_prompt, build_user_context
 from bot.services.claude_client import get_recommendation
 from bot.services.geocoder import geocode_address
@@ -96,6 +96,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     cuisines = json.loads(user.get("preferred_cuisines") or "[]")
     restrictions = json.loads(user.get("restrictions") or "[]")
     venues_text = format_venues_for_prompt(nearby[:10])
+    food_query = context.user_data.get("food_query", "посоветуй что поесть")
 
     user_context = build_user_context(
         cuisines=cuisines,
@@ -103,7 +104,8 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         budget_min=user.get("budget_min", 0),
         budget_max=user.get("budget_max", 2000),
         venues_text=venues_text,
-        user_query=context.user_data.get("food_query", "посоветуй что поесть"),
+        user_query=food_query,
+        context_flags={"dog_friendly": detect_dog_request(food_query)},
     )
 
     # Call Claude
