@@ -1,12 +1,12 @@
 import os
 
-TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 
 # Claude Proxy (management console)
 CLAUDE_PROXY_BASE_URL = os.environ.get(
     "CLAUDE_PROXY_BASE_URL", "https://console.kubn8n.store/api/v1/claude"
 )
-CLAUDE_PROXY_API_KEY = os.environ["CLAUDE_PROXY_API_KEY"]
+CLAUDE_PROXY_API_KEY = os.environ.get("CLAUDE_PROXY_API_KEY", "")
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-4-6")
 
 # SQLite
@@ -28,3 +28,8 @@ ADMIN_TELEGRAM_IDS = [
 # Proactive notifications
 NOTIFICATION_ENABLED = os.environ.get("NOTIFICATION_ENABLED", "false").lower() == "true"
 NOTIFICATION_HOUR = int(os.environ.get("NOTIFICATION_HOUR", "12"))
+
+# Dashboard
+DASHBOARD_PORT = int(os.environ.get("DASHBOARD_PORT", "8080"))
+DASHBOARD_HOST = os.environ.get("DASHBOARD_HOST", "0.0.0.0")
+WEBAPP_URL = os.environ.get("WEBAPP_URL", "")

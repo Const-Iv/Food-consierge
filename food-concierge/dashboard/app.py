@@ -1,0 +1,70 @@
+"""
+FastAPI application: admin dashboard (SSR) + WebApp JSON API.
+"""
+
+import sys
+import os
+from pathlib import Path
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+
+# Ensure the project root (food-concierge/) is on sys.path so that
+# `import config` and `from bot.…` work correctly.
+_project_root = str(Path(__file__).resolve().parent.parent)
+if _project_root not in sys.path:
+    sys.path.insert(0, _project_root)
+
+import config  # noqa: E402
+from bot.db.database import init_db  # noqa: E402
+
+from dashboard.routes import metrics, review, menu, api  # noqa: E402
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup: initialise the SQLite database."""
+    await init_db()
+    yield
+
+
+app = FastAPI(
+    title="Food Concierge Dashboard",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+# CORS — allow everything for the WebApp frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount routers
+app.include_router(metrics.router)
+app.include_router(review.router)
+app.include_router(menu.router)
+app.include_router(api.router)
+
+
+@app.get("/")
+async def root():
+    """Redirect root to the dashboard page."""
+    return RedirectResponse(url="/dashboard")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "dashboard.app:app",
+        host=config.DASHBOARD_HOST,
+        port=config.DASHBOARD_PORT,
+        reload=True,
+    )

@@ -1,0 +1,28 @@
+"""Dashboard metrics page — KPI cards for the pilot."""
+
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pathlib import Path
+
+from bot.services.metrics_calc import get_dashboard_metrics
+from bot.db.queries import get_venue_count, get_venues_without_menu
+
+router = APIRouter()
+templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+async def dashboard(request: Request, days: int = 7):
+    """Render the main KPI dashboard."""
+    metrics = await get_dashboard_metrics(days)
+    venue_count = await get_venue_count()
+    venues_no_menu = await get_venues_without_menu()
+
+    return templates.TemplateResponse("dashboard.html", {
+        "request": request,
+        "metrics": metrics,
+        "venue_count": venue_count,
+        "venues_no_menu_count": len(venues_no_menu),
+        "days": days,
+    })
