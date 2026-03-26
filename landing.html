@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="ru"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Culinary Concierge — Ваш AI-гид по ресторанам</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "inverse-surface": "#e5e2e1",
+                        "on-tertiary-fixed-variant": "#004c69",
+                        "on-tertiary-fixed": "#001e2c",
+                        "surface-container": "#201f1f",
+                        "on-surface-variant": "#d7c3ae",
+                        "on-secondary": "#452b00",
+                        "on-secondary-fixed-variant": "#5f4112",
+                        "inverse-on-surface": "#313030",
+                        "on-primary-container": "#644000",
+                        "outline": "#9f8e7a",
+                        "tertiary-fixed-dim": "#7cd0ff",
+                        "tertiary": "#9bd9ff",
+                        "on-tertiary": "#00344a",
+                        "primary": "#ffc880",
+                        "surface-bright": "#3a3939",
+                        "on-tertiary-container": "#004d6a",
+                        "on-secondary-container": "#d9ae75",
+                        "secondary-container": "#5f4112",
+                        "error-container": "#93000a",
+                        "error": "#ffb4ab",
+                        "on-error-container": "#ffdad6",
+                        "surface-dim": "#131313",
+                        "tertiary-container": "#3ac2ff",
+                        "on-primary": "#452b00",
+                        "on-secondary-fixed": "#291800",
+                        "background": "#131313",
+                        "outline-variant": "#524534",
+                        "on-background": "#e5e2e1",
+                        "primary-container": "#f5a623",
+                        "on-surface": "#e5e2e1",
+                        "secondary-fixed-dim": "#ecbf85",
+                        "on-error": "#690005",
+                        "surface-variant": "#353534",
+                        "primary-fixed": "#ffddb4",
+                        "secondary": "#ecbf85",
+                        "on-primary-fixed": "#291800",
+                        "on-primary-fixed-variant": "#633f00",
+                        "surface-container-low": "#1c1b1b",
+                        "inverse-primary": "#835500",
+                        "surface-container-high": "#2a2a2a",
+                        "surface": "#131313",
+                        "secondary-fixed": "#ffddb4",
+                        "surface-container-lowest": "#0e0e0e",
+                        "surface-tint": "#ffb955",
+                        "surface-container-highest": "#353534",
+                        "tertiary-fixed": "#c4e7ff",
+                        "primary-fixed-dim": "#ffb955"
+                    },
+                    fontFamily: {
+                        "headline": ["Manrope"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        body { background-color: #0D0D0D; color: #e5e2e1; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .glass-panel { backdrop-filter: blur(20px); background: rgba(53, 53, 52, 0.4); }
+        .heat-gradient { background: linear-gradient(135deg, #f5a623 0%, #ffc880 100%); }
+        .amber-glow { box-shadow: 0 20px 40px -10px rgba(245, 166, 35, 0.15); }
+    </style>
+</head>
+<body class="font-body selection:bg-primary-container selection:text-on-primary-container">
+<!-- TopNavBar -->
+<nav class="fixed top-0 w-full z-50 bg-[#131313]/80 backdrop-blur-xl no-border bg-[#1c1b1b]/50 shadow-[0_20px_40px_-10px_rgba(245,166,35,0.05)]">
+<div class="flex justify-between items-center px-8 py-4 max-w-7xl mx-auto">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#F5A623] text-3xl" style="font-variation-settings: 'FILL' 1;">restaurant</span>
+<span class="text-2xl font-bold tracking-tighter text-[#F5A623] font-headline">Food Concierge</span>
+</div>
+<div class="hidden md:flex gap-8 items-center font-['Manrope'] font-semibold tracking-tight">
+<a class="text-[#d7c3ae] hover:text-[#ffc880] transition-colors hover:opacity-80 transition-all duration-300" href="#how-it-works">Как работает</a>
+<a class="text-[#d7c3ae] hover:text-[#ffc880] transition-colors hover:opacity-80 transition-all duration-300" href="#features">Возможности</a>
+<a class="text-[#d7c3ae] hover:text-[#ffc880] transition-colors hover:opacity-80 transition-all duration-300" href="#faq">FAQ</a>
+</div>
+<button class="bg-[#f5a623] text-[#291800] px-6 py-2.5 rounded-full font-semibold scale-95 active:scale-90 transition-transform hover:opacity-80">
+                Запустить бота
+            </button>
+</div>
+</nav>
+<main class="pt-24">
+<!-- Hero Section -->
+<section class="relative min-h-[921px] flex items-center overflow-hidden px-8 max-w-7xl mx-auto">
+<div class="grid lg:grid-cols-2 gap-12 items-center w-full">
+<div class="z-10">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-variant/30 border border-outline-variant/15 mb-8">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="text-xs font-label uppercase tracking-widest text-on-surface-variant">AI-Powered Experience</span>
+</div>
+<h1 class="font-headline text-5xl md:text-7xl font-extrabold tracking-tight mb-6 leading-tight">
+                        Твой личный гид <br/><span class="text-transparent bg-clip-text heat-gradient">по ресторанам</span>
+</h1>
+<p class="text-on-surface-variant text-lg md:text-xl mb-10 max-w-lg leading-relaxed">
+                        AI-консьерж знает твои предпочтения, бюджет и находится рядом — всегда даст 3 идеальных варианта за секунды.
+                    </p>
+<div class="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+<button class="heat-gradient text-on-primary-fixed px-8 py-4 rounded-full font-bold text-lg amber-glow hover:scale-105 transition-transform flex items-center gap-3">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">smart_toy</span>
+                            Открыть в Telegram
+                        </button>
+<div class="text-on-surface-variant text-sm font-medium flex flex-col">
+<span>Бесплатно · Без регистрации</span>
+<span class="text-primary/60">Только Telegram</span>
+</div>
+</div>
+</div>
+<div class="relative group">
+<!-- Ambient Glow behind phone -->
+<div class="absolute inset-0 bg-primary/20 blur-[120px] rounded-full group-hover:bg-primary/30 transition-colors"></div>
+<!-- Phone Mockup Container -->
+<div class="relative mx-auto w-[280px] md:w-[320px] aspect-[9/19] bg-[#000] rounded-[3rem] p-3 border-4 border-[#2a2a2a] shadow-2xl overflow-hidden">
+<div class="absolute top-0 inset-x-0 h-6 bg-[#000] flex justify-center items-end pb-1">
+<div class="w-20 h-4 bg-[#131313] rounded-full"></div>
+</div>
+<!-- Telegram Chat Mockup UI -->
+<div class="h-full w-full bg-[#1c1b1b] rounded-[2.5rem] pt-8 flex flex-col p-4 space-y-4">
+<!-- Bot Message -->
+<div class="flex gap-2">
+<div class="w-8 h-8 rounded-full heat-gradient flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px] text-[#291800]" style="font-variation-settings: 'FILL' 1;">smart_toy</span>
+</div>
+<div class="bg-surface-container-high p-3 rounded-2xl rounded-tl-none text-xs text-on-surface-variant max-w-[80%]">
+                                    Привет! Я нашел 3 идеальных места для ужина в 500м от тебя.
+                                </div>
+</div>
+<!-- Card Recommendation -->
+<div class="bg-surface-container-highest rounded-2xl p-3 border-l-4 border-primary shadow-lg transform rotate-1 group-hover:rotate-0 transition-transform">
+<img class="w-full h-24 object-cover rounded-xl mb-2 opacity-80" data-alt="luxury restaurant interior with warm ambient lighting and elegant table settings" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9In2iGqHryhTQCwZ_87ZdfSxyqcy8eDl3XvajlnmZgKmemp5ZPlP1L2gKybyzSDaFpPlvZVYjx9xC_UKnKpTjX3dRv8t8QKT1QIAzX6HmRHJcjhP_xkZpxwTfDQu54s6xXlxTov9kKS11mjxZ6WDBe484o2ZCHK2otYMABqadha1n1CE1-3oKkatEdWKpkjnL0rizGS7do-cu4_kmbBnoJau4LveUMGU0jGXYhQejS5IbkXBiaSyGdVURoy4HF3SqmQ0OW6LxRj7q"/>
+<h4 class="text-primary font-bold text-sm mb-1">Joly Woo</h4>
+<p class="text-[10px] text-on-surface-variant leading-tight">Пан-азиатская кухня • 800м от тебя • Бюджет: до 1500₽</p>
+<div class="mt-2 flex gap-1">
+<span class="bg-surface-variant text-[8px] px-2 py-0.5 rounded-full">Без молочки</span>
+<span class="bg-surface-variant text-[8px] px-2 py-0.5 rounded-full">Пад Тай</span>
+</div>
+</div>
+<div class="flex justify-between gap-2 mt-auto pb-4">
+<button class="flex-1 py-2 bg-primary/10 text-primary rounded-xl text-[10px] font-bold">👍 Пойду</button>
+<button class="flex-1 py-2 bg-white/5 text-on-surface-variant rounded-xl text-[10px] font-bold">👎 Нет</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- How it Works -->
+<section class="py-32 bg-surface-container-low px-8" id="how-it-works">
+<div class="max-w-7xl mx-auto">
+<div class="mb-20 text-center">
+<h2 class="font-headline text-4xl md:text-5xl font-bold mb-4">Как это работает</h2>
+<p class="text-on-surface-variant text-lg">Три простых шага к идеальному ужину</p>
+</div>
+<div class="grid md:grid-cols-3 gap-8">
+<!-- Step 1 -->
+<div class="bg-surface-container-high p-10 rounded-xl hover:bg-surface-container-highest transition-colors group">
+<div class="w-14 h-14 rounded-full bg-surface-container-lowest flex items-center justify-center mb-8 border border-outline-variant/15 group-hover:border-primary/50 transition-colors">
+<span class="material-symbols-outlined text-primary text-3xl">genetics</span>
+</div>
+<h3 class="text-xl font-bold mb-4 font-headline">🧬 Настрой профиль</h3>
+<p class="text-on-surface-variant leading-relaxed">Расскажи боту о своих аллергиях, любимых кухнях и среднем чеке. AI запомнит всё.</p>
+</div>
+<!-- Step 2 -->
+<div class="bg-surface-container-high p-10 rounded-xl hover:bg-surface-container-highest transition-colors group">
+<div class="w-14 h-14 rounded-full bg-surface-container-lowest flex items-center justify-center mb-8 border border-outline-variant/15 group-hover:border-primary/50 transition-colors">
+<span class="material-symbols-outlined text-primary text-3xl">location_on</span>
+</div>
+<h3 class="text-xl font-bold mb-4 font-headline">📍 Скажи где ты</h3>
+<p class="text-on-surface-variant leading-relaxed">Отправь геолокацию или напиши название района. Мы ищем только в пешей доступности.</p>
+</div>
+<!-- Step 3 -->
+<div class="bg-surface-container-high p-10 rounded-xl hover:bg-surface-container-highest transition-colors group">
+<div class="w-14 h-14 rounded-full bg-surface-container-lowest flex items-center justify-center mb-8 border border-outline-variant/15 group-hover:border-primary/50 transition-colors">
+<span class="material-symbols-outlined text-primary text-3xl">restaurant_menu</span>
+</div>
+<h3 class="text-xl font-bold mb-4 font-headline">🍽️ Получи 3 варианта</h3>
+<p class="text-on-surface-variant leading-relaxed">Никаких бесконечных списков. Только три места, которые идеально подходят тебе сейчас.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Features Grid -->
+<section class="py-32 px-8 max-w-7xl mx-auto" id="features">
+<div class="grid lg:grid-cols-2 gap-12 items-center">
+<div>
+<h2 class="font-headline text-4xl md:text-5xl font-bold mb-6 leading-tight">Умнее любого меню</h2>
+<p class="text-on-surface-variant text-lg mb-12">Мы объединили мощь Claude AI с актуальными данными о ресторанах вашего города, чтобы вы не тратили время на выбор.</p>
+<div class="grid sm:grid-cols-2 gap-6">
+<div class="bg-surface-container-high p-6 rounded-xl border-l-4 border-primary">
+<h4 class="font-bold mb-2">🎯 Учитывает ограничения</h4>
+<p class="text-sm text-on-surface-variant">Без глютена, веган, халяль — бот найдет то, что можно именно вам.</p>
+</div>
+<div class="bg-surface-container-high p-6 rounded-xl border-l-4 border-primary">
+<h4 class="font-bold mb-2">💰 Твой бюджет</h4>
+<p class="text-sm text-on-surface-variant">Укажите диапазон цен, и мы предложим лучшие места в этой категории.</p>
+</div>
+<div class="bg-surface-container-high p-6 rounded-xl border-l-4 border-primary">
+<h4 class="font-bold mb-2">📍 Только рядом</h4>
+<p class="text-sm text-on-surface-variant">Никаких поездок через весь город. Всё в пределах 10-15 минут.</p>
+</div>
+<div class="bg-surface-container-high p-6 rounded-xl border-l-4 border-primary">
+<h4 class="font-bold mb-2">🤖 Powered by Claude</h4>
+<p class="text-sm text-on-surface-variant">Передовые алгоритмы анализа текстов и отзывов реальных людей.</p>
+</div>
+</div>
+</div>
+<!-- Example Recommendation Card (Asymmetric Layout) -->
+<div class="relative pt-12 lg:pt-0">
+<div class="bg-surface-container-high rounded-3xl p-8 amber-glow border border-outline-variant/10 relative z-10 max-w-md mx-auto">
+<div class="flex items-center gap-4 mb-8">
+<div class="w-16 h-16 rounded-2xl overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="colorful pad thai dish with fresh vegetables and shrimp on a dark ceramic plate" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA_rmxheqZEsrOrcaH0ch6Zh8_YyqRNINLm0ueCvhlqaFuTw9AkfLeq775QAaBzFwJKapmjoTBBdme78SiYgCoUca_8ic03jSg1tD93BUvhnOpMmzH9J9SHiPADfZSNMyj5nCS-qGhvyUoBNzFbtVP68jVsc_jgHCXGZvO4f0xL_A1kMw3EFMpQ8k6tFr48X2MKumfwBnOmsaK9hTaAhmE5QLClIWMgiur85e05rAU5v4k8kFk-4-wJf4P99tNUH9sjR5eHgNozsGOE"/>
+</div>
+<div>
+<h3 class="text-2xl font-bold font-headline">🍜 Joly Woo</h3>
+<p class="text-primary text-sm font-medium">Пан-азиатская кухня</p>
+</div>
+</div>
+<div class="space-y-4 mb-8">
+<div class="flex items-center gap-3 text-on-surface-variant">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>Без молочки — безопасно для вас</span>
+</div>
+<div class="flex items-center gap-3 text-on-surface-variant">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">near_me</span>
+<span>800 м от тебя (10 мин пешком)</span>
+</div>
+<div class="flex items-center gap-3 text-on-surface-variant">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">payments</span>
+<span>В рамках бюджета (~1300₽)</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-6 rounded-2xl mb-8">
+<h4 class="font-bold text-sm uppercase tracking-widest text-on-surface-variant mb-4">📋 Что взять:</h4>
+<ul class="space-y-3">
+<li class="flex justify-between items-center text-on-surface">
+<span>Пад Тай с курицей</span>
+<span class="font-bold">590₽</span>
+</li>
+<li class="flex justify-between items-center text-on-surface">
+<span>Том Ям с креветками</span>
+<span class="font-bold">720₽</span>
+</li>
+</ul>
+</div>
+<div class="grid grid-cols-2 gap-4">
+<button class="bg-primary text-on-primary py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity">
+<span class="material-symbols-outlined">thumb_up</span> Пойду
+                            </button>
+<button class="bg-surface-variant text-on-surface-variant py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-surface-container-highest transition-colors">
+<span class="material-symbols-outlined">thumb_down</span> Мимо
+                            </button>
+</div>
+</div>
+<!-- Decorative back elements -->
+<div class="absolute -top-4 -right-4 w-full h-full bg-primary/5 rounded-3xl -z-0 rotate-3"></div>
+</div>
+</div>
+</section>
+<!-- CTA Section -->
+<section class="py-32 px-8">
+<div class="max-w-5xl mx-auto heat-gradient rounded-[3rem] p-12 md:p-24 text-center relative overflow-hidden amber-glow">
+<div class="absolute top-0 right-0 p-12 opacity-10">
+<span class="material-symbols-outlined text-[200px]" style="font-variation-settings: 'FILL' 1;">restaurant</span>
+</div>
+<div class="relative z-10">
+<h2 class="text-[#291800] text-4xl md:text-6xl font-extrabold font-headline mb-8">Готовы найти свое <br/>новое любимое место?</h2>
+<p class="text-[#644000] text-lg md:text-xl mb-12 max-w-2xl mx-auto font-medium">
+                        Попробуйте Culinary Concierge прямо сейчас. Это бесплатно, удобно и работает везде, где есть Telegram.
+                    </p>
+<button class="bg-[#291800] text-primary px-10 py-5 rounded-full font-extrabold text-xl shadow-2xl hover:scale-105 transition-transform flex items-center gap-4 mx-auto">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">smart_toy</span>
+                        Открыть в Telegram
+                    </button>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer -->
+<footer class="bg-[#0D0D0D] w-full py-12 px-8 border-t border-[#524534]/15">
+<div class="flex flex-col md:flex-row justify-between items-center gap-6 max-w-7xl mx-auto">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#F5A623] text-2xl" style="font-variation-settings: 'FILL' 1;">restaurant</span>
+<span class="text-lg font-bold text-[#F5A623] font-headline">Food Concierge</span>
+</div>
+<p class="font-['Inter'] text-sm text-[#d7c3ae] text-center md:text-left">
+                © 2026 Food Concierge · Telegram Bot · Powered by Claude AI.
+            </p>
+<div class="flex gap-8 font-['Inter'] text-sm">
+<a class="text-[#d7c3ae] hover:text-[#ffc880] transition-colors" href="#">Конфиденциальность</a>
+<a class="text-[#d7c3ae] hover:text-[#ffc880] transition-colors" href="#">Условия использования</a>
+</div>
+</div>
+</footer>
+</body></html>
