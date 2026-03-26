@@ -1,6 +1,14 @@
 import json
 import math
 
+DOG_KEYWORDS = ["с собакой", "с питомцем", "с псом", "собака", "пёс", "пес", "собак"]
+
+
+def detect_dog_request(query: str) -> bool:
+    """Return True if query mentions bringing a dog."""
+    q = query.lower()
+    return any(kw in q for kw in DOG_KEYWORDS)
+
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Distance between two geo points in kilometers."""

@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS venues (
     phone       TEXT,
     maps_url    TEXT,
     dishes_json TEXT,
+    tags        TEXT,             -- JSON array: ["dog_friendly", "outdoor", "quiet"]
     is_active   INTEGER DEFAULT 1,
     UNIQUE(name, address)
 );
