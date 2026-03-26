@@ -661,10 +661,10 @@ RQI \=
 
 ## **Аналитика**
 
-*  все ключевые события логируются  
-*  dashboards собраны  
-*  cohort analysis доступен  
-*  A/B framework готов хотя бы минимально
+* ✅ все ключевые события логируются — recommendation\_requests/responses/candidates + feedback\_events
+*  dashboards собраны
+*  cohort analysis доступен
+* ✅ A/B framework готов хотя бы минимально — experiments + user\_experiments, deterministic assignment, traffic gating (реализовано 2026-03-26)
 
 ## **Команда**
 

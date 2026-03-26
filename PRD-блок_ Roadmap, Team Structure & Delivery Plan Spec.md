@@ -547,41 +547,47 @@
 
 ### **Главные результаты**
 
-* favorites  
-* stronger user affinity  
-* history improvements  
-* learning from outcomes  
-* progressive profiling  
+* ✅ favorites
+* ✅ stronger user affinity
+* ✅ history improvements
+* ✅ learning from outcomes
+* progressive profiling
 * safer personalization
 
 ### **Что делаем**
 
 #### **Product**
 
-* favorites flows  
-* familiar/new controls  
-* “показывать больше нового / привычного”  
-* pattern-aware explanations  
-* first light proactive prompts
+* ✅ favorites flows — `/favorites`, кнопка ⭐ Save/Unsave, clear
+* familiar/new controls
+* ✅ “показывать больше нового / привычного” — через A/B experiment `composition_balance`
+* ✅ pattern-aware explanations — через experiment `explanation_style` + prompt injection
+* ✅ first light proactive prompts — daily personalized notifications (favorites/affinity/generic)
 
 #### **Data**
 
-* user\_venue\_affinity  
-* user\_dish\_affinity  
-* feedback-driven reweighting  
+* ✅ user\_venue\_affinity — таблица + upsert + affinity\_score
+* ✅ user\_dish\_affinity — таблица + upsert по фидбеку
+* ✅ feedback-driven reweighting — learning pipeline: +0.2/−0.3 per feedback, clamped at −1.0, injected into ranking
 * cohort metrics by scenario
 
 #### **Client**
 
-* history screen v2  
-* saved places  
-* richer feedback  
+* ✅ history screen v2 — `/history` с последними 10 запросами
+* ✅ saved places — `/favorites` + save/unsave inline buttons
+* richer feedback
 * profile management improvements
 
 #### **Ops**
 
-* incident tagging by root cause  
+* incident tagging by root cause
 * better review queue prioritization
+
+#### **Infra (добавлено)**
+
+* ✅ RBAC — 3 роли (user/moderator/admin), `/stats`, `/setrole`, `/broadcast`
+* ✅ A/B experiment framework — deterministic assignment, traffic gating, sticky variants
+* ✅ Recommendation logging — request/response/candidates saved to DB
 
 ### **Exit criteria Q4**
 
@@ -872,20 +878,20 @@ Event schema и dashboards делаются не “потом”, а в MVP bui
 
 ## **Приоритет P1 — next**
 
-* favorites  
-* history  
-* affinity  
-* better feedback  
-* scenario tuning  
-* safe mode  
+* ✅ favorites — `/favorites`, save/unsave buttons (реализовано 2026-03-26)
+* ✅ history — `/history` команда (реализовано 2026-03-26)
+* ✅ affinity — user\_venue\_affinity + user\_dish\_affinity + feedback reweighting (реализовано 2026-03-26)
+* better feedback
+* scenario tuning
+* safe mode
 * progressive profiling
 
 ## **Приоритет P2 — later**
 
-* family mode  
-* friends/colleagues graph  
-* proactive suggestions  
-* merchant tools  
+* family mode
+* friends/colleagues graph
+* ✅ proactive suggestions — daily notifications из favorites/affinity (реализовано 2026-03-26)
+* merchant tools
 * verified menu program  
 * B2B2C integrations
 
