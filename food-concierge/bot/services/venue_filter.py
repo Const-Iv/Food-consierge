@@ -73,11 +73,13 @@ def search_dishes(
     query: str,
     budget_max: int = 9999,
     top_per_venue: int = 6,
+    affinity_map: dict[int, float] | None = None,
 ) -> list[dict]:
     """
     RAG retrieval: for each venue find dishes matching query keywords.
     Returns venues enriched with 'matched_dishes' and 'relevance_score',
     sorted by relevance desc then distance asc.
+    affinity_map: {venue_id: affinity_score} — boost/penalize venues based on user history.
     """
     keywords = extract_keywords(query)
 
@@ -101,7 +103,11 @@ def search_dishes(
             matched = sorted(food, key=lambda d: d.get("price") or 0)[:top_per_venue]
             relevance = 0.0
 
-        result.append({**v, "matched_dishes": matched, "relevance_score": relevance})
+        affinity_boost = 0.0
+        if affinity_map and v.get("id"):
+            affinity_boost = affinity_map.get(v["id"], 0.0)
+
+        result.append({**v, "matched_dishes": matched, "relevance_score": relevance + affinity_boost})
 
     return sorted(result, key=lambda x: (-x["relevance_score"], x.get("distance_km", 0)))
 
@@ -113,8 +119,29 @@ def format_venues_for_prompt(venues: list[dict]) -> str:
         lines.append(f"\n{v['name']} ({v.get('distance_km', '?')} км)")
         lines.append(f"  Адрес: {v.get('address', '—')}")
         lines.append(f"  Средний чек: ~{v.get('avg_check', '?')}р")
-        if v.get("maps_url"):
-            lines.append(f"  Карты: {v['maps_url']}")
+
+        # Ratings
+        rating_parts = []
+        if v.get("rating_2gis"):
+            rating_parts.append(f"2ГИС {v['rating_2gis']}")
+        if v.get("rating_yandex"):
+            rating_parts.append(f"Яндекс {v['rating_yandex']}")
+        if rating_parts:
+            lines.append(f"  Рейтинг: ⭐ {' · '.join(rating_parts)}")
+
+        if v.get("review_snippet"):
+            lines.append(f"  Хвалят за: {v['review_snippet']}")
+
+        # Links
+        link_parts = []
+        if v.get("url_2gis"):
+            link_parts.append(f"2ГИС: {v['url_2gis']}")
+        elif v.get("maps_url"):
+            link_parts.append(f"Карты: {v['maps_url']}")
+        if v.get("url_yandex"):
+            link_parts.append(f"Яндекс: {v['url_yandex']}")
+        if link_parts:
+            lines.append(f"  Ссылки: {' | '.join(link_parts)}")
 
         dishes = v.get("matched_dishes") or []
         if dishes:

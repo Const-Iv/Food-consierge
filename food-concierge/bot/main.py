@@ -5,12 +5,15 @@ import os
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from telegram.ext import Application
+from telegram.ext import Application, CommandHandler
 from bot.db.database import init_db
 from bot.db.queries import get_venues_all
 from bot.handlers.onboarding import get_onboarding_handler
-from bot.handlers.recommend import get_recommend_handler
+from bot.handlers.recommend import get_recommend_handler, handle_menu_command
 from bot.handlers.feedback import get_feedback_handler
+from bot.handlers.admin import get_admin_handlers
+from bot.handlers.history import get_history_handlers
+from bot.services.notifications import send_proactive_notifications
 import config
 
 logging.basicConfig(
@@ -29,6 +32,21 @@ async def post_init(app):
     else:
         logger.warning("No venues in DB — seed data needed before bot can give recommendations")
 
+    # Schedule proactive notifications
+    if config.NOTIFICATION_ENABLED:
+        from datetime import time as dt_time
+        job_queue = app.job_queue
+        if job_queue:
+            async def notification_job(context):
+                await send_proactive_notifications(context.bot)
+
+            job_queue.run_daily(
+                notification_job,
+                time=dt_time(hour=config.NOTIFICATION_HOUR, minute=0),
+                name="proactive_notifications",
+            )
+            logger.info(f"Proactive notifications scheduled at {config.NOTIFICATION_HOUR}:00")
+
 
 def main():
     app = (
@@ -38,9 +56,14 @@ def main():
         .build()
     )
 
-    # Order matters: onboarding catches /start, feedback catches callbacks, recommend catches text
+    # Order matters: onboarding catches /start, admin commands, then feedback/history callbacks, recommend catches text
     app.add_handler(get_onboarding_handler())
+    for handler in get_admin_handlers():
+        app.add_handler(handler)
     app.add_handler(get_feedback_handler())
+    for handler in get_history_handlers():
+        app.add_handler(handler)
+    app.add_handler(CommandHandler("menu", handle_menu_command))
     app.add_handler(get_recommend_handler())
 
     logger.info("Food Concierge bot started")

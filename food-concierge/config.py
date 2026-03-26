@@ -18,3 +18,13 @@ VENUE_RADIUS_KM = float(os.environ.get("VENUE_RADIUS_KM", "2.0"))
 # Nominatim
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_USER_AGENT = os.environ.get("NOMINATIM_USER_AGENT", "FoodConcierge/1.0 (food-concierge-bot)")
+DEFAULT_CITY = os.environ.get("DEFAULT_CITY", "Киров")
+
+# RBAC
+ADMIN_TELEGRAM_IDS = [
+    int(x) for x in os.environ.get("ADMIN_TELEGRAM_IDS", "").split(",") if x.strip()
+]
+
+# Proactive notifications
+NOTIFICATION_ENABLED = os.environ.get("NOTIFICATION_ENABLED", "false").lower() == "true"
+NOTIFICATION_HOUR = int(os.environ.get("NOTIFICATION_HOUR", "12"))

@@ -1,0 +1,346 @@
+"""
+Composer: selects final set of venue cards from ranked candidates.
+Handles familiar/new balance, diversity constraints, and quality thresholds.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field, asdict
+
+from bot.services.ranking import ScoredVenue, ScoreBreakdown
+from bot.services.confidence import (
+    VenueConfidence,
+    ConfidenceLevel,
+    format_risk_note,
+)
+
+
+# ---------------------------------------------------------------------------
+# Data classes
+# ---------------------------------------------------------------------------
+
+@dataclass
+class RecommendationCard:
+    venue: dict                         # original venue data
+    relationship_type: str              # "familiar" or "new"
+    relationship_label: str             # "Ваше место" or "Новое место" etc.
+    total_score: float
+    distance_km: float
+    eta_minutes: int
+    avg_check: int
+    fit_explanation: str                # short "why it fits" text
+    fit_bullets: list[str]              # structured reasons
+    matched_dishes: list[dict]
+    menu_options: list[dict] = field(default_factory=list)  # filled later
+    risk_note: str | None = None        # from confidence service
+    confidence_level: str = "medium"    # "high"/"medium"/"low"
+    phone: str | None = None
+    maps_url: str | None = None
+    url_2gis: str | None = None
+    url_yandex: str | None = None
+    score_breakdown: dict = field(default_factory=dict)
+
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+TARGET_CARDS = 3
+MIN_CARDS = 2
+FAMILIAR_RATIO = 2 / 3         # 2 familiar + 1 new for 3 cards
+MIN_TOTAL_SCORE = 0.25          # below this — don't recommend
+DIVERSITY_MIN_DISTANCE_KM = 0.3  # cards should be at least this far apart
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Quick haversine for diversity check."""
+    R = 6371.0
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(dlon / 2) ** 2
+    )
+    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def _venue_coords(venue: dict) -> tuple[float, float] | None:
+    lat = venue.get("lat")
+    lon = venue.get("lon")
+    if lat is not None and lon is not None:
+        return (float(lat), float(lon))
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Fit explanation generation
+# ---------------------------------------------------------------------------
+
+_DIMENSION_LABELS: dict[str, str] = {
+    "distance": "близко",
+    "budget_fit": "в бюджете",
+    "context_fit": "подходит по формату",
+    "menu_coverage": "есть подходящие блюда",
+    "restriction_safety": "безопасно по ограничениям",
+    "preference_match": "подходит по кухне",
+    "reliability": "надёжные данные",
+    "service_fit": "укладывается по времени",
+    "personal_affinity": "проверенное вами место",
+}
+
+
+def _generate_fit_explanation(scores: ScoreBreakdown) -> str:
+    """Generate a short natural-language explanation from top scoring dimensions."""
+    scored_dims = []
+    for dim, label in _DIMENSION_LABELS.items():
+        value = getattr(scores, dim, 0.0)
+        scored_dims.append((value, label))
+
+    scored_dims.sort(key=lambda x: -x[0])
+    top = [label for value, label in scored_dims[:3] if value >= 0.6]
+
+    if not top:
+        return "Может подойти"
+    if len(top) == 1:
+        return top[0].capitalize()
+
+    # "Близко, подходит по кухне и в бюджете"
+    result = top[0].capitalize()
+    if len(top) == 2:
+        result += " и " + top[1]
+    else:
+        result += ", " + top[1] + " и " + top[2]
+    return result
+
+
+def _build_fit_bullets(scores: ScoreBreakdown, eta: int) -> list[str]:
+    """Build 2-4 structured reasons based on score values."""
+    bullets: list[str] = []
+
+    if scores.distance >= 0.8:
+        bullets.append(f"Рядом — {eta} мин")
+    if scores.budget_fit >= 0.8:
+        bullets.append("В рамках бюджета")
+    if scores.preference_match >= 0.7:
+        bullets.append("Подходит по кухне")
+    if scores.menu_coverage >= 0.7:
+        bullets.append("Есть блюда по вашему запросу")
+    if scores.restriction_safety >= 0.9:
+        bullets.append("Безопасно по вашим ограничениям")
+    if scores.personal_affinity >= 0.7:
+        bullets.append("Вы здесь бывали и оценили")
+    if scores.reliability >= 0.8:
+        bullets.append("Проверенные данные о меню")
+
+    # Ensure at least 2 bullets
+    if len(bullets) < 2:
+        if scores.context_fit >= 0.7 and "Подходит по формату" not in bullets:
+            bullets.append("Подходит по формату")
+        if scores.service_fit >= 0.7 and len(bullets) < 2:
+            bullets.append("Укладывается по времени")
+
+    return bullets[:4]
+
+
+# ---------------------------------------------------------------------------
+# Card builder
+# ---------------------------------------------------------------------------
+
+def _build_card(
+    scored: ScoredVenue,
+    confidence: VenueConfidence | None,
+    relationship_type: str,
+) -> RecommendationCard:
+    """Build a single RecommendationCard from a ScoredVenue."""
+    venue = scored.venue
+
+    # Relationship label
+    if relationship_type == "familiar":
+        relationship_label = "Ваше место"
+    elif scored.total_score >= 0.7:
+        relationship_label = "Стоит попробовать"
+    else:
+        relationship_label = "Новое место"
+
+    fit_explanation = _generate_fit_explanation(scored.scores)
+    fit_bullets = _build_fit_bullets(scored.scores, scored.eta_minutes)
+
+    risk_note = format_risk_note(confidence) if confidence else None
+    confidence_level = confidence.level.value if confidence else "medium"
+
+    return RecommendationCard(
+        venue=venue,
+        relationship_type=relationship_type,
+        relationship_label=relationship_label,
+        total_score=scored.total_score,
+        distance_km=scored.distance_km,
+        eta_minutes=scored.eta_minutes,
+        avg_check=venue.get("avg_check") or 0,
+        fit_explanation=fit_explanation,
+        fit_bullets=fit_bullets,
+        matched_dishes=scored.matched_dishes,
+        risk_note=risk_note,
+        confidence_level=confidence_level,
+        phone=venue.get("phone"),
+        maps_url=venue.get("maps_url"),
+        url_2gis=venue.get("url_2gis"),
+        url_yandex=venue.get("url_yandex"),
+        score_breakdown=asdict(scored.scores),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Diversity filter
+# ---------------------------------------------------------------------------
+
+def apply_diversity_filter(
+    cards: list[ScoredVenue],
+    min_dist_km: float,
+) -> list[ScoredVenue]:
+    """Remove venues too close to each other (keep higher-scored one).
+
+    Input must be sorted by total_score DESC. For each pair that is closer
+    than *min_dist_km*, the lower-scored venue is removed.
+    """
+    if not cards:
+        return cards
+
+    kept: list[ScoredVenue] = []
+
+    for candidate in cards:
+        c_coords = _venue_coords(candidate.venue)
+        if c_coords is None:
+            kept.append(candidate)
+            continue
+
+        too_close = False
+        for already in kept:
+            a_coords = _venue_coords(already.venue)
+            if a_coords is None:
+                continue
+            dist = _haversine_km(c_coords[0], c_coords[1], a_coords[0], a_coords[1])
+            if dist < min_dist_km:
+                too_close = True
+                break
+
+        if not too_close:
+            kept.append(candidate)
+
+    return kept
+
+
+# ---------------------------------------------------------------------------
+# Main composition
+# ---------------------------------------------------------------------------
+
+def compose_recommendations(
+    scored_venues: list[ScoredVenue],
+    confidences: dict[int, VenueConfidence],
+    user_query: str,
+) -> list[RecommendationCard]:
+    """Select and compose the final set of recommendation cards.
+
+    Steps:
+    1. Filter out rejected, INSUFFICIENT confidence, and low-score venues.
+    2. Split into familiar / new pools.
+    3. Select target mix (2 familiar + 1 new by default).
+    4. Apply diversity filter.
+    5. Build and order cards.
+    """
+    # --- Step 1: filter ---
+    pool: list[ScoredVenue] = []
+    for sv in scored_venues:
+        if sv.rejection_reason:
+            continue
+
+        venue_id = sv.venue.get("id")
+        conf = confidences.get(venue_id) if venue_id else None
+        if conf and conf.level == ConfidenceLevel.INSUFFICIENT:
+            continue
+
+        if sv.total_score < MIN_TOTAL_SCORE:
+            continue
+
+        pool.append(sv)
+
+    if not pool:
+        return []
+
+    # --- Step 2: split ---
+    familiar = [sv for sv in pool if sv.is_familiar]
+    new = [sv for sv in pool if not sv.is_familiar]
+
+    # Both lists are already sorted by total_score DESC from ranking
+    familiar.sort(key=lambda sv: -sv.total_score)
+    new.sort(key=lambda sv: -sv.total_score)
+
+    # --- Step 3: select target mix ---
+    target_familiar = round(TARGET_CARDS * FAMILIAR_RATIO)  # 2
+    target_new = TARGET_CARDS - target_familiar               # 1
+
+    selected_familiar = familiar[:target_familiar]
+    selected_new = new[:target_new]
+
+    # Fill shortages
+    shortage = TARGET_CARDS - len(selected_familiar) - len(selected_new)
+    if shortage > 0:
+        # Try to fill from the pool that has extras
+        remaining_familiar = familiar[len(selected_familiar):]
+        remaining_new = new[len(selected_new):]
+        fillers = sorted(
+            remaining_familiar + remaining_new,
+            key=lambda sv: -sv.total_score,
+        )
+        for filler in fillers:
+            if shortage <= 0:
+                break
+            selected_familiar.append(filler) if filler.is_familiar else selected_new.append(filler)
+            shortage -= 1
+
+    all_selected = selected_familiar + selected_new
+    if len(all_selected) < MIN_CARDS:
+        # Return what we have, even if below target
+        pass
+
+    # --- Step 4: diversity ---
+    # Sort all by score for diversity filtering (higher scores kept)
+    all_selected.sort(key=lambda sv: -sv.total_score)
+    diverse = apply_diversity_filter(all_selected, DIVERSITY_MIN_DISTANCE_KM)
+
+    # If diversity removed too many, backfill from pool
+    if len(diverse) < MIN_CARDS:
+        used_ids = {sv.venue.get("id") for sv in diverse}
+        for sv in pool:
+            if len(diverse) >= TARGET_CARDS:
+                break
+            if sv.venue.get("id") not in used_ids:
+                diverse.append(sv)
+                used_ids.add(sv.venue.get("id"))
+
+    # --- Step 5: build cards and order ---
+    familiar_cards: list[RecommendationCard] = []
+    new_cards: list[RecommendationCard] = []
+
+    for sv in diverse:
+        venue_id = sv.venue.get("id")
+        conf = confidences.get(venue_id) if venue_id else None
+        rel_type = "familiar" if sv.is_familiar else "new"
+        card = _build_card(sv, conf, rel_type)
+
+        if rel_type == "familiar":
+            familiar_cards.append(card)
+        else:
+            new_cards.append(card)
+
+    # Each group sorted by score DESC
+    familiar_cards.sort(key=lambda c: -c.total_score)
+    new_cards.sort(key=lambda c: -c.total_score)
+
+    return familiar_cards + new_cards

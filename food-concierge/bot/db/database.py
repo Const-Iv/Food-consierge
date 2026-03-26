@@ -8,8 +8,13 @@ async def init_db():
     global _db_path
     _db_path = config.DB_PATH
     async with aiosqlite.connect(_db_path) as db:
-        from bot.db.models import CREATE_TABLES_SQL
+        from bot.db.models import CREATE_TABLES_SQL, MIGRATIONS_SQL
         await db.executescript(CREATE_TABLES_SQL)
+        for migration in MIGRATIONS_SQL:
+            try:
+                await db.execute(migration)
+            except Exception:
+                pass  # Column already exists
         await db.commit()
 
 

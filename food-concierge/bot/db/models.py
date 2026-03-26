@@ -32,9 +32,15 @@ CREATE TABLE IF NOT EXISTS venues (
     avg_check   INTEGER,
     phone       TEXT,
     maps_url    TEXT,
-    dishes_json TEXT,
-    tags        TEXT,             -- JSON array: ["dog_friendly", "outdoor", "quiet"]
-    is_active   INTEGER DEFAULT 1,
+    dishes_json     TEXT,
+    menu_photos_json TEXT,            -- JSON array of 2GIS photo URLs for manual/bot use
+    tags            TEXT,             -- JSON array: ["dog_friendly", "outdoor", "quiet"]
+    rating_2gis     REAL,             -- e.g. 4.7
+    rating_yandex   REAL,
+    url_2gis        TEXT,             -- direct link to 2GIS reviews page
+    url_yandex      TEXT,             -- direct link to Yandex Maps reviews
+    review_snippet  TEXT,             -- short "what people praise" summary
+    is_active       INTEGER DEFAULT 1,
     UNIQUE(name, address)
 );
 
@@ -46,4 +52,148 @@ CREATE TABLE IF NOT EXISTS feedback_events (
     request_text TEXT,
     created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS menus (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id    INTEGER NOT NULL REFERENCES venues(id),
+    version     INTEGER,
+    source      TEXT,                   -- 'manual', 'parsed', 'api'
+    fetched_at  DATETIME,
+    is_current  INTEGER DEFAULT 1,
+    raw_json    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS dishes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id    INTEGER NOT NULL REFERENCES venues(id),
+    menu_id     INTEGER REFERENCES menus(id),
+    name        TEXT NOT NULL,
+    description TEXT,
+    category    TEXT,
+    price       REAL,
+    kcal        REAL,
+    protein_g   REAL,
+    fat_g       REAL,
+    carbs_g     REAL,
+    allergens   TEXT,                   -- JSON array
+    tags        TEXT,                   -- JSON array
+    is_available INTEGER DEFAULT 1,
+    updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS dish_modifiers (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    dish_id     INTEGER NOT NULL REFERENCES dishes(id),
+    name        TEXT,
+    price_delta REAL DEFAULT 0,
+    group_name  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS recommendation_requests (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER REFERENCES users(id),
+    query_text   TEXT,
+    lat          REAL,
+    lon          REAL,
+    context_json TEXT,                  -- JSON: occasion, party_size, time_budget, service_mode
+    created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS recommendation_responses (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id  INTEGER NOT NULL REFERENCES recommendation_requests(id),
+    cards_json  TEXT,                   -- full JSON of cards shown
+    model_used  TEXT,
+    latency_ms  INTEGER,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS recommendation_candidates (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id           INTEGER NOT NULL REFERENCES recommendation_requests(id),
+    venue_id             INTEGER NOT NULL REFERENCES venues(id),
+    rank                 INTEGER,
+    total_score          REAL,
+    score_breakdown_json TEXT,          -- JSON of all 9 component scores
+    is_selected          INTEGER DEFAULT 0,
+    rejection_reason     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS menu_options (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    response_id INTEGER NOT NULL REFERENCES recommendation_responses(id),
+    venue_id    INTEGER NOT NULL REFERENCES venues(id),
+    option_role TEXT,                   -- 'lighter', 'filling', 'safest'
+    items_json  TEXT,                   -- JSON array of {dish_id, name, price, qty}
+    total_price REAL
+);
+
+CREATE TABLE IF NOT EXISTS visits (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id           INTEGER NOT NULL REFERENCES users(id),
+    venue_id          INTEGER NOT NULL REFERENCES venues(id),
+    recommendation_id INTEGER REFERENCES recommendation_responses(id),
+    visited_at        DATETIME,
+    rating            INTEGER,
+    comment           TEXT,
+    created_at        DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_venue_affinity (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id                 INTEGER NOT NULL REFERENCES users(id),
+    venue_id                INTEGER NOT NULL REFERENCES venues(id),
+    visit_count             INTEGER DEFAULT 0,
+    positive_feedback_count INTEGER DEFAULT 0,
+    negative_feedback_count INTEGER DEFAULT 0,
+    last_visited_at         DATETIME,
+    last_recommended_at     DATETIME,
+    affinity_score          REAL DEFAULT 0.0,
+    UNIQUE(user_id, venue_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_dish_affinity (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users(id),
+    dish_name       TEXT NOT NULL,
+    cuisine         TEXT,
+    order_count     INTEGER DEFAULT 0,
+    positive_count  INTEGER DEFAULT 0,
+    negative_count  INTEGER DEFAULT 0,
+    affinity_score  REAL DEFAULT 0.0,
+    UNIQUE(user_id, dish_name)
+);
+
+CREATE TABLE IF NOT EXISTS experiments (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT UNIQUE NOT NULL,
+    description TEXT,
+    variants    TEXT NOT NULL,              -- JSON array: ["control", "variant_a"]
+    traffic_pct INTEGER DEFAULT 100,
+    is_active   INTEGER DEFAULT 1,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_experiments (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL REFERENCES users(id),
+    experiment_id INTEGER NOT NULL REFERENCES experiments(id),
+    variant       TEXT NOT NULL,
+    assigned_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, experiment_id)
+);
+
+CREATE TABLE IF NOT EXISTS saved_recommendations (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    venue_id   INTEGER REFERENCES venues(id),
+    venue_name TEXT NOT NULL,
+    note       TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, venue_name)
+);
 """
+
+MIGRATIONS_SQL = [
+    "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'user'",
+]
