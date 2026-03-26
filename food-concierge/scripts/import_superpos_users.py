@@ -32,8 +32,10 @@ from bot.db.queries import (
 SUPERPOS_DB_URL = os.environ["SUPERPOS_DB_URL"]
 
 # Production org_ids on beget PostgreSQL
+# Run scripts/discover_orgs.py to list all orgs and find Nobel's id
 KUB_ORG_ID = 3
 WAVE_ORG_ID = 8
+NOBEL_ORG_ID = None  # TODO: find via discover_orgs.py, then set e.g. = 12
 
 SUPERPOS_QUERY = """
 SELECT
@@ -77,6 +79,7 @@ LEFT JOIN unified_guest_profiles ugp ON ugp.phone10 = g.phone10
 LEFT JOIN guest_scores gs ON gs.guest_id = g.id
 WHERE g.tg_id IS NOT NULL
   AND g.org_id IN ($1, $2)
+  -- Nobel: add $3 = NOBEL_ORG_ID once known
 """
 
 
