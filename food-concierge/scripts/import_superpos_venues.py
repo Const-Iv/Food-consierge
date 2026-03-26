@@ -27,18 +27,21 @@ from bot.db.queries import upsert_venue
 SUPERPOS_DB_URL = os.environ["SUPERPOS_DB_URL"]
 
 # qrmenu uses TEXT org_id codes
+# qrmenu TEXT org_id codes — run scripts/discover_orgs.py to list all available
 ORG_CODES = ("kub", "wave")
+# Nobel is in WellCa (beget) — find its org_code via discover_orgs.py, then add here:
+# ORG_CODES = ("kub", "wave", "nobel")  # or whatever code Nobel uses
 
-# Known coordinates for venues without geo data in SuperPos
-# Add actual addresses here — script will geocode via Nominatim if not found
 VENUE_KNOWN_COORDS = {
-    "kub": {"lat": 58.6035, "lon": 49.6679, "address": "Киров, ул. Ленина, 84"},
-    "wave": {"lat": 58.6103, "lon": 49.6648, "address": "Киров, ул. Московская, 14"},
+    "kub":   {"lat": 58.5988615, "lon": 49.6493970, "address": "Киров, ул. Горького, 5"},
+    "wave":  {"lat": 58.6027505, "lon": 49.6814500, "address": "Киров, ул. Ленина, 82"},
+    "nobel": {"lat": 58.5943919, "lon": 49.6663880, "address": "Киров, ул. Воровского, 43"},
 }
 
 VENUE_MAPS_URLS = {
-    "kub": "https://2gis.ru/kirov/search/KUB",
-    "wave": "https://2gis.ru/kirov/search/WAVE",
+    "kub":   "https://2gis.ru/kirov/firm/70000001060739548",
+    "wave":  "https://2gis.ru/kirov/firm/70000001057793390",
+    "nobel": "https://2gis.ru/kirov/search/Нобель+Киров",
 }
 
 VENUES_QUERY = """
