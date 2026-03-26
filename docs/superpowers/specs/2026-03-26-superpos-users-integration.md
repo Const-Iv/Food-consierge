@@ -3,7 +3,7 @@
 **Дата:** 2026-03-26
 **Обновлено:** 2026-03-26
 **Статус:** Draft — согласован с реализованной архитектурой FC
-**Цель:** Описать какие данные о гостях из SuperPos/WellCa можно использовать в Food Concierge для предзаполнения профиля и сокращения онбординга.
+**Цель:** Разовый импорт гостей SuperPos/WellCa как первых пользователей Food Concierge с предзаполнением профиля на основе реальной истории заказов. Постоянная синхронизация не нужна.
 
 ---
 
@@ -44,12 +44,34 @@
 | `tg_id` | BIGINT | Дублируется для прямой привязки |
 | `home_org_id` | INTEGER | Основная организация гостя |
 
-### Таблица `user_addresses`
+### Таблица `qrmenu_orders` — источник домашнего адреса ✅
+
+> **Используем именно эту таблицу** — реальные адреса куда человек заказывал доставку, с готовыми координатами.
 
 | Поле | Значение для Food Concierge |
 |------|---------------------------|
-| `street`, `building`, `city` | **→ `home_geo_hash`** / домашняя точка пользователя |
-| `is_default` | Берём дефолтный адрес как home location |
+| `delivery_lat` REAL | **→ `users.home_lat`** — координаты напрямую, геокодинг не нужен |
+| `delivery_lng` REAL | **→ `users.home_lon`** |
+| `delivery_street` + `delivery_building` + `delivery_city` | **→ `users.home_address`** (текстовое отображение) |
+| `guest_id` | Связь с гостем |
+| `created_at` | Берём самый **последний** заказ с доставкой (не первый) |
+
+**SQL для извлечения домашней точки:**
+```sql
+SELECT delivery_lat, delivery_lng,
+       delivery_city || ', ' || delivery_street || ', ' || delivery_building AS home_address
+FROM qrmenu_orders
+WHERE guest_id = $1
+  AND delivery_type = 'delivery'
+  AND delivery_lat IS NOT NULL
+  AND delivery_lng IS NOT NULL
+ORDER BY created_at DESC
+LIMIT 1;
+```
+
+### Таблица `user_addresses` — НЕ используем
+
+Это сохранённые адреса из формы — часто пустые или устаревшие. Реальные координаты из `qrmenu_orders` надёжнее.
 
 ### Таблица `hookah_orders`
 
@@ -77,14 +99,29 @@
 | `note_text` | Неструктурированные заметки персонала — **не использовать** в автоматике |
 | `author_role` | waiter / hookah / admin |
 
-### История заказов (`qrmenu_orders` + `qrmenu_order_items`)
+### История заказов (`qrmenu_orders` + `qrmenu_order_items`) — парсинг интересов
 
-| Что инферируем | Как | Точность |
-|----------------|-----|---------|
-| Любимые кухни | `product_name` → категории iiko → классификация | Средняя |
-| Время суток заказов | `created_at` → паттерн (обед/ужин) | Высокая |
-| Средний чек | `total_amount` avg | Высокая |
-| Факт кальянных визитов | join с `hookah_orders` | Точно |
+| Что инферируем | SQL / логика | Точность |
+|----------------|-------------|---------|
+| **Средний чек** | `AVG(total_amount)` по последним 20 заказам | Высокая → `budget_min/max` |
+| **Время суток** | `EXTRACT(HOUR FROM created_at)` → паттерн обед/ужин | Высокая → контекст в промпте |
+| **Любимые блюда** | `qrmenu_order_items.product_name` частота → топ-5 | Средняя → `preferred_cuisines` hint |
+| **Тип кухни** | маппинг iiko-категорий → asian/european/etc | Средняя (нужен словарь категорий) |
+| **Факт доставки** | любой заказ с `delivery_type='delivery'` | Точно → есть домашний адрес |
+
+**SQL для топ блюд:**
+```sql
+SELECT product_name, COUNT(*) as cnt
+FROM qrmenu_order_items oi
+JOIN qrmenu_orders o ON o.id = oi.order_id
+WHERE o.guest_id = $1
+GROUP BY product_name
+ORDER BY cnt DESC
+LIMIT 10;
+```
+
+Топ-10 названий блюд → передаём в Claude для классификации по кухням:
+`"Определи кухню для каждого блюда из списка: [Пад Тай, Том Ям, Пицца Маргарита...]. Верни JSON {cuisine: count}"`
 
 ### Рассылки (`broadcasts` + `broadcast_recipients` + `broadcast_clicks`)
 
@@ -118,8 +155,8 @@ unified_guest_profiles.dietary_flags
   .lactose_free = true          →       users.restrictions += "no_dairy"
   .gluten_free  = true          →       users.restrictions += "no_gluten"
 
-user_addresses (is_default=true)→     users.home_address (текст для геокодинга)
-                                       → затем geocode_address() → users.home_lat/home_lon
+qrmenu_orders (последний delivery)→    users.home_lat / users.home_lon (координаты напрямую!)
+                                       users.home_address (city + street + building текстом)
 
 guest_scores.avg_check          →     users.budget_min / users.budget_max
   < 700 ₽                       →       budget_min=0,    budget_max=700
@@ -162,6 +199,21 @@ ALTER TABLE users ADD COLUMN superpos_synced INTEGER DEFAULT 0;  -- флаг "д
 
 ---
 
+## Стратегия: разовый импорт (не постоянная синхронизация)
+
+Постоянная синхра не нужна. Делаем **один раз**:
+
+1. Скрипт `scripts/import_superpos_users.py` читает SuperPos PostgreSQL напрямую (read-only)
+2. Для каждого гостя с `tg_id IS NOT NULL` — создаёт запись в FC
+3. Парсит интересы через Claude (топ блюд → кухни)
+4. Записывает в FC SQLite / PostgreSQL
+
+После импорта:
+- Когда гость пишет в FC бот → его `tg_id` уже в `user_platforms` → сразу показываем экран подтверждения
+- Новые пользователи (не из SuperPos) проходят стандартный онбординг
+
+---
+
 ## Технические детали интеграции
 
 ### Идентификация пользователя — реализованная архитектура FC
@@ -185,7 +237,155 @@ FC: get_or_create_user_by_platform("telegram", str(tg_id))
                   user_platforms: добавить 'superpos' platform
 ```
 
-### SuperPos API endpoint (нужно добавить в wave-bot)
+### Скрипт разового импорта: `scripts/import_superpos_users.py`
+
+```python
+"""
+One-time import of SuperPos guests into Food Concierge.
+Reads SuperPos PostgreSQL (read-only), writes to FC SQLite.
+
+Usage:
+  SUPERPOS_DB_URL=postgresql://readonly:pass@beget/wavebot \
+  CLAUDE_PROXY_API_KEY=xxx \
+  python scripts/import_superpos_users.py
+"""
+import asyncio, json, os
+import asyncpg
+import aiosqlite
+from bot.db.database import init_db
+from bot.db.queries import get_or_create_user_by_platform, update_user_phone, update_user_profile
+
+SUPERPOS_DB_URL = os.environ["SUPERPOS_DB_URL"]
+
+SUPERPOS_QUERY = """
+SELECT
+    g.tg_id,
+    g.phone_e164,
+    g.name,
+    g.surname,
+    ugp.allergies,
+    ugp.dietary_flags,
+    gs.avg_check,
+    -- Последний адрес доставки (координаты напрямую)
+    (SELECT delivery_lat FROM qrmenu_orders
+     WHERE guest_id = g.id AND delivery_type = 'delivery'
+       AND delivery_lat IS NOT NULL ORDER BY created_at DESC LIMIT 1) AS home_lat,
+    (SELECT delivery_lng FROM qrmenu_orders
+     WHERE guest_id = g.id AND delivery_type = 'delivery'
+       AND delivery_lng IS NOT NULL ORDER BY created_at DESC LIMIT 1) AS home_lon,
+    (SELECT delivery_city || ', ' || delivery_street || ', ' || delivery_building
+     FROM qrmenu_orders
+     WHERE guest_id = g.id AND delivery_type = 'delivery'
+       AND delivery_lat IS NOT NULL ORDER BY created_at DESC LIMIT 1) AS home_address,
+    -- Топ блюд для парсинга кухни
+    (SELECT json_agg(product_name ORDER BY cnt DESC) FROM (
+        SELECT oi.product_name, COUNT(*) cnt
+        FROM qrmenu_order_items oi JOIN qrmenu_orders o ON o.id = oi.order_id
+        WHERE o.guest_id = g.id
+        GROUP BY oi.product_name ORDER BY cnt DESC LIMIT 10
+    ) t) AS top_dishes
+FROM guests g
+LEFT JOIN unified_guest_profiles ugp ON ugp.phone10 = g.phone10
+LEFT JOIN guest_scores gs ON gs.guest_id = g.id
+WHERE g.tg_id IS NOT NULL
+  AND g.org_id IN (3, 8);  -- KUB + WAVE
+"""
+
+def map_budget(avg_check):
+    if not avg_check:
+        return 0, 2000
+    if avg_check < 700:
+        return 0, 700
+    if avg_check < 1500:
+        return 700, 1500
+    return 1500, 9999
+
+def map_restrictions(allergies, dietary_flags):
+    restrictions = []
+    flags = dietary_flags or {}
+    allergen_map = {'dairy': 'no_dairy', 'gluten': 'no_gluten', 'nuts': 'no_nuts'}
+    for a in (allergies or []):
+        if a in allergen_map:
+            restrictions.append(allergen_map[a])
+    if flags.get('vegan'):       restrictions.append('vegan')
+    if flags.get('vegetarian'):  restrictions.append('vegetarian')
+    if flags.get('lactose_free'):restrictions.append('no_dairy')
+    if flags.get('gluten_free'): restrictions.append('no_gluten')
+    return list(set(restrictions))
+
+async def classify_cuisines(top_dishes: list) -> list:
+    """Ask Claude to classify dish names into cuisine types."""
+    from bot.services.claude_client import get_recommendation
+    if not top_dishes:
+        return []
+    prompt = (
+        f"Classify these dish names into cuisine types. "
+        f"Dishes: {', '.join(top_dishes[:10])}. "
+        f"Return ONLY a JSON array of cuisine types from: "
+        f"[asian, japanese, italian, russian, european, mexican, any]. "
+        f"Example: [\"asian\", \"italian\"]"
+    )
+    try:
+        result = await get_recommendation(
+            system_prompt="You are a food classifier. Return only valid JSON array.",
+            user_context=prompt,
+        )
+        cuisines = json.loads(result.strip())
+        return list(set(cuisines)) if isinstance(cuisines, list) else []
+    except Exception:
+        return []
+
+async def main():
+    await init_db()
+    conn = await asyncpg.connect(SUPERPOS_DB_URL)
+    rows = await conn.fetch(SUPERPOS_QUERY)
+    await conn.close()
+
+    print(f"Found {len(rows)} SuperPos guests with tg_id")
+    imported = 0
+
+    for row in rows:
+        tg_id = str(row['tg_id'])
+        phone = row['phone_e164']
+
+        # Create user in FC
+        user = await get_or_create_user_by_platform("telegram", tg_id, row['name'])
+
+        if phone:
+            await update_user_phone(user['id'], phone)
+
+        # Map restrictions
+        restrictions = map_restrictions(row['allergies'], row['dietary_flags'])
+        budget_min, budget_max = map_budget(row['avg_check'])
+
+        # Classify cuisines from order history
+        top_dishes = list(row['top_dishes'] or [])
+        cuisines = await classify_cuisines(top_dishes)
+
+        await update_user_profile(
+            user['id'],
+            preferred_cuisines=json.dumps(cuisines or ['any'], ensure_ascii=False),
+            restrictions=json.dumps(restrictions, ensure_ascii=False),
+            budget_min=budget_min,
+            budget_max=budget_max,
+            home_lat=row['home_lat'],
+            home_lon=row['home_lon'],
+            home_address=row['home_address'] or '',
+            onboarding_done=0,   # 0 = покажем экран подтверждения при первом входе
+        )
+        imported += 1
+        if imported % 10 == 0:
+            print(f"  Imported {imported}/{len(rows)}...")
+
+    print(f"Done. Imported {imported} users.")
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+**`onboarding_done=0`** — при первом входе в бот покажем экран подтверждения, не полный онбординг.
+
+### SuperPos API endpoint (нужно добавить в wave-bot — только если нужна онлайн-проверка)
 
 ```
 GET /api/internal/fc/guest-profile?tg_id=XXX
@@ -285,21 +485,19 @@ def normalize_phone(phone10: str) -> str:
 
 ## TODO при интеграции
 
-### SuperPos (wave-bot) — нужно сделать
-- [ ] Добавить endpoint `GET /api/internal/fc/guest-profile?tg_id=XXX` в wave-bot
-- [ ] Создать API ключ для FC (`FC_SUPERPOS_API_KEY`) и добавить в env wave-bot
+### SuperPos (wave-bot)
 - [ ] Проверить заполненность `unified_guest_profiles.allergies` / `dietary_flags` — сколько % гостей заполнили
-- [ ] Проверить качество `user_addresses` — есть ли строки адреса для геокодинга
+- [ ] Проверить наличие `delivery_lat/delivery_lng` в `qrmenu_orders` — сколько % заказов имеют координаты
 
 ### Food Concierge — нужно сделать
-- [ ] Создать `bot/services/superpos_client.py` (код выше)
-- [ ] Добавить в `bot/db/models.py`: `display_name TEXT`, `birthday DATE`, `superpos_synced INTEGER DEFAULT 0`
-- [ ] Обновить `bot/handlers/onboarding.py`: проверка SuperPos → экран подтверждения
-- [ ] Добавить `SUPERPOS_API_URL`, `SUPERPOS_API_KEY` в `config.py` и systemd unit
-- [ ] Написать тесты для `superpos_client.py` (mock HTTP)
+- [ ] Создать `scripts/import_superpos_users.py` (код в разделе выше)
+- [ ] Добавить `asyncpg` в `requirements.txt` (только для импорта)
+- [ ] Добавить в `bot/db/models.py`: `display_name TEXT`, `superpos_synced INTEGER DEFAULT 0`
+- [ ] Обновить `bot/handlers/onboarding.py`: если профиль частично заполнен → экран подтверждения вместо полного онбординга
+- [ ] Запустить: `SUPERPOS_DB_URL=... CLAUDE_PROXY_API_KEY=... python scripts/import_superpos_users.py`
 
 ### Стратегия данных
-- Направление: SuperPos → FC (одностороннее при первом входе)
-- FC не пишет обратно в SuperPos (разные продукты)
-- При конфликте (юзер поменял данные в FC) — FC-данные приоритетнее
-- [ ] Юридически: уведомить пользователей что данные из SuperPos используются в FC
+- Направление: SuperPos → FC (одностороннее, разово)
+- FC не пишет обратно в SuperPos
+- При изменении данных пользователем в FC — FC-данные приоритетнее
+- [ ] Юридически: уведомить пользователей что данные используются в новом сервисе
