@@ -551,15 +551,15 @@
 * ✅ stronger user affinity
 * ✅ history improvements
 * ✅ learning from outcomes
-* progressive profiling
-* safer personalization
+* ✅ progressive profiling
+* ✅ safer personalization
 
 ### **Что делаем**
 
 #### **Product**
 
 * ✅ favorites flows — `/favorites`, кнопка ⭐ Save/Unsave, clear
-* familiar/new controls
+* ✅ familiar/new controls — `/discovery` команда: more_new / balanced / more_familiar
 * ✅ “показывать больше нового / привычного” — через A/B experiment `composition_balance`
 * ✅ pattern-aware explanations — через experiment `explanation_style` + prompt injection
 * ✅ first light proactive prompts — daily personalized notifications (favorites/affinity/generic)
@@ -569,18 +569,18 @@
 * ✅ user\_venue\_affinity — таблица + upsert + affinity\_score
 * ✅ user\_dish\_affinity — таблица + upsert по фидбеку
 * ✅ feedback-driven reweighting — learning pipeline: +0.2/−0.3 per feedback, clamped at −1.0, injected into ranking
-* cohort metrics by scenario
+* ✅ cohort metrics by scenario — `/metrics` с разбивкой по morning/lunch/dinner/night, WAU, latency
 
 #### **Client**
 
 * ✅ history screen v2 — `/history` с последними 10 запросами
 * ✅ saved places — `/favorites` + save/unsave inline buttons
-* richer feedback
-* profile management improvements
+* ✅ richer feedback — granular negative reasons (price/taste/far/menu/restrictions), positive follow-up (visited/will go/saved)
+* ✅ profile management improvements — `/profile` view, `/discovery` toggle, `/safemode` toggle, progressive profiling questions
 
 #### **Ops**
 
-* incident tagging by root cause
+* ✅ incident tagging by root cause — `/incident <tag> <desc>`, `/incidents`, `/close_incident <id>`
 * better review queue prioritization
 
 #### **Infra (добавлено)**
@@ -881,10 +881,10 @@ Event schema и dashboards делаются не “потом”, а в MVP bui
 * ✅ favorites — `/favorites`, save/unsave buttons (реализовано 2026-03-26)
 * ✅ history — `/history` команда (реализовано 2026-03-26)
 * ✅ affinity — user\_venue\_affinity + user\_dish\_affinity + feedback reweighting (реализовано 2026-03-26)
-* better feedback
+* ✅ better feedback — granular negative reasons + positive follow-up (реализовано 2026-03-26)
 * scenario tuning
-* safe mode
-* progressive profiling
+* ✅ safe mode — `/safemode` toggle, confidence thresholds 0.65/0.75 (реализовано 2026-03-26)
+* ✅ progressive profiling — periodic questions (spice/health/service) every 3rd rec (реализовано 2026-03-26)
 
 ## **Приоритет P2 — later**
 
