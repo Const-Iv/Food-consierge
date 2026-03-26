@@ -89,6 +89,19 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     return STEP_PHONE
 
 
+async def step_phone_text_fallback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle case where user types text instead of sharing contact."""
+    phone_button = KeyboardButton("📱 Поделиться номером телефона", request_contact=True)
+    reply_markup = ReplyKeyboardMarkup(
+        [[phone_button]], resize_keyboard=True, one_time_keyboard=True
+    )
+    await update.message.reply_text(
+        "Пожалуйста, используй кнопку ниже чтобы поделиться номером телефона 👇",
+        reply_markup=reply_markup,
+    )
+    return STEP_PHONE
+
+
 async def step_phone(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     contact = update.message.contact
     if not contact:
@@ -241,7 +254,10 @@ def get_onboarding_handler() -> ConversationHandler:
     return ConversationHandler(
         entry_points=[CommandHandler("start", start)],
         states={
-            STEP_PHONE: [MessageHandler(filters.CONTACT, step_phone)],
+            STEP_PHONE: [
+                MessageHandler(filters.CONTACT, step_phone),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, step_phone_text_fallback),
+            ],
             STEP_CUISINE: [MessageHandler(filters.TEXT & ~filters.COMMAND, step_cuisine)],
             STEP_RESTRICTIONS: [MessageHandler(filters.TEXT & ~filters.COMMAND, step_restrictions)],
             STEP_BUDGET: [MessageHandler(filters.TEXT & ~filters.COMMAND, step_budget)],

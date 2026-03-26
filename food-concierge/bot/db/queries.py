@@ -25,12 +25,11 @@ async def get_or_create_user_by_platform(platform: str, platform_id: str, userna
                 return dict(row)
 
         # Create new user
-        async with db.execute(
-            "INSERT INTO users (username) VALUES (?) RETURNING id",
+        cursor = await db.execute(
+            "INSERT INTO users (username) VALUES (?)",
             (username,),
-        ) as cursor:
-            new_row = await cursor.fetchone()
-            user_id = new_row[0]
+        )
+        user_id = cursor.lastrowid
 
         # Create platform mapping
         await db.execute(
