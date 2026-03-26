@@ -17,4 +17,4 @@ VENUE_RADIUS_KM = float(os.environ.get("VENUE_RADIUS_KM", "2.0"))
 
 # Nominatim
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-NOMINATIM_USER_AGENT = "FoodConcierge/1.0 (contact@example.com)"
+NOMINATIM_USER_AGENT = os.environ.get("NOMINATIM_USER_AGENT", "FoodConcierge/1.0 (food-concierge-bot)")
