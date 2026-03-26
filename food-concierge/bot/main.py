@@ -49,12 +49,17 @@ async def post_init(app):
 
 
 def main():
-    app = (
+    builder = (
         Application.builder()
         .token(config.TELEGRAM_TOKEN)
         .post_init(post_init)
-        .build()
     )
+
+    # Disable job_queue when notifications are off (avoids Python 3.13 weakref issue)
+    if not config.NOTIFICATION_ENABLED:
+        builder = builder.job_queue(None)
+
+    app = builder.build()
 
     # Order matters: onboarding catches /start, admin commands, then feedback/history callbacks, recommend catches text
     app.add_handler(get_onboarding_handler())
