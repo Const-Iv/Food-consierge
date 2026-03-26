@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root {
+  --terracotta: #9f402d;
+  --amber: #795900;
+  --cream: #fefccf;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--cream);
+  min-height: 100vh;
+}

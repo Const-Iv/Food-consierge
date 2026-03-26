@@ -1,0 +1,49 @@
+import WebApp from '@twa-dev/sdk'
+
+const BASE = '/api'
+
+function headers(): HeadersInit {
+  const h: HeadersInit = { 'Content-Type': 'application/json' }
+  const user = WebApp.initDataUnsafe?.user
+  if (user?.id) {
+    h['X-Telegram-User-Id'] = String(user.id)
+  }
+  return h
+}
+
+export async function recommend(lat: number, lon: number, query: string) {
+  const res = await fetch(`${BASE}/recommend`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ lat, lon, query }),
+  })
+  return res.json()
+}
+
+export async function getProfile() {
+  const res = await fetch(`${BASE}/profile`, { headers: headers() })
+  return res.json()
+}
+
+export async function getHistory() {
+  const res = await fetch(`${BASE}/history`, { headers: headers() })
+  return res.json()
+}
+
+export async function sendFeedback(venue_name: string, rating: number) {
+  const res = await fetch(`${BASE}/feedback`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ venue_name, rating }),
+  })
+  return res.json()
+}
+
+export async function confirmVisit(venue_id: number) {
+  const res = await fetch(`${BASE}/visit/confirm`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ venue_id }),
+  })
+  return res.json()
+}

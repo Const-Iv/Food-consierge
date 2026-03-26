@@ -108,3 +108,25 @@ async def handle_feedback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def get_feedback_handler() -> CallbackQueryHandler:
     return CallbackQueryHandler(handle_feedback, pattern="^(feedback_|neg_|pos_)")
+
+
+async def handle_visit_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    data = query.data
+
+    if data.startswith("visit_yes_"):
+        venue_id = int(data.split("_")[2])
+        tg_user = update.effective_user
+        user = await get_user_by_platform("telegram", str(tg_user.id))
+        if user:
+            from bot.services.affinity import update_affinity_from_visit
+            await update_affinity_from_visit(user["id"], venue_id)
+            await log_event("visit_confirmed", user_id=user["id"], venue_id=venue_id)
+        await query.edit_message_text("Отлично, учту! Приятного аппетита!")
+    else:
+        await query.edit_message_text("Понял, спасибо за ответ!")
+
+
+def get_visit_handler():
+    return CallbackQueryHandler(handle_visit_confirm, pattern="^visit_")

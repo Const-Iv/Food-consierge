@@ -59,6 +59,13 @@ async def root():
     return RedirectResponse(url="/dashboard")
 
 
+import os
+_webapp_dist = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "webapp", "dist")
+if os.path.exists(_webapp_dist):
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/webapp", StaticFiles(directory=_webapp_dist, html=True), name="webapp")
+
+
 if __name__ == "__main__":
     import uvicorn
 
