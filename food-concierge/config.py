@@ -1,0 +1,20 @@
+import os
+
+TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
+
+# Claude Proxy (management console)
+CLAUDE_PROXY_BASE_URL = os.environ.get(
+    "CLAUDE_PROXY_BASE_URL", "https://console.kubn8n.store/api/v1/claude"
+)
+CLAUDE_PROXY_API_KEY = os.environ["CLAUDE_PROXY_API_KEY"]
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-4-6")
+
+# SQLite
+DB_PATH = os.environ.get("DB_PATH", "food_concierge.db")
+
+# Venue filter
+VENUE_RADIUS_KM = float(os.environ.get("VENUE_RADIUS_KM", "2.0"))
+
+# Nominatim
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_USER_AGENT = "FoodConcierge/1.0 (contact@example.com)"
