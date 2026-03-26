@@ -1,0 +1,17 @@
+import aiosqlite
+import config
+
+_db_path: str = None
+
+
+async def init_db():
+    global _db_path
+    _db_path = config.DB_PATH
+    async with aiosqlite.connect(_db_path) as db:
+        from bot.db.models import CREATE_TABLES_SQL
+        await db.executescript(CREATE_TABLES_SQL)
+        await db.commit()
+
+
+def get_db_path() -> str:
+    return _db_path or config.DB_PATH
