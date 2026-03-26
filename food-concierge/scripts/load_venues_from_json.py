@@ -45,6 +45,7 @@ async def main(json_path: str) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python scripts/load_venues_from_json.py <venues.json>")
+        print("Usage: python scripts/load_venues_from_json.py <venues.json> [venues2.json ...]")
         sys.exit(1)
-    asyncio.run(main(sys.argv[1]))
+    for path in sys.argv[1:]:
+        asyncio.run(main(path))

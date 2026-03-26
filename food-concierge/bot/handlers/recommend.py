@@ -1,13 +1,26 @@
 import json
 import logging
-from telegram import Update, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, InlineKeyboardButton, InlineKeyboardMarkup
+import time
+from dataclasses import asdict
+
+from telegram import Update, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto
 from telegram.ext import (
     ContextTypes, ConversationHandler, MessageHandler,
     CommandHandler, filters,
 )
-from bot.db.queries import get_user_by_platform, get_venues_all
-from bot.services.venue_filter import filter_venues_by_radius, format_venues_for_prompt, search_dishes, detect_dog_request
-from bot.services.prompt_builder import build_system_prompt, build_user_context
+from bot.db.queries import (
+    get_user_by_platform, get_venues_all,
+    save_recommendation_request, save_recommendation_response,
+    save_recommendation_candidate, get_user_affinities,
+    get_user_affinity_map,
+)
+from bot.services.experiment import get_experiment_variants
+from bot.services.venue_filter import detect_dog_request
+from bot.services.ranking import rank_venues, ScoredVenue
+from bot.services.confidence import calculate_confidence
+from bot.services.composer import compose_recommendations, RecommendationCard
+from bot.services.menu_options import generate_menu_options, format_menu_options_text
+from bot.services.prompt_builder import build_structured_system_prompt, build_structured_user_context
 from bot.services.claude_client import get_recommendation
 from bot.services.geocoder import geocode_address
 import config
@@ -49,11 +62,13 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await update.message.reply_text("Что-то пошло не так. Попробуй ещё раз.", reply_markup=ReplyKeyboardRemove())
         return ConversationHandler.END
 
-    # Resolve coordinates
+    # 1. Resolve coordinates (existing logic)
+    logger.info(f"handle_location: has_location={bool(update.message.location)}, text={update.message.text!r}")
     if update.message.location:
         lat = update.message.location.latitude
         lon = update.message.location.longitude
-    elif update.message.text == "🏠 Я дома":
+        logger.info(f"GPS location received: lat={lat}, lon={lon}")
+    elif update.message.text == "\U0001f3e0 Я дома":
         lat = user.get("home_lat")
         lon = user.get("home_lon")
         if not lat or not lon:
@@ -63,80 +78,311 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             )
             return ConversationHandler.END
     else:
-        await update.message.reply_text("🔍 Ищу адрес...", reply_markup=ReplyKeyboardRemove())
+        await update.message.reply_text("\U0001f50d Ищу адрес...", reply_markup=ReplyKeyboardRemove())
         result = await geocode_address(update.message.text)
         if not result:
-            location_button = KeyboardButton("📍 Моя геолокация", request_location=True)
+            location_button = KeyboardButton("\U0001f4cd Моя геолокация", request_location=True)
             reply_markup = ReplyKeyboardMarkup(
-                [[location_button], ["🏠 Я дома"]],
+                [[location_button], ["\U0001f3e0 Я дома"]],
                 resize_keyboard=True,
                 one_time_keyboard=True,
             )
             await update.message.reply_text(
-                "Не нашёл адрес 😔 Попробуй написать точнее или отправь геолокацию.",
+                "Не нашёл адрес \U0001f614 Попробуй написать точнее или отправь геолокацию.",
                 reply_markup=reply_markup,
             )
             return WAIT_LOCATION
         lat, lon, _ = result
 
-    await update.message.reply_text("🔍 Подбираю варианты рядом...", reply_markup=ReplyKeyboardRemove())
+    await update.message.reply_text("\U0001f50d Подбираю варианты рядом...", reply_markup=ReplyKeyboardRemove())
 
-    # Get and filter venues
+    # 2. Get venues and user data
     all_venues = await get_venues_all()
-    nearby = filter_venues_by_radius(all_venues, lat, lon, config.VENUE_RADIUS_KM)
-
-    if not nearby:
-        await update.message.reply_text(
-            f"В радиусе {config.VENUE_RADIUS_KM} км нет ресторанов в нашей базе.\n"
-            "Попробуй другой адрес или расширь область поиска."
-        )
-        return ConversationHandler.END
-
-    # Build Claude context
-    cuisines = json.loads(user.get("preferred_cuisines") or "[]")
-    restrictions = json.loads(user.get("restrictions") or "[]")
     food_query = context.user_data.get("food_query", "посоветуй что поесть")
-    budget_max = user.get("budget_max", 2000)
+    restrictions = json.loads(user.get("restrictions") or "[]")
 
-    # RAG: find relevant dishes per venue, re-rank by relevance
-    ranked = search_dishes(nearby[:20], food_query, budget_max=budget_max)
-    venues_text = format_venues_for_prompt(ranked[:5])
+    # 3. Get user affinities
+    affinities_list = await get_user_affinities(user["id"])
+    affinities = {a["venue_id"]: a for a in affinities_list}
 
-    user_context = build_user_context(
-        cuisines=cuisines,
-        restrictions=restrictions,
-        budget_min=user.get("budget_min", 0),
-        budget_max=budget_max,
-        venues_text=venues_text,
-        user_query=food_query,
-        context_flags={"dog_friendly": detect_dog_request(food_query)},
+    # 3b. Load A/B experiment variants
+    experiment_variants = await get_experiment_variants(user["id"])
+
+    # 4. RANK venues (deterministic scoring)
+    context_flags = {"dog_friendly": detect_dog_request(food_query), "experiments": experiment_variants}
+    scored = rank_venues(
+        venues=all_venues,
+        user_lat=lat, user_lon=lon,
+        user=user,
+        query=food_query,
+        context_flags=context_flags,
+        affinities=affinities,
     )
 
-    # Call Claude
-    try:
-        response = await get_recommendation(
-            system_prompt=build_system_prompt(),
-            user_context=user_context,
-        )
-    except Exception as e:
-        logger.error(f"Claude error: {e}")
-        await update.message.reply_text(
-            "Ой, что-то пошло не так 😔 Попробуй ещё раз через минуту."
-        )
+    # 5. CONFIDENCE assessment for top candidates
+    confidences = {}
+    for sv in scored[:10]:
+        conf = calculate_confidence(sv.venue, restrictions, sv.matched_dishes)
+        confidences[sv.venue["id"]] = conf
+
+    # 6. COMPOSE recommendation cards (familiar/new balance)
+    cards = compose_recommendations(scored[:10], confidences, food_query)
+
+    if not cards:
+        await update.message.reply_text("Не нашёл подходящих заведений \U0001f614 Попробуй другой запрос.")
         return ConversationHandler.END
 
-    # Save context for feedback
-    context.user_data["last_venues"] = [v["name"] for v in nearby[:3]]
+    # 7. GENERATE menu options for each card
+    for card in cards:
+        dishes_raw = card.venue.get("dishes_json") or "[]"
+        try:
+            dishes = json.loads(dishes_raw)
+        except Exception:
+            dishes = []
+        options = generate_menu_options(
+            dishes, restrictions, user.get("budget_max", 2000), card.matched_dishes
+        )
+        card.menu_options = [
+            {
+                "role": o.role,
+                "role_label": o.role_label,
+                "items": [{"name": i.dish_name, "price": i.price} for i in o.items],
+                "total_price": o.total_price,
+            }
+            for o in options
+        ]
 
-    # Send response with feedback buttons
+    # 8. CLAUDE enrichment (personal insights only)
+    try:
+        cards_for_claude = [
+            {
+                "venue_name": c.venue["name"],
+                "score": c.total_score,
+                "fit_bullets": c.fit_bullets,
+                "matched_dishes": [d.get("name", "") for d in c.matched_dishes[:3]],
+                "menu_options": c.menu_options,
+            }
+            for c in cards
+        ]
+        enrichment = await get_recommendation(
+            system_prompt=build_structured_system_prompt(),
+            user_context=build_structured_user_context(cards_for_claude, user, food_query),
+        )
+        # Try to parse Claude's JSON response and merge insights
+        try:
+            insights = json.loads(enrichment)
+            if isinstance(insights, list):
+                for card, insight in zip(cards, insights):
+                    if isinstance(insight, dict):
+                        if insight.get("why_bullets"):
+                            card.fit_bullets = insight["why_bullets"]
+                        if insight.get("personal_note"):
+                            card.fit_explanation = insight["personal_note"]
+        except json.JSONDecodeError:
+            pass  # Use pre-computed fit_bullets if Claude fails
+    except Exception as e:
+        logger.error(f"Claude enrichment error: {e}")
+        # Graceful fallback — cards already have fit_bullets from composer
+
+    # 9. SAVE recommendation data
+    start_ts = time.time()
+    request_id = await save_recommendation_request(
+        user["id"], food_query, lat, lon, json.dumps(context_flags),
+    )
+
+    # Save all candidates
+    for i, sv in enumerate(scored[:10]):
+        await save_recommendation_candidate(
+            request_id, sv.venue["id"], i + 1, sv.total_score,
+            json.dumps(asdict(sv.scores) if hasattr(sv.scores, '__dataclass_fields__') else {}),
+            1 if any(c.venue["id"] == sv.venue["id"] for c in cards) else 0,
+            sv.rejection_reason,
+        )
+
+    # 10. FORMAT and send response
+    response_text = format_cards_response(cards)
+
+    latency_ms = int((time.time() - start_ts) * 1000)
+    cards_json = json.dumps(
+        [
+            {
+                "venue_name": c.venue["name"],
+                "relationship": c.relationship_type,
+                "score": c.total_score,
+                "menu_options": c.menu_options,
+            }
+            for c in cards
+        ],
+        ensure_ascii=False,
+    )
+    await save_recommendation_response(request_id, cards_json, config.CLAUDE_MODEL, latency_ms)
+
+    # Save context for feedback / learning pipeline
+    context.user_data["last_venues"] = [c.venue["name"] for c in cards]
+    context.user_data["last_matched_dishes"] = []
+    for c in cards:
+        for d in c.matched_dishes:
+            context.user_data["last_matched_dishes"].append(d.get("name", "") if isinstance(d, dict) else "")
+    first_venue_name = cards[0].venue["name"] if cards else "unknown"
     keyboard = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("👍 Помогло", callback_data="feedback_good"),
-            InlineKeyboardButton("👎 Не то", callback_data="feedback_bad"),
+            InlineKeyboardButton("⭐ Сохранить", callback_data=f"save_{first_venue_name}"),
+            InlineKeyboardButton("\U0001f44d Помогло", callback_data="feedback_good"),
+            InlineKeyboardButton("\U0001f44e Не то", callback_data="feedback_bad"),
         ]
     ])
-    await update.message.reply_text(response, reply_markup=keyboard)
+    await update.message.reply_text(response_text, reply_markup=keyboard)
     return ConversationHandler.END
+
+
+def format_cards_response(cards: list[RecommendationCard]) -> str:
+    """Format recommendation cards for a Telegram message."""
+    blocks: list[str] = []
+
+    for card in cards:
+        venue = card.venue
+        name = venue.get("name", "?")
+
+        # Header line: name, distance, ETA, rating
+        header_parts = [f"\U0001f4cd {name} — {card.distance_km:.1f} км"]
+        if card.eta_minutes:
+            header_parts.append(f"~{card.eta_minutes} мин")
+        r2gis = venue.get("rating_2gis")
+        r_ya = venue.get("rating_yandex")
+        if r2gis:
+            header_parts.append(f"\u2b50{r2gis} на 2\u0413\u0418\u0421")
+        if r_ya:
+            header_parts.append(f"\u2b50{r_ya} на \u042f\u043d\u0434\u0435\u043a\u0441")
+
+        header = " \u00b7 ".join(header_parts)
+
+        # Relationship label
+        rel_line = f"\u2705 {card.relationship_label}"
+
+        # Fit bullets
+        bullet_lines = []
+        for b in card.fit_bullets:
+            bullet_lines.append(f"\u2022 {b}")
+
+        # Menu options
+        menu_lines = []
+        for idx, opt in enumerate(card.menu_options, start=1):
+            role_label = opt.get("role_label", opt.get("role", ""))
+            total = opt.get("total_price", 0)
+            menu_lines.append(f"\n\U0001f37d\ufe0f Вариант {idx} \u2014 {role_label} (~{int(total)}\u0440):")
+            for item in opt.get("items", []):
+                item_name = item.get("name", "?")
+                price = item.get("price", 0)
+                price_str = f" \u2014 {int(price)}\u0440" if price else ""
+                menu_lines.append(f"  \u2022 {item_name}{price_str}")
+
+        # Risk note
+        risk_line = ""
+        if card.risk_note:
+            risk_line = f"\n{card.risk_note}"
+
+        # Contact info
+        contact_parts = []
+        if card.phone:
+            contact_parts.append(f"\U0001f4de {card.phone}")
+        map_links = []
+        if card.url_2gis:
+            map_links.append(f"\U0001f5fa\ufe0f 2\u0413\u0418\u0421")
+        if card.url_yandex:
+            map_links.append(f"\u042f\u043d\u0434\u0435\u043a\u0441")
+        if card.maps_url and not map_links:
+            map_links.append(f"\U0001f5fa\ufe0f \u041a\u0430\u0440\u0442\u0430")
+        if map_links:
+            contact_parts.append(" | ".join(map_links))
+        contact_line = " \u00b7 ".join(contact_parts) if contact_parts else ""
+
+        # Assemble block
+        lines = [header, rel_line]
+        if bullet_lines:
+            lines.extend(bullet_lines)
+        if menu_lines:
+            lines.extend(menu_lines)
+        if risk_line:
+            lines.append(risk_line)
+        if contact_line:
+            lines.append(contact_line)
+
+        blocks.append("\n".join(lines))
+
+    separator = "\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
+    return separator.join(blocks)
+
+
+async def handle_menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """
+    /menu [название или раздел]
+    Sends menu photos for a venue. If a keyword is given (e.g. "бургеры"),
+    tries to find matching pages by their tags.
+    """
+    args = " ".join(context.args).strip().lower() if context.args else ""
+
+    all_venues = await get_venues_all()
+    # Find venue by name match
+    venue = None
+    if args:
+        for v in all_venues:
+            if args in v["name"].lower():
+                venue = v
+                break
+
+    if not venue:
+        # Show list of venues with menu photos
+        names = [v["name"] for v in all_venues if v.get("menu_photos_json")]
+        if names:
+            await update.message.reply_text(
+                "Укажи название заведения:\n" + "\n".join(f"• {n}" for n in names[:15]) +
+                "\n\nПример: /menu Мореско"
+            )
+        else:
+            await update.message.reply_text("Фото меню пока не загружены.")
+        return
+
+    photos_raw = venue.get("menu_photos_json")
+    if not photos_raw:
+        await update.message.reply_text(f"Фото меню для «{venue['name']}» не загружены.")
+        return
+
+    try:
+        photo_entries = json.loads(photos_raw)
+    except Exception:
+        await update.message.reply_text("Ошибка загрузки фото меню.")
+        return
+
+    # Filter by keyword tags if args given
+    filtered = photo_entries
+    if args:
+        tagged = [p for p in photo_entries if any(args in t.lower() for t in p.get("tags", []))]
+        if tagged:
+            filtered = tagged
+
+    if not filtered:
+        await update.message.reply_text(f"Фото меню для «{venue['name']}» не найдены.")
+        return
+
+    # Send up to 10 photos as media group
+    urls = [p["url"] if isinstance(p, dict) else p for p in filtered[:10]]
+    caption = f"📋 Меню «{venue['name']}»"
+    if args and filtered != photo_entries:
+        caption += f" — раздел «{args}»"
+
+    try:
+        if len(urls) == 1:
+            await update.message.reply_photo(photo=urls[0], caption=caption)
+        else:
+            media = [InputMediaPhoto(media=url) for url in urls]
+            media[0] = InputMediaPhoto(media=urls[0], caption=caption)
+            await update.message.reply_media_group(media=media)
+    except Exception as e:
+        logger.error(f"Menu photo send error: {e}")
+        await update.message.reply_text(
+            f"Не удалось отправить фото. Прямые ссылки:\n" +
+            "\n".join(urls[:5])
+        )
 
 
 def get_recommend_handler() -> ConversationHandler:

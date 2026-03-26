@@ -149,3 +149,385 @@ async def get_venue_count() -> int:
         async with db.execute("SELECT COUNT(*) FROM venues WHERE is_active = 1") as cursor:
             row = await cursor.fetchone()
             return row[0]
+
+
+async def save_recommendation_request(
+    user_id: int, query_text: str, lat: float | None, lon: float | None, context_json: str | None
+) -> int:
+    """Save a recommendation request snapshot, return its id."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        cursor = await db.execute(
+            "INSERT INTO recommendation_requests (user_id, query_text, lat, lon, context_json) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (user_id, query_text, lat, lon, context_json),
+        )
+        await db.commit()
+        return cursor.lastrowid
+
+
+async def save_recommendation_response(
+    request_id: int, cards_json: str, model_used: str | None, latency_ms: int | None
+) -> int:
+    """Save what was shown to the user, return response id."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        cursor = await db.execute(
+            "INSERT INTO recommendation_responses (request_id, cards_json, model_used, latency_ms) "
+            "VALUES (?, ?, ?, ?)",
+            (request_id, cards_json, model_used, latency_ms),
+        )
+        await db.commit()
+        return cursor.lastrowid
+
+
+async def save_recommendation_candidate(
+    request_id: int,
+    venue_id: int,
+    rank: int,
+    total_score: float,
+    score_breakdown_json: str | None,
+    is_selected: int = 0,
+    rejection_reason: str | None = None,
+):
+    """Save a scored candidate venue for a recommendation request."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT INTO recommendation_candidates "
+            "(request_id, venue_id, rank, total_score, score_breakdown_json, is_selected, rejection_reason) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (request_id, venue_id, rank, total_score, score_breakdown_json, is_selected, rejection_reason),
+        )
+        await db.commit()
+
+
+async def save_menu_option(
+    response_id: int, venue_id: int, option_role: str, items_json: str, total_price: float | None
+):
+    """Save a composed menu option for a recommendation card."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT INTO menu_options (response_id, venue_id, option_role, items_json, total_price) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (response_id, venue_id, option_role, items_json, total_price),
+        )
+        await db.commit()
+
+
+async def get_user_venue_affinity(user_id: int, venue_id: int) -> dict | None:
+    """Get affinity record for a specific user-venue pair."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM user_venue_affinity WHERE user_id = ? AND venue_id = ?",
+            (user_id, venue_id),
+        ) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+
+async def update_user_venue_affinity(user_id: int, venue_id: int, **kwargs):
+    """Upsert user-venue affinity. Creates row if missing, then updates given fields."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        # Ensure row exists
+        await db.execute(
+            "INSERT OR IGNORE INTO user_venue_affinity (user_id, venue_id) VALUES (?, ?)",
+            (user_id, venue_id),
+        )
+        if kwargs:
+            fields = ", ".join(f"{k} = ?" for k in kwargs.keys())
+            values = list(kwargs.values()) + [user_id, venue_id]
+            await db.execute(
+                f"UPDATE user_venue_affinity SET {fields} WHERE user_id = ? AND venue_id = ?",
+                values,
+            )
+        await db.commit()
+
+
+async def get_user_affinities(user_id: int) -> list[dict]:
+    """Get all venue affinities for a user."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM user_venue_affinity WHERE user_id = ?",
+            (user_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(r) for r in rows]
+
+
+async def save_visit(
+    user_id: int,
+    venue_id: int,
+    recommendation_id: int | None = None,
+    rating: int | None = None,
+    comment: str | None = None,
+):
+    """Record a confirmed visit."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT INTO visits (user_id, venue_id, recommendation_id, visited_at, rating, comment) "
+            "VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?, ?)",
+            (user_id, venue_id, recommendation_id, rating, comment),
+        )
+        await db.commit()
+
+
+async def get_dishes_by_venue(venue_id: int) -> list[dict]:
+    """Get all available dishes for a venue."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM dishes WHERE venue_id = ? AND is_available = 1",
+            (venue_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(r) for r in rows]
+
+
+async def get_current_menu(venue_id: int) -> dict | None:
+    """Get the current (latest active) menu for a venue."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM menus WHERE venue_id = ? AND is_current = 1 ORDER BY version DESC LIMIT 1",
+            (venue_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+
+# ── Learning Pipeline ────────────────────────────────────────────
+
+
+async def increment_venue_affinity(user_id: int, venue_name: str, rating: int):
+    """Update user_venue_affinity after feedback. rating: 1=positive, -1=negative."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT id FROM venues WHERE name = ? AND is_active = 1", (venue_name,)
+        ) as cursor:
+            row = await cursor.fetchone()
+            if not row:
+                return
+            venue_id = row[0]
+        await db.execute(
+            "INSERT OR IGNORE INTO user_venue_affinity (user_id, venue_id) VALUES (?, ?)",
+            (user_id, venue_id),
+        )
+        if rating > 0:
+            await db.execute(
+                "UPDATE user_venue_affinity "
+                "SET positive_feedback_count = positive_feedback_count + 1, "
+                "    affinity_score = affinity_score + 0.2 "
+                "WHERE user_id = ? AND venue_id = ?",
+                (user_id, venue_id),
+            )
+        else:
+            await db.execute(
+                "UPDATE user_venue_affinity "
+                "SET negative_feedback_count = negative_feedback_count + 1, "
+                "    affinity_score = MAX(affinity_score - 0.3, -1.0) "
+                "WHERE user_id = ? AND venue_id = ?",
+                (user_id, venue_id),
+            )
+        await db.commit()
+
+
+async def get_user_affinity_map(user_id: int) -> dict[int, float]:
+    """Return {venue_id: affinity_score} for a user."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT venue_id, affinity_score FROM user_venue_affinity WHERE user_id = ?",
+            (user_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+            return {row[0]: row[1] for row in rows}
+
+
+async def update_dish_affinity(user_id: int, dish_name: str, cuisine: str, rating: int):
+    """Update user_dish_affinity after feedback."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO user_dish_affinity (user_id, dish_name, cuisine) VALUES (?, ?, ?)",
+            (user_id, dish_name, cuisine),
+        )
+        if rating > 0:
+            await db.execute(
+                "UPDATE user_dish_affinity "
+                "SET positive_count = positive_count + 1, "
+                "    affinity_score = affinity_score + 0.2 "
+                "WHERE user_id = ? AND dish_name = ?",
+                (user_id, dish_name),
+            )
+        else:
+            await db.execute(
+                "UPDATE user_dish_affinity "
+                "SET negative_count = negative_count + 1, "
+                "    affinity_score = MAX(affinity_score - 0.3, -1.0) "
+                "WHERE user_id = ? AND dish_name = ?",
+                (user_id, dish_name),
+            )
+        await db.commit()
+
+
+# ── A/B Experiments ──────────────────────────────────────────────
+
+
+async def create_experiment(name: str, description: str, variants: str, traffic_pct: int = 100) -> int:
+    async with aiosqlite.connect(get_db_path()) as db:
+        cursor = await db.execute(
+            "INSERT INTO experiments (name, description, variants, traffic_pct) VALUES (?, ?, ?, ?)",
+            (name, description, variants, traffic_pct),
+        )
+        await db.commit()
+        return cursor.lastrowid
+
+
+async def get_active_experiments() -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM experiments WHERE is_active = 1") as cursor:
+            return [dict(r) for r in await cursor.fetchall()]
+
+
+async def get_user_variant(user_id: int, experiment_id: int) -> str | None:
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT variant FROM user_experiments WHERE user_id = ? AND experiment_id = ?",
+            (user_id, experiment_id),
+        ) as cursor:
+            row = await cursor.fetchone()
+            return row[0] if row else None
+
+
+async def assign_user_variant(user_id: int, experiment_id: int, variant: str):
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO user_experiments (user_id, experiment_id, variant) VALUES (?, ?, ?)",
+            (user_id, experiment_id, variant),
+        )
+        await db.commit()
+
+
+async def deactivate_experiment(name: str):
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("UPDATE experiments SET is_active = 0 WHERE name = ?", (name,))
+        await db.commit()
+
+
+# ── RBAC ─────────────────────────────────────────────────────────
+
+
+async def get_user_role(user_id: int) -> str:
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute("SELECT role FROM users WHERE id = ?", (user_id,)) as cursor:
+            row = await cursor.fetchone()
+            return row[0] if row and row[0] else "user"
+
+
+async def set_user_role(user_id: int, role: str):
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+        await db.commit()
+
+
+async def get_all_users_count() -> int:
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute("SELECT COUNT(*) FROM users") as cursor:
+            row = await cursor.fetchone()
+            return row[0]
+
+
+async def get_feedback_stats() -> dict:
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute("SELECT rating, COUNT(*) FROM feedback_events GROUP BY rating") as cursor:
+            rows = await cursor.fetchall()
+            return {row[0]: row[1] for row in rows}
+
+
+# ── History & Favorites ─────────────────────────────────────────
+
+
+async def get_user_history(user_id: int, limit: int = 10) -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT rr.id, rr.query_text, rr.created_at, resp.cards_json "
+            "FROM recommendation_requests rr "
+            "LEFT JOIN recommendation_responses resp ON resp.request_id = rr.id "
+            "WHERE rr.user_id = ? ORDER BY rr.created_at DESC LIMIT ?",
+            (user_id, limit),
+        ) as cursor:
+            return [dict(r) for r in await cursor.fetchall()]
+
+
+async def save_favorite(user_id: int, venue_name: str, venue_id: int | None = None, note: str | None = None):
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT OR REPLACE INTO saved_recommendations (user_id, venue_id, venue_name, note) VALUES (?, ?, ?, ?)",
+            (user_id, venue_id, venue_name, note),
+        )
+        await db.commit()
+
+
+async def remove_favorite(user_id: int, venue_name: str):
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "DELETE FROM saved_recommendations WHERE user_id = ? AND venue_name = ?",
+            (user_id, venue_name),
+        )
+        await db.commit()
+
+
+async def get_favorites(user_id: int) -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT sr.*, v.address, v.avg_check, v.rating_2gis "
+            "FROM saved_recommendations sr "
+            "LEFT JOIN venues v ON v.id = sr.venue_id "
+            "WHERE sr.user_id = ? ORDER BY sr.created_at DESC",
+            (user_id,),
+        ) as cursor:
+            return [dict(r) for r in await cursor.fetchall()]
+
+
+async def is_favorite(user_id: int, venue_name: str) -> bool:
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT 1 FROM saved_recommendations WHERE user_id = ? AND venue_name = ?",
+            (user_id, venue_name),
+        ) as cursor:
+            return await cursor.fetchone() is not None
+
+
+# ── Proactive Notifications ─────────────────────────────────────
+
+
+async def get_active_users_for_notification(min_requests: int = 2) -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT u.*, up.platform_id "
+            "FROM users u "
+            "JOIN user_platforms up ON up.user_id = u.id AND up.platform = 'telegram' "
+            "WHERE u.onboarding_done = 1 "
+            "AND u.id IN ("
+            "  SELECT user_id FROM recommendation_requests "
+            "  GROUP BY user_id HAVING COUNT(*) >= ?"
+            ")",
+            (min_requests,),
+        ) as cursor:
+            return [dict(r) for r in await cursor.fetchall()]
+
+
+async def get_user_top_venues(user_id: int, limit: int = 3) -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT uva.*, v.name, v.address, v.cuisine "
+            "FROM user_venue_affinity uva "
+            "JOIN venues v ON v.id = uva.venue_id "
+            "WHERE uva.user_id = ? AND uva.affinity_score > 0 "
+            "ORDER BY uva.affinity_score DESC LIMIT ?",
+            (user_id, limit),
+        ) as cursor:
+            return [dict(r) for r in await cursor.fetchall()]
