@@ -15,6 +15,7 @@ from bot.db.queries import (
     get_user_affinity_map,
 )
 from bot.services.experiment import get_experiment_variants
+from bot.services.scenario import get_scenario_weights
 from bot.services.venue_filter import detect_dog_request
 from bot.services.ranking import rank_venues, ScoredVenue
 from bot.services.confidence import calculate_confidence
@@ -108,6 +109,9 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # 3b. Load A/B experiment variants
     experiment_variants = await get_experiment_variants(user["id"])
 
+    # 3c. Detect scenario and get tuned weights
+    scenario_weights, scenario_label = get_scenario_weights(food_query)
+
     # 4. RANK venues (deterministic scoring)
     context_flags = {"dog_friendly": detect_dog_request(food_query), "experiments": experiment_variants}
     scored = rank_venues(
@@ -117,6 +121,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         query=food_query,
         context_flags=context_flags,
         affinities=affinities,
+        weights=scenario_weights,
     )
 
     # 5. CONFIDENCE assessment for top candidates
