@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Feature Flags — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Feature Flags</h1>
+    <p class="text-sm text-gray-500 mt-1">Runtime configuration for the recommendation engine</p>
+</div>
+
+<div class="bg-white rounded-lg shadow overflow-hidden">
+    <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50">
+            <tr>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Flag Name</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Value</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Scope</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Updated</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+            </tr>
+        </thead>
+        <tbody class="bg-white divide-y divide-gray-200">
+            {% for f in flags %}
+            <tr class="hover:bg-gray-50">
+                <td class="px-4 py-3 text-sm font-mono font-medium text-gray-900">{{ f.name }}</td>
+                <td class="px-4 py-3 text-sm" colspan="1">
+                    <form method="POST" action="/flags/{{ f.name }}" class="flex items-center space-x-2" id="form-{{ f.name }}">
+                        <input type="text" name="value" value="{{ f.value }}"
+                               class="w-40 border border-gray-300 rounded-md px-2 py-1 text-sm font-mono focus:ring-amber-500 focus:border-amber-500">
+                    </form>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ f.description or '-' }}</td>
+                <td class="px-4 py-3 text-sm">
+                    <span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full text-xs">{{ f.scope or 'global' }}</span>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ f.updated_at[:16] if f.updated_at else '-' }}</td>
+                <td class="px-4 py-3 text-sm">
+                    <button type="submit" form="form-{{ f.name }}"
+                            class="text-xs bg-amber-800 text-white px-3 py-1 rounded hover:bg-amber-700 transition-colors">
+                        Save
+                    </button>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="px-4 py-8 text-center text-gray-500">No flags configured</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

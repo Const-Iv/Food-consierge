@@ -226,4 +226,5 @@ MIGRATIONS_SQL = [
     "CREATE TABLE IF NOT EXISTS venue_hours (id INTEGER PRIMARY KEY AUTOINCREMENT, venue_id INTEGER NOT NULL REFERENCES venues(id), weekday INTEGER NOT NULL, open_time TEXT, close_time TEXT, is_closed INTEGER DEFAULT 0, special_rules TEXT, UNIQUE(venue_id, weekday))",
     "CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, old_value TEXT, new_value TEXT, reason TEXT, actor TEXT DEFAULT 'system', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
     "CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity_type, entity_id)",
+    "CREATE TABLE IF NOT EXISTS feature_flags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, value TEXT NOT NULL, description TEXT, scope TEXT DEFAULT 'global', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
 ]
