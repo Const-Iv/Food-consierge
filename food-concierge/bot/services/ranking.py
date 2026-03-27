@@ -589,7 +589,7 @@ def rank_venues(
             exp_score = exploration_score(
                 venue=venue,
                 user_cuisines=user_cuisines,
-                user_avg_check=budget_max,
+                user_avg_check=user.get("avg_check_usual") or (budget_max if budget_max < 99999 else None),
                 venue_tags=venue_tags,
                 matched_dishes_count=len(matched),
                 total_dishes=len(dishes),
