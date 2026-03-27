@@ -1,12 +1,19 @@
-import WebApp from '@twa-dev/sdk'
-
 const BASE = '/api'
+
+function getTelegramUserId(): string | null {
+  try {
+    const tg = (window as any).Telegram?.WebApp
+    return tg?.initDataUnsafe?.user?.id?.toString() ?? null
+  } catch {
+    return null
+  }
+}
 
 function headers(): HeadersInit {
   const h: HeadersInit = { 'Content-Type': 'application/json' }
-  const user = WebApp.initDataUnsafe?.user
-  if (user?.id) {
-    h['X-Telegram-User-Id'] = String(user.id)
+  const uid = getTelegramUserId()
+  if (uid) {
+    h['X-Telegram-User-Id'] = uid
   }
   return h
 }
