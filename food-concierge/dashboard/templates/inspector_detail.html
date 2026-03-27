@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Request #{{ snapshot.id }} — Inspector{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <a href="/inspector" class="text-amber-800 hover:underline text-sm">&larr; Back to search</a>
+        <h1 class="text-2xl font-bold text-gray-900 mt-1">Request #{{ snapshot.id }}</h1>
+    </div>
+    <span class="text-sm text-gray-500">{{ snapshot.created_at }}</span>
+</div>
+
+<!-- Tab Navigation -->
+<div class="flex space-x-1 mb-6 border-b border-gray-200" id="tabs">
+    <button onclick="showTab('snapshot')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-amber-800 text-amber-800" data-tab="snapshot">Snapshot</button>
+    <button onclick="showTab('scoring')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="scoring">Scoring ({{ candidates|length }})</button>
+    <button onclick="showTab('response')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="response">Response</button>
+    <button onclick="showTab('feedback')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="feedback">Feedback ({{ feedback|length }})</button>
+</div>
+
+<!-- Snapshot Tab -->
+<div id="tab-snapshot" class="tab-content">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Request Info</h3>
+            <dl class="space-y-2">
+                <div class="flex justify-between">
+                    <dt class="text-sm text-gray-500">User</dt>
+                    <dd class="text-sm font-medium text-gray-900">{{ snapshot.username or 'anon' }} {% if snapshot.telegram_id %}(tg:{{ snapshot.telegram_id }}){% endif %}</dd>
+                </div>
+                <div class="flex justify-between">
+                    <dt class="text-sm text-gray-500">Query</dt>
+                    <dd class="text-sm font-medium text-gray-900">{{ snapshot.query_text or '-' }}</dd>
+                </div>
+                <div class="flex justify-between">
+                    <dt class="text-sm text-gray-500">Location</dt>
+                    <dd class="text-sm font-medium text-gray-900">
+                        {% if snapshot.lat and snapshot.lon %}
+                        {{ "%.4f"|format(snapshot.lat) }}, {{ "%.4f"|format(snapshot.lon) }}
+                        {% else %}-{% endif %}
+                    </dd>
+                </div>
+                <div class="flex justify-between">
+                    <dt class="text-sm text-gray-500">Created</dt>
+                    <dd class="text-sm font-medium text-gray-900">{{ snapshot.created_at }}</dd>
+                </div>
+            </dl>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Context</h3>
+            {% if snapshot.context %}
+            <dl class="space-y-2">
+                {% for key, val in snapshot.context.items() %}
+                <div class="flex justify-between">
+                    <dt class="text-sm text-gray-500">{{ key }}</dt>
+                    <dd class="text-sm font-medium text-gray-900">{{ val }}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+            {% else %}
+            <p class="text-sm text-gray-400">No context data</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Scoring Tab -->
+<div id="tab-scoring" class="tab-content hidden">
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rank</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Venue</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total Score</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Breakdown</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Selected</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rejection</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                {% for c in candidates %}
+                <tr class="{{ 'bg-green-50' if c.is_selected else '' }}">
+                    <td class="px-4 py-3 text-sm font-medium text-gray-900">#{{ c.rank }}</td>
+                    <td class="px-4 py-3 text-sm text-gray-900">{{ c.venue_name }}</td>
+                    <td class="px-4 py-3 text-sm">
+                        <span class="font-mono font-semibold {{ 'text-green-700' if c.total_score and c.total_score > 0.5 else 'text-gray-600' }}">
+                            {{ "%.3f"|format(c.total_score) if c.total_score else '-' }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500">
+                        {% if c.score_breakdown %}
+                        <div class="flex flex-wrap gap-1">
+                            {% for k, v in c.score_breakdown.items() %}
+                            <span class="bg-gray-100 rounded px-1.5 py-0.5 text-xs">{{ k }}: {{ "%.2f"|format(v) if v is number else v }}</span>
+                            {% endfor %}
+                        </div>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-sm">
+                        {% if c.is_selected %}
+                        <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-semibold">Yes</span>
+                        {% else %}
+                        <span class="text-gray-400">No</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500">{{ c.rejection_reason or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="px-4 py-8 text-center text-gray-500">No candidates recorded</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Response Tab -->
+<div id="tab-response" class="tab-content hidden">
+    {% if response %}
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-xs font-medium text-gray-500 uppercase">Model</div>
+            <div class="text-lg font-semibold text-gray-900 mt-1">{{ response.model_used or '-' }}</div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-xs font-medium text-gray-500 uppercase">Latency</div>
+            <div class="text-lg font-semibold {{ 'text-red-600' if response.latency_ms and response.latency_ms > 5000 else 'text-gray-900' }} mt-1">
+                {{ response.latency_ms or '-' }}ms
+            </div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-xs font-medium text-gray-500 uppercase">Cards</div>
+            <div class="text-lg font-semibold text-gray-900 mt-1">{{ response.cards|length }}</div>
+        </div>
+    </div>
+
+    {% if response.cards %}
+    <div class="space-y-4">
+        {% for card in response.cards %}
+        <div class="bg-white rounded-lg shadow p-4">
+            <pre class="text-xs text-gray-700 overflow-x-auto whitespace-pre-wrap">{{ card | tojson(indent=2) }}</pre>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="bg-white rounded-lg shadow p-8 text-center text-gray-500">No response recorded</div>
+    {% endif %}
+</div>
+
+<!-- Feedback Tab -->
+<div id="tab-feedback" class="tab-content hidden">
+    {% if feedback %}
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Venue</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rating</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Detail</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                {% for f in feedback %}
+                <tr>
+                    <td class="px-4 py-3 text-sm text-gray-900">{{ f.id }}</td>
+                    <td class="px-4 py-3 text-sm text-gray-900">{{ f.venue_name or '-' }}</td>
+                    <td class="px-4 py-3 text-sm">
+                        {% if f.rating %}
+                        <span class="{{ 'text-green-600' if f.rating >= 4 else 'text-red-600' if f.rating <= 2 else 'text-yellow-600' }} font-semibold">
+                            {{ f.rating }}/5
+                        </span>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500">{{ f.feedback_type or '-' }}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500">{{ f.detail or f.request_text or '-' }}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500">{{ f.created_at[:16] if f.created_at else '' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-lg shadow p-8 text-center text-gray-500">No feedback events found</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showTab(name) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.tab-btn').forEach(el => {
+        el.classList.remove('border-amber-800', 'text-amber-800');
+        el.classList.add('border-transparent', 'text-gray-500');
+    });
+    document.getElementById('tab-' + name).classList.remove('hidden');
+    const btn = document.querySelector('[data-tab="' + name + '"]');
+    btn.classList.add('border-amber-800', 'text-amber-800');
+    btn.classList.remove('border-transparent', 'text-gray-500');
+}
+</script>
+{% endblock %}
