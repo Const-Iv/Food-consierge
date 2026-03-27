@@ -15,16 +15,11 @@
                 <div class="flex items-center space-x-1">
                     <span class="font-bold text-lg tracking-tight">Food Concierge</span>
                 </div>
+                {% set _path = request.url.path %}
                 <div class="flex space-x-4">
-                    <a href="/dashboard" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Dashboard</a>
-                    <a href="/review" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Review Queue</a>
-                    <a href="/menus" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Menus</a>
-                    <a href="/inspector" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Inspector</a>
-                    <a href="/venues" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Venues</a>
-                    <a href="/dishes" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Dishes</a>
-                    <a href="/audit" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Audit</a>
-                    <a href="/flags" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Flags</a>
-                    <a href="/readiness" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Readiness</a>
+                    {% for _href, _label in [('/dashboard','Dashboard'),('/review','Review Queue'),('/menus','Menus'),('/inspector','Inspector'),('/venues','Venues'),('/dishes','Dishes'),('/audit','Audit'),('/flags','Flags'),('/readiness','Readiness')] %}
+                    <a href="{{ _href }}" class="px-3 py-2 rounded-md text-sm font-medium transition-colors {{ 'bg-amber-900 font-semibold' if _path == _href or _path.startswith(_href + '/') else 'hover:bg-amber-700' }}">{{ _label }}</a>
+                    {% endfor %}
                 </div>
             </div>
         </div>

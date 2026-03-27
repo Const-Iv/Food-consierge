@@ -43,10 +43,44 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="6" class="px-4 py-8 text-center text-gray-500">No flags configured</td>
+                <td colspan="6" class="px-4 py-12 text-center">
+                    <div class="text-gray-400 text-4xl mb-3">🚩</div>
+                    <p class="text-gray-600 font-medium">Флаги не настроены</p>
+                    <p class="text-gray-400 text-sm mt-1">Добавьте первый флаг с помощью формы ниже</p>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
+</div>
+
+<!-- Create new flag -->
+<div class="mt-8">
+    <h2 class="text-lg font-semibold text-gray-900 mb-4">Добавить флаг</h2>
+    <div class="bg-white rounded-lg shadow p-6">
+        <form method="POST" action="/flags" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Название *</label>
+                <input type="text" name="name" required placeholder="my_flag_name"
+                       class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm font-mono focus:ring-amber-500 focus:border-amber-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Значение *</label>
+                <input type="text" name="value" required placeholder="true"
+                       class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm font-mono focus:ring-amber-500 focus:border-amber-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Описание</label>
+                <input type="text" name="description" placeholder="Что делает этот флаг"
+                       class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+            </div>
+            <div>
+                <button type="submit"
+                        class="w-full bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">
+                    + Создать
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
 {% endblock %}
