@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Launch Readiness — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">Launch Readiness</h1>
+    <div class="flex items-center space-x-3">
+        <span class="text-lg font-semibold {{ 'text-green-700' if overall_pct >= 80 else 'text-amber-600' if overall_pct >= 50 else 'text-red-700' }}">
+            {{ passed_checks }}/{{ total_checks }} criteria passed ({{ overall_pct }}%)
+        </span>
+    </div>
+</div>
+
+<!-- Overall progress bar -->
+<div class="mb-8 bg-white rounded-lg shadow p-4">
+    <div class="w-full bg-gray-200 rounded-full h-4">
+        <div class="h-4 rounded-full {{ 'bg-green-500' if overall_pct >= 80 else 'bg-amber-500' if overall_pct >= 50 else 'bg-red-500' }}"
+             style="width: {{ overall_pct }}%"></div>
+    </div>
+</div>
+
+<!-- Categories -->
+{% for cat_key, checks in readiness.items() %}
+<div class="mb-6 bg-white rounded-lg shadow p-6">
+    <h2 class="text-lg font-semibold text-gray-900 mb-4">{{ category_labels.get(cat_key, cat_key) }}</h2>
+    <div class="space-y-3">
+        {% for criterion, info in checks.items() %}
+        <div class="flex items-center justify-between p-3 rounded {{ 'bg-green-50' if info.passed else 'bg-red-50' }}">
+            <div class="flex items-center space-x-3">
+                <span class="text-lg">{{ '&#x2705;' if info.passed else '&#x274C;' }}</span>
+                <span class="text-sm font-medium text-gray-700">{{ criterion_labels.get(criterion, criterion) }}</span>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="text-sm font-bold {{ 'text-green-700' if info.passed else 'text-red-700' }}">
+                    {{ info.value }}
+                </span>
+                <span class="text-xs text-gray-500">
+                    target: {{ info.target }}
+                </span>
+                <!-- Progress bar for percentage criteria -->
+                {% if info.target > 0 %}
+                <div class="w-24 bg-gray-200 rounded-full h-2">
+                    {% set pct = [info.value / info.target * 100, 100] | min %}
+                    <div class="h-2 rounded-full {{ 'bg-green-500' if info.passed else 'bg-red-400' }}"
+                         style="width: {{ pct }}%"></div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
