@@ -1,0 +1,218 @@
+"""Venue catalog CRUD with merge support."""
+
+import json
+from fastapi import APIRouter, Request, Form
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from pathlib import Path
+
+import aiosqlite
+from bot.db.database import get_db_path
+
+router = APIRouter()
+templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+
+
+@router.get("/venues", response_class=HTMLResponse)
+async def venues_list(
+    request: Request,
+    city: str | None = None,
+    has_menu: str | None = None,
+    has_phone: str | None = None,
+    is_active: str | None = None,
+    page: int = 1,
+):
+    """Paginated venue list with filters."""
+    per_page = 50
+    offset = (page - 1) * per_page
+
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+
+        conditions = []
+        params = []
+
+        if city:
+            conditions.append("v.address LIKE ?")
+            params.append(f"%{city}%")
+        if has_menu == "1":
+            conditions.append("EXISTS (SELECT 1 FROM menus m WHERE m.venue_id = v.id AND m.is_current = 1)")
+        elif has_menu == "0":
+            conditions.append("NOT EXISTS (SELECT 1 FROM menus m WHERE m.venue_id = v.id AND m.is_current = 1)")
+        if has_phone == "1":
+            conditions.append("v.phone IS NOT NULL AND v.phone != ''")
+        elif has_phone == "0":
+            conditions.append("(v.phone IS NULL OR v.phone = '')")
+        if is_active == "1":
+            conditions.append("v.is_active = 1")
+        elif is_active == "0":
+            conditions.append("v.is_active = 0")
+
+        where = " AND ".join(conditions) if conditions else "1=1"
+
+        # Count
+        async with db.execute(f"SELECT COUNT(*) FROM venues v WHERE {where}", params) as cur:
+            total = (await cur.fetchone())[0]
+
+        # Fetch page
+        query = f"""
+            SELECT v.*,
+                   (SELECT COUNT(*) FROM menus m WHERE m.venue_id = v.id AND m.is_current = 1) as menu_count,
+                   (SELECT COUNT(*) FROM dishes d WHERE d.venue_id = v.id AND d.is_available = 1) as dish_count
+            FROM venues v
+            WHERE {where}
+            ORDER BY v.name ASC
+            LIMIT ? OFFSET ?
+        """
+        async with db.execute(query, params + [per_page, offset]) as cur:
+            venues = [dict(r) for r in await cur.fetchall()]
+
+    total_pages = max(1, (total + per_page - 1) // per_page)
+
+    return templates.TemplateResponse("venues.html", {
+        "request": request,
+        "venues": venues,
+        "total": total,
+        "page": page,
+        "total_pages": total_pages,
+        "filters": {
+            "city": city or "",
+            "has_menu": has_menu or "",
+            "has_phone": has_phone or "",
+            "is_active": is_active or "",
+        },
+    })
+
+
+@router.get("/venues/create", response_class=HTMLResponse)
+async def venue_create_form(request: Request):
+    """Empty form for creating a new venue."""
+    venue = {
+        "id": None, "name": "", "address": "", "lat": None, "lon": None,
+        "cuisine": "", "avg_check": None, "phone": "", "maps_url": "",
+        "yandex_maps_url": "", "venue_type": "", "rating_2gis": None,
+        "rating_yandex": None, "review_snippet": "", "is_active": 1,
+    }
+    return templates.TemplateResponse("venue_edit.html", {
+        "request": request,
+        "venue": venue,
+        "is_new": True,
+    })
+
+
+@router.post("/venues/create")
+async def venue_create(
+    request: Request,
+    name: str = Form(...),
+    address: str = Form(""),
+    lat: str = Form(""),
+    lon: str = Form(""),
+    cuisine: str = Form(""),
+    avg_check: str = Form(""),
+    phone: str = Form(""),
+    maps_url: str = Form(""),
+    yandex_maps_url: str = Form(""),
+    venue_type: str = Form(""),
+    review_snippet: str = Form(""),
+):
+    """Create a new venue."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("""
+            INSERT INTO venues (name, address, lat, lon, cuisine, avg_check, phone,
+                                maps_url, yandex_maps_url, venue_type, review_snippet, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        """, (
+            name, address or None,
+            float(lat) if lat else None, float(lon) if lon else None,
+            cuisine or None, int(avg_check) if avg_check else None,
+            phone or None, maps_url or None, yandex_maps_url or None,
+            venue_type or None, review_snippet or None,
+        ))
+        await db.commit()
+    return RedirectResponse(url="/venues", status_code=303)
+
+
+@router.get("/venues/{venue_id}/edit", response_class=HTMLResponse)
+async def venue_edit_form(request: Request, venue_id: int):
+    """Edit form for an existing venue."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM venues WHERE id = ?", (venue_id,)) as cur:
+            venue = await cur.fetchone()
+        if not venue:
+            return HTMLResponse("<h1>Venue not found</h1>", status_code=404)
+
+        # Get other venues for merge dropdown
+        async with db.execute(
+            "SELECT id, name, address FROM venues WHERE id != ? AND is_active = 1 ORDER BY name",
+            (venue_id,),
+        ) as cur:
+            other_venues = [dict(r) for r in await cur.fetchall()]
+
+    return templates.TemplateResponse("venue_edit.html", {
+        "request": request,
+        "venue": dict(venue),
+        "is_new": False,
+        "other_venues": other_venues,
+    })
+
+
+@router.post("/venues/{venue_id}/edit")
+async def venue_edit_save(
+    request: Request,
+    venue_id: int,
+    name: str = Form(...),
+    address: str = Form(""),
+    lat: str = Form(""),
+    lon: str = Form(""),
+    cuisine: str = Form(""),
+    avg_check: str = Form(""),
+    phone: str = Form(""),
+    maps_url: str = Form(""),
+    yandex_maps_url: str = Form(""),
+    venue_type: str = Form(""),
+    review_snippet: str = Form(""),
+):
+    """Save venue edits."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("""
+            UPDATE venues SET
+                name = ?, address = ?, lat = ?, lon = ?, cuisine = ?,
+                avg_check = ?, phone = ?, maps_url = ?, yandex_maps_url = ?,
+                venue_type = ?, review_snippet = ?
+            WHERE id = ?
+        """, (
+            name, address or None,
+            float(lat) if lat else None, float(lon) if lon else None,
+            cuisine or None, int(avg_check) if avg_check else None,
+            phone or None, maps_url or None, yandex_maps_url or None,
+            venue_type or None, review_snippet or None,
+            venue_id,
+        ))
+        await db.commit()
+    return RedirectResponse(url=f"/venues/{venue_id}/edit", status_code=303)
+
+
+@router.post("/venues/{venue_id}/toggle")
+async def venue_toggle(venue_id: int):
+    """Toggle venue active/inactive."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute("SELECT is_active FROM venues WHERE id = ?", (venue_id,)) as cur:
+            row = await cur.fetchone()
+        if row:
+            new_val = 0 if row[0] else 1
+            await db.execute("UPDATE venues SET is_active = ? WHERE id = ?", (new_val, venue_id))
+            await db.commit()
+    return RedirectResponse(url="/venues", status_code=303)
+
+
+@router.post("/venues/{venue_id}/merge")
+async def venue_merge(venue_id: int, slave_id: int = Form(...)):
+    """Merge slave venue into master (venue_id). Transfers menus, dishes, affinities."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("UPDATE menus SET venue_id = ? WHERE venue_id = ?", (venue_id, slave_id))
+        await db.execute("UPDATE dishes SET venue_id = ? WHERE venue_id = ?", (venue_id, slave_id))
+        await db.execute("UPDATE user_venue_affinity SET venue_id = ? WHERE venue_id = ?", (venue_id, slave_id))
+        await db.execute("UPDATE venues SET is_active = 0 WHERE id = ?", (slave_id,))
+        await db.commit()
+    return RedirectResponse(url=f"/venues/{venue_id}/edit", status_code=303)
