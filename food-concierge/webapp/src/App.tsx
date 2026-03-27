@@ -4,11 +4,14 @@ import Results from './screens/Results'
 import Clarifier from './screens/Clarifier'
 import VenueDetail from './screens/VenueDetail'
 import Feedback from './screens/Feedback'
+import Profile from './screens/Profile'
 import { recommend } from './api/client'
 
+type Tab = 'search' | 'history' | 'profile'
 type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'feedback'
 
 export default function App() {
+  const [tab, setTab] = useState<Tab>('search')
   const [screen, setScreen] = useState<Screen>('home')
   const [result, setResult] = useState<{ responseText: string; venuesCount: number; venues?: Array<{ id?: number; name: string }> } | null>(null)
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
@@ -58,56 +61,120 @@ export default function App() {
     setScreen('feedback')
   }
 
-  if (screen === 'clarifier') {
-    return (
-      <Clarifier
-        onComplete={handleClarifierComplete}
-        onBack={() => setScreen('home')}
-      />
-    )
+  const switchTab = (t: Tab) => {
+    setTab(t)
+    if (t === 'search') setScreen('home')
   }
 
-  if (screen === 'loading') {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin w-8 h-8 border-4 border-[#9f402d] border-t-transparent rounded-full mx-auto mb-4" />
-          <p className="text-gray-600">Подбираю варианты...</p>
+  // ── Render active tab content ──
+
+  const renderContent = () => {
+    if (tab === 'profile') return <Profile />
+    if (tab === 'history') {
+      // Lazy-load History — will be added in Task 10
+      // For now show placeholder
+      return (
+        <div className="p-4">
+          <h1 className="text-xl font-bold mb-4">История</h1>
+          <p className="text-gray-500">Загрузка...</p>
         </div>
-      </div>
-    )
+      )
+    }
+
+    // Search tab — state machine
+    if (screen === 'clarifier') {
+      return (
+        <Clarifier
+          onComplete={handleClarifierComplete}
+          onBack={() => setScreen('home')}
+        />
+      )
+    }
+
+    if (screen === 'loading') {
+      return (
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <div className="animate-spin w-8 h-8 border-4 border-[#9f402d] border-t-transparent rounded-full mx-auto mb-4" />
+            <p className="text-gray-600">Подбираю варианты...</p>
+          </div>
+        </div>
+      )
+    }
+
+    if (screen === 'venue-detail' && selectedVenue) {
+      return (
+        <VenueDetail
+          venueId={selectedVenue.id}
+          fitExplanation={selectedVenue.fitExplanation}
+          onBack={() => setScreen('results')}
+        />
+      )
+    }
+
+    if (screen === 'feedback') {
+      return (
+        <Feedback
+          venueName={feedbackVenue}
+          onComplete={() => setScreen('results')}
+          onBack={() => setScreen('results')}
+        />
+      )
+    }
+
+    if (screen === 'results' && result) {
+      return (
+        <Results
+          {...result}
+          onBack={() => setScreen('home')}
+          onOpenVenue={handleOpenVenue}
+          onOpenFeedback={handleOpenFeedback}
+        />
+      )
+    }
+
+    return <Home onSearch={handleSearch} />
   }
 
-  if (screen === 'venue-detail' && selectedVenue) {
-    return (
-      <VenueDetail
-        venueId={selectedVenue.id}
-        fitExplanation={selectedVenue.fitExplanation}
-        onBack={() => setScreen('results')}
-      />
-    )
-  }
+  return (
+    <div className="min-h-screen flex flex-col">
+      <div className="flex-1">{renderContent()}</div>
 
-  if (screen === 'feedback') {
-    return (
-      <Feedback
-        venueName={feedbackVenue}
-        onComplete={() => setScreen('results')}
-        onBack={() => setScreen('results')}
-      />
-    )
-  }
+      {/* Bottom navigation */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex">
+        <TabButton
+          label="Подобрать"
+          icon="🍽"
+          active={tab === 'search'}
+          onClick={() => switchTab('search')}
+        />
+        <TabButton
+          label="История"
+          icon="📋"
+          active={tab === 'history'}
+          onClick={() => switchTab('history')}
+        />
+        <TabButton
+          label="Профиль"
+          icon="👤"
+          active={tab === 'profile'}
+          onClick={() => switchTab('profile')}
+        />
+      </nav>
+    </div>
+  )
+}
 
-  if (screen === 'results' && result) {
-    return (
-      <Results
-        {...result}
-        onBack={() => setScreen('home')}
-        onOpenVenue={handleOpenVenue}
-        onOpenFeedback={handleOpenFeedback}
-      />
-    )
-  }
-
-  return <Home onSearch={handleSearch} />
+function TabButton({ label, icon, active, onClick }: { label: string; icon: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex-1 flex flex-col items-center py-2 text-xs transition-colors ${
+        active ? 'text-[var(--terracotta)]' : 'text-gray-400'
+      }`}
+    >
+      <span className="text-lg mb-0.5">{icon}</span>
+      <span>{label}</span>
+    </button>
+  )
 }
