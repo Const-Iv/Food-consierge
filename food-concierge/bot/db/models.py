@@ -224,4 +224,6 @@ MIGRATIONS_SQL = [
     "CREATE TABLE IF NOT EXISTS menu_diffs (id INTEGER PRIMARY KEY AUTOINCREMENT, venue_id INTEGER NOT NULL, old_menu_id INTEGER, new_menu_id INTEGER NOT NULL, added_json TEXT, removed_json TEXT, changed_json TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
     "CREATE TABLE IF NOT EXISTS venue_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, venue_id INTEGER NOT NULL REFERENCES venues(id), channel_type TEXT NOT NULL, channel_url TEXT, is_primary INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
     "CREATE TABLE IF NOT EXISTS venue_hours (id INTEGER PRIMARY KEY AUTOINCREMENT, venue_id INTEGER NOT NULL REFERENCES venues(id), weekday INTEGER NOT NULL, open_time TEXT, close_time TEXT, is_closed INTEGER DEFAULT 0, special_rules TEXT, UNIQUE(venue_id, weekday))",
+    "CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, old_value TEXT, new_value TEXT, reason TEXT, actor TEXT DEFAULT 'system', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity_type, entity_id)",
 ]
