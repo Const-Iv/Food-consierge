@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""
+Scrape individual 2GIS venue pages to enrich: cuisine, phone, avg_check, rating, tags.
+Only processes venues that have a maps_url (2GIS link) but missing data.
+"""
+import asyncio
+import json
+import logging
+import os
+import re
+import sqlite3
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from bot.services.parser.firecrawl import scrape
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("enrich_2gis")
+
+DB = os.environ.get("DB_PATH", "data/food_concierge.db")
+
+_CUISINE_RE = re.compile(
+    r"(Итальянская|Русская|Японская|Европейская|Грузинская|Восточная|"
+    r"Средиземноморская|Рыбная|Авторская|Кавказская|Американская|"
+    r"Французская|Китайская|Индийская|Мексиканская|Паназиатская|"
+    r"Корейская|Тайская|Вьетнамская|Турецкая|Узбекская|Армянская) кухня",
+    re.IGNORECASE,
+)
+_CHECK_RE = re.compile(r"(?:Средний чек|Чек)[:\s]+(\d[\d\s]*)\s*₽", re.IGNORECASE)
+_RATING_RE = re.compile(r"(\d[.,]\d)\s*/\s*5|(?:Рейтинг|Оценка)[:\s]*(\d[.,]\d)")
+_PHONE_RE = re.compile(r"tel:(\+?[\d][\d\s\-\(\)]{6,18})")
+_WIFI_RE = re.compile(r"\bWi-Fi\b", re.IGNORECASE)
+_TAKEAWAY_RE = re.compile(r"\bна\s*вынос\b|\bтейкэвей\b|\bнавынос\b|\bзаказ навынос\b", re.IGNORECASE)
+_DELIVERY_RE = re.compile(r"\bДоставка\b", re.IGNORECASE)
+_RESERVE_RE = re.compile(r"\bбронирование\b|\bрезерв\b", re.IGNORECASE)
+_CATEGORY_RE = re.compile(
+    r"\b(Ресторан|Кафе|Бар|Паб|Столовая|Кофейня|Пиццерия|Кондитерская|"
+    r"Пекарня|Суши-бар|Фастфуд|Бистро|Шашлычная|Блинная|Пельменная|Чайхана)\b",
+    re.IGNORECASE,
+)
+
+
+def parse_2gis_venue_page(md: str) -> dict:
+    """Extract enrichment data from a 2GIS venue detail page."""
+    info = {}
+
+    cuisine_m = _CUISINE_RE.search(md)
+    if cuisine_m:
+        info["cuisine"] = cuisine_m.group(0).strip()
+
+    check_m = _CHECK_RE.search(md)
+    if check_m:
+        info["avg_check"] = int(check_m.group(1).replace(" ", ""))
+
+    rating_m = _RATING_RE.search(md)
+    if rating_m:
+        val = (rating_m.group(1) or rating_m.group(2)).replace(",", ".")
+        info["rating_2gis"] = float(val)
+
+    phone_m = _PHONE_RE.search(md)
+    if phone_m:
+        info["phone"] = phone_m.group(1).strip()
+
+    # Tags
+    info["wifi"] = bool(_WIFI_RE.search(md))
+    info["takeaway"] = bool(_TAKEAWAY_RE.search(md))
+    info["delivery"] = bool(_DELIVERY_RE.search(md))
+    info["reservations"] = bool(_RESERVE_RE.search(md))
+
+    # Venue category
+    cat_m = _CATEGORY_RE.search(md)
+    if cat_m:
+        info["category_2gis"] = cat_m.group(1)
+
+    return info
+
+
+async def main():
+    conn = sqlite3.connect(DB)
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+
+    # Get venues with 2GIS URL and missing cuisine OR missing phone OR missing avg_check
+    cur.execute("""
+        SELECT id, name, maps_url, cuisine, phone, avg_check, tags_json, rating_2gis
+        FROM venues
+        WHERE maps_url IS NOT NULL AND maps_url LIKE '%2gis%'
+        AND (cuisine IS NULL OR phone IS NULL OR avg_check IS NULL OR rating_2gis IS NULL)
+        ORDER BY id
+    """)
+    venues = cur.fetchall()
+    logger.info("Venues to enrich from 2GIS: %d", len(venues))
+
+    enriched = 0
+    for v in venues:
+        url = v["maps_url"]
+        if not url:
+            continue
+
+        md = await scrape(url)
+        if not md:
+            logger.warning("Empty: %s", v["name"])
+            await asyncio.sleep(0.5)
+            continue
+
+        info = parse_2gis_venue_page(md)
+
+        updates = []
+        params = []
+
+        if info.get("cuisine") and not v["cuisine"]:
+            updates.append("cuisine = ?")
+            params.append(info["cuisine"])
+        if info.get("avg_check") and not v["avg_check"]:
+            updates.append("avg_check = ?")
+            params.append(info["avg_check"])
+        if info.get("phone") and not v["phone"]:
+            updates.append("phone = ?")
+            params.append(info["phone"])
+        if info.get("rating_2gis") and not v["rating_2gis"]:
+            updates.append("rating_2gis = ?")
+            params.append(info["rating_2gis"])
+
+        # Update tags
+        try:
+            tags = json.loads(v["tags_json"]) if v["tags_json"] else {}
+        except json.JSONDecodeError:
+            tags = {}
+
+        changed_tags = False
+        for key in ("wifi", "takeaway", "delivery", "reservations"):
+            if info.get(key) and not tags.get(key):
+                tags[key] = True
+                changed_tags = True
+        if info.get("category_2gis"):
+            tags["category_2gis"] = info["category_2gis"]
+            changed_tags = True
+
+        if changed_tags:
+            updates.append("tags_json = ?")
+            params.append(json.dumps(tags, ensure_ascii=False))
+
+        if updates:
+            params.append(v["id"])
+            cur.execute(f"UPDATE venues SET {', '.join(updates)} WHERE id = ?", params)
+            enriched += 1
+            logger.info("  %s: %s", v["name"], {k: v for k, v in info.items() if v})
+
+        # Commit every 10 venues
+        if enriched % 10 == 0 and enriched > 0:
+            conn.commit()
+
+        await asyncio.sleep(0.3)
+
+    conn.commit()
+
+    # Final stats
+    cur.execute("SELECT COUNT(*) FROM venues WHERE cuisine IS NULL")
+    no_cuisine = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM venues WHERE phone IS NULL OR phone = ''")
+    no_phone = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM venues WHERE avg_check IS NULL")
+    no_check = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM venues WHERE rating_2gis IS NOT NULL")
+    with_rating = cur.fetchone()[0]
+    conn.close()
+
+    logger.info("=== DONE ===")
+    logger.info("Enriched: %d venues", enriched)
+    logger.info("Still no cuisine: %d", no_cuisine)
+    logger.info("Still no phone: %d", no_phone)
+    logger.info("Still no avg_check: %d", no_check)
+    logger.info("With 2GIS rating: %d", with_rating)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

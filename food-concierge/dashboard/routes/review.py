@@ -1,6 +1,6 @@
 """Review queue management page."""
 
-from fastapi import APIRouter, Request, Form
+from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
@@ -12,8 +12,9 @@ from bot.services.review_scanner import (
     _count_open_issues,
 )
 from bot.db.audit import log_audit
+from dashboard.auth import require_role
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("admin", "moderator"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
 

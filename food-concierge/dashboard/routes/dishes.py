@@ -1,7 +1,7 @@
 """Dish intelligence module — list, edit, suppress dishes with allergen/nutrition filters."""
 
 import json
-from fastapi import APIRouter, Request, Form
+from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
@@ -9,8 +9,9 @@ from pathlib import Path
 import aiosqlite
 from bot.db.database import get_db_path
 from bot.db.audit import log_audit
+from dashboard.auth import require_role
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("admin", "operator"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
 

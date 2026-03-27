@@ -1,5 +1,5 @@
 """
-Telegram WebApp initData HMAC-SHA256 validation.
+Telegram WebApp initData HMAC-SHA256 validation + Dashboard RBAC.
 
 See: https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
 """
@@ -7,7 +7,74 @@ See: https://core.telegram.org/bots/webapps#validating-data-received-via-the-min
 import hashlib
 import hmac
 import json
+from typing import Callable
 from urllib.parse import parse_qs, unquote
+
+from fastapi import Cookie, Header, HTTPException, Request
+
+
+# ── RBAC dependency ──────────────────────────────────────────────
+
+# All valid dashboard roles, ordered by privilege.
+VALID_ROLES = {"admin", "operator", "moderator", "analyst", "viewer", "user"}
+
+# Viewer has implicit read-only access to all dashboard pages.
+_VIEWER_READABLE_ROLES = {"admin", "operator", "moderator", "analyst", "viewer"}
+
+
+def require_role(*allowed_roles: str) -> Callable:
+    """
+    FastAPI dependency factory.
+
+    Returns a dependency that resolves the current dashboard user,
+    checks their role against *allowed_roles*, and raises 403 on mismatch.
+
+    User identification (checked in order):
+      1. ``dashboard_user_id`` cookie  (set after login)
+      2. ``X-Dashboard-User-Id`` header (for programmatic access)
+
+    The ``viewer`` role always gets read-only access (GET requests only)
+    regardless of the *allowed_roles* list.
+    """
+    allowed = set(allowed_roles)
+
+    async def _check(
+        request: Request,
+        dashboard_user_id: str | None = Cookie(None),
+        x_dashboard_user_id: str | None = Header(None),
+    ) -> dict:
+        uid_raw = dashboard_user_id or x_dashboard_user_id
+        if not uid_raw:
+            raise HTTPException(status_code=401, detail="Dashboard authentication required")
+
+        try:
+            uid = int(uid_raw)
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=401, detail="Invalid user id")
+
+        # Import here to avoid circular imports at module level
+        from bot.db.queries import get_user_role
+
+        role = await get_user_role(uid)
+
+        # Admin always passes
+        if role == "admin":
+            return {"user_id": uid, "role": role}
+
+        # Viewer gets read-only (GET) access to any dashboard page
+        if role == "viewer" and request.method == "GET":
+            return {"user_id": uid, "role": role}
+
+        if role not in allowed:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Role '{role}' is not permitted for this resource. "
+                       f"Required: {', '.join(sorted(allowed))}",
+            )
+
+        return {"user_id": uid, "role": role}
+
+    return _check
 
 
 def validate_init_data(init_data: str, bot_token: str) -> dict | None:

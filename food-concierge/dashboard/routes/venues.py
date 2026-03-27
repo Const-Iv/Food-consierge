@@ -1,7 +1,7 @@
 """Venue catalog CRUD with merge support."""
 
 import json
-from fastapi import APIRouter, Request, Form
+from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
@@ -9,8 +9,9 @@ from pathlib import Path
 import aiosqlite
 from bot.db.database import get_db_path
 from bot.db.audit import log_audit
+from dashboard.auth import require_role
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("admin", "operator"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
 
@@ -93,6 +94,7 @@ async def venue_create_form(request: Request):
         "cuisine": "", "avg_check": None, "phone": "", "maps_url": "",
         "yandex_maps_url": "", "venue_type": "", "rating_2gis": None,
         "rating_yandex": None, "review_snippet": "", "is_active": 1,
+        "instagram": "", "vk": "", "telegram": "", "website": "",
     }
     return templates.TemplateResponse("venue_edit.html", {
         "request": request,
@@ -115,19 +117,25 @@ async def venue_create(
     yandex_maps_url: str = Form(""),
     venue_type: str = Form(""),
     review_snippet: str = Form(""),
+    instagram: str = Form(""),
+    vk: str = Form(""),
+    telegram: str = Form(""),
+    website: str = Form(""),
 ):
     """Create a new venue."""
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute("""
             INSERT INTO venues (name, address, lat, lon, cuisine, avg_check, phone,
-                                maps_url, yandex_maps_url, venue_type, review_snippet, is_active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                                maps_url, yandex_maps_url, venue_type, review_snippet,
+                                instagram, vk, telegram, website, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
         """, (
             name, address or None,
             float(lat) if lat else None, float(lon) if lon else None,
             cuisine or None, int(avg_check) if avg_check else None,
             phone or None, maps_url or None, yandex_maps_url or None,
             venue_type or None, review_snippet or None,
+            instagram or None, vk or None, telegram or None, website or None,
         ))
         await db.commit()
     return RedirectResponse(url="/venues", status_code=303)
@@ -173,6 +181,10 @@ async def venue_edit_save(
     yandex_maps_url: str = Form(""),
     venue_type: str = Form(""),
     review_snippet: str = Form(""),
+    instagram: str = Form(""),
+    vk: str = Form(""),
+    telegram: str = Form(""),
+    website: str = Form(""),
 ):
     """Save venue edits."""
     async with aiosqlite.connect(get_db_path()) as db:
@@ -180,7 +192,8 @@ async def venue_edit_save(
             UPDATE venues SET
                 name = ?, address = ?, lat = ?, lon = ?, cuisine = ?,
                 avg_check = ?, phone = ?, maps_url = ?, yandex_maps_url = ?,
-                venue_type = ?, review_snippet = ?
+                venue_type = ?, review_snippet = ?,
+                instagram = ?, vk = ?, telegram = ?, website = ?
             WHERE id = ?
         """, (
             name, address or None,
@@ -188,6 +201,7 @@ async def venue_edit_save(
             cuisine or None, int(avg_check) if avg_check else None,
             phone or None, maps_url or None, yandex_maps_url or None,
             venue_type or None, review_snippet or None,
+            instagram or None, vk or None, telegram or None, website or None,
             venue_id,
         ))
         await db.commit()

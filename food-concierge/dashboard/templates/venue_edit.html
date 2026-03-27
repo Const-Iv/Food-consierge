@@ -85,6 +85,32 @@
                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">{{ venue.review_snippet or '' }}</textarea>
             </div>
 
+            <div class="border-t border-gray-100 pt-4">
+                <p class="text-xs font-medium text-gray-500 uppercase mb-3">Social Media</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Instagram URL</label>
+                        <input type="text" name="instagram" value="{{ venue.instagram or '' }}" placeholder="https://instagram.com/..."
+                               class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">VK URL</label>
+                        <input type="text" name="vk" value="{{ venue.vk or '' }}" placeholder="https://vk.com/..."
+                               class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Telegram</label>
+                        <input type="text" name="telegram" value="{{ venue.telegram or '' }}" placeholder="https://t.me/..."
+                               class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Website</label>
+                        <input type="text" name="website" value="{{ venue.website or '' }}" placeholder="https://..."
+                               class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                    </div>
+                </div>
+            </div>
+
             <div class="pt-2">
                 <button type="submit" class="bg-amber-800 text-white px-6 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">
                     {{ 'Create Venue' if is_new else 'Save Changes' }}

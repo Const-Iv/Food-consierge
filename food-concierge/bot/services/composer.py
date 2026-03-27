@@ -244,6 +244,7 @@ def compose_recommendations(
     scored_venues: list[ScoredVenue],
     confidences: dict[int, VenueConfidence],
     user_query: str,
+    discovery_pref: str = "balanced",
 ) -> list[RecommendationCard]:
     """Select and compose the final set of recommendation cards.
 
@@ -282,8 +283,15 @@ def compose_recommendations(
     new.sort(key=lambda sv: -sv.total_score)
 
     # --- Step 3: select target mix ---
-    target_familiar = round(TARGET_CARDS * FAMILIAR_RATIO)  # 2
-    target_new = TARGET_CARDS - target_familiar               # 1
+    if discovery_pref == "more_new":
+        target_familiar = 1
+        target_new = TARGET_CARDS - target_familiar  # 2
+    elif discovery_pref == "more_familiar":
+        target_familiar = TARGET_CARDS
+        target_new = 0
+    else:  # "balanced" (default)
+        target_familiar = round(TARGET_CARDS * FAMILIAR_RATIO)  # 2
+        target_new = TARGET_CARDS - target_familiar  # 1
 
     selected_familiar = familiar[:target_familiar]
     selected_new = new[:target_new]
