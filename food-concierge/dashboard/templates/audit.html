@@ -97,7 +97,14 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="7" class="px-4 py-8 text-center text-gray-500">No audit entries</td>
+                <td colspan="7" class="px-4 py-12 text-center">
+                    <div class="text-gray-400 text-4xl mb-3">📋</div>
+                    <p class="text-gray-600 font-medium mb-1">{{ 'Журнал пуст' if not filters.entity_type and not filters.action else 'Записей по фильтрам не найдено' }}</p>
+                    <p class="text-gray-400 text-sm">{{ 'Действия в дашборде будут фиксироваться здесь' if not filters.entity_type and not filters.action else 'Попробуйте изменить фильтры' }}</p>
+                    {% if filters.entity_type or filters.action %}
+                    <a href="/audit" class="inline-block mt-3 text-amber-800 text-sm hover:underline">← Сбросить фильтры</a>
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>

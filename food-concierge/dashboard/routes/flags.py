@@ -5,6 +5,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
+import aiosqlite
+from bot.db.database import get_db_path
 from bot.services.feature_flags import get_all_flags, set_flag
 from bot.db.audit import log_audit
 from dashboard.auth import require_role
@@ -21,6 +23,28 @@ async def flags_page(request: Request):
         "request": request,
         "flags": flags,
     })
+
+
+@router.post("/flags")
+async def create_flag(
+    name: str = Form(...),
+    value: str = Form(...),
+    description: str = Form(""),
+):
+    """Create a new feature flag."""
+    name = name.strip().lower().replace(" ", "_")
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO feature_flags (name, value, description) VALUES (?, ?, ?)",
+            (name, value.strip(), description.strip()),
+        )
+        await db.commit()
+    await log_audit(
+        "create", "feature_flag", 0,
+        new_value={"name": name, "value": value, "description": description},
+        actor="admin",
+    )
+    return RedirectResponse(url="/flags", status_code=303)
 
 
 @router.post("/flags/{flag_name}")

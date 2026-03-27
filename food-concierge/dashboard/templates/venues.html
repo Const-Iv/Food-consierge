@@ -124,7 +124,16 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="9" class="px-4 py-8 text-center text-gray-500">No venues found</td>
+                <td colspan="10" class="px-4 py-12 text-center">
+                    <div class="text-gray-400 text-4xl mb-3">🏪</div>
+                    <p class="text-gray-600 font-medium mb-1">{{ 'Заведений пока нет' if not filters.city and not filters.has_menu and not filters.has_phone else 'Ничего не найдено по фильтрам' }}</p>
+                    <p class="text-gray-400 text-sm mb-4">{{ 'Добавьте первое заведение в каталог' if not filters.city and not filters.has_menu and not filters.has_phone else 'Попробуйте изменить условия поиска' }}</p>
+                    {% if not filters.city and not filters.has_menu and not filters.has_phone %}
+                    <a href="/venues/create" class="inline-block bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">+ Добавить заведение</a>
+                    {% else %}
+                    <a href="/venues" class="inline-block text-amber-800 text-sm hover:underline">← Сбросить фильтры</a>
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>
