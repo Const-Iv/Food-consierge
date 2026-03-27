@@ -53,6 +53,14 @@ app.include_router(menu.router)
 app.include_router(api.router)
 
 
+@app.exception_handler(Exception)
+async def debug_exception_handler(request, exc):
+    import traceback
+    traceback.print_exc()
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse(str(exc), status_code=500)
+
+
 @app.get("/")
 async def root():
     """Redirect root to the dashboard page."""

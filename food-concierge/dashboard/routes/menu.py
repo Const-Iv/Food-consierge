@@ -31,12 +31,12 @@ async def _get_menu_freshness() -> list[dict]:
                 v.cuisine,
                 m.version,
                 m.source,
-                m.created_at AS menu_created_at,
-                m.dish_count
+                m.fetched_at AS menu_created_at,
+                COALESCE(m.dish_count, 0) AS dish_count
             FROM venues v
             LEFT JOIN menus m ON m.venue_id = v.id AND m.is_current = 1
             WHERE v.is_active = 1
-            ORDER BY m.created_at ASC NULLS FIRST
+            ORDER BY m.fetched_at ASC NULLS FIRST
             """
         ) as cursor:
             rows = [dict(r) for r in await cursor.fetchall()]
