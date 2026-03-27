@@ -57,6 +57,15 @@ async def get_user_by_platform(platform: str, platform_id: str) -> dict | None:
             return dict(row) if row else None
 
 
+async def get_user_by_id(user_id: int) -> dict | None:
+    """Get user by internal ID."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM users WHERE id = ?", (user_id,)) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+
 async def update_user_phone(user_id: int, phone: str):
     """Save verified phone number for user."""
     async with aiosqlite.connect(get_db_path()) as db:
@@ -85,6 +94,17 @@ async def get_venues_all() -> list[dict]:
         async with db.execute("SELECT * FROM venues WHERE is_active = 1") as cursor:
             rows = await cursor.fetchall()
             return [dict(r) for r in rows]
+
+
+async def get_venue_by_name(name: str) -> dict | None:
+    """Get a single venue by exact name match."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM venues WHERE name = ? AND is_active = 1 LIMIT 1", (name,)
+        ) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
 
 
 async def save_feedback(user_id: int, venue_name: str, rating: int, request_text: str):
@@ -132,6 +152,31 @@ async def upsert_venue(
             if not row:
                 raise ValueError(f"Venue not found after upsert: {name!r} / {address!r}")
             return row[0]
+
+
+async def update_venue_socials(venue_id: int, **kwargs):
+    """Update social media fields for a venue. Accepts: instagram, vk, telegram, website."""
+    allowed = {"instagram", "vk", "telegram", "website"}
+    fields = {k: v for k, v in kwargs.items() if k in allowed and v is not None}
+    if not fields:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in fields)
+    values = list(fields.values()) + [venue_id]
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(f"UPDATE venues SET {set_clause} WHERE id = ?", values)
+        await db.commit()
+
+
+async def get_venues_without_socials() -> list[dict]:
+    """Get active venues missing social media links."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM venues WHERE is_active = 1 "
+            "AND instagram IS NULL AND vk IS NULL AND telegram IS NULL AND website IS NULL"
+        ) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(r) for r in rows]
 
 
 async def get_venues_without_menu() -> list[dict]:

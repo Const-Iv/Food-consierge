@@ -1,0 +1,255 @@
+"""Tests for bot.services.ranking module."""
+import pytest
+from bot.services.ranking import (
+    distance_score, budget_fit_score, context_fit_score,
+    menu_coverage_score, restriction_safety_score,
+    preference_match_score, reliability_score,
+    service_fit_score, personal_affinity_score,
+    estimate_eta_minutes, rank_venues, ScoredVenue, ScoreBreakdown,
+    _clamp,
+)
+
+
+# ---------------------------------------------------------------------------
+# _clamp
+# ---------------------------------------------------------------------------
+
+def test_clamp_within():
+    assert _clamp(0.5) == 0.5
+
+def test_clamp_below():
+    assert _clamp(-0.3) == 0.0
+
+def test_clamp_above():
+    assert _clamp(1.5) == 1.0
+
+
+# ---------------------------------------------------------------------------
+# estimate_eta_minutes
+# ---------------------------------------------------------------------------
+
+def test_eta_zero():
+    assert estimate_eta_minutes(0.0) == 15  # just wait time
+
+def test_eta_walking():
+    # 0.5 km at 5 km/h = 6 min + 15 wait = 21
+    assert estimate_eta_minutes(0.5) == 21
+
+def test_eta_driving():
+    # 3 km at 30 km/h = 6 min + 15 wait = 21
+    assert estimate_eta_minutes(3.0) == 21
+
+
+# ---------------------------------------------------------------------------
+# distance_score
+# ---------------------------------------------------------------------------
+
+def test_distance_zero():
+    assert distance_score(0.0) == 1.0
+
+def test_distance_max():
+    assert distance_score(5.0) == 0.0
+
+def test_distance_half():
+    assert distance_score(2.5) == pytest.approx(0.5)
+
+def test_distance_over_max():
+    assert distance_score(10.0) == 0.0
+
+
+# ---------------------------------------------------------------------------
+# budget_fit_score
+# ---------------------------------------------------------------------------
+
+def test_budget_within():
+    assert budget_fit_score(500, 200, 1000) == 1.0
+
+def test_budget_no_data():
+    assert budget_fit_score(None, 200, 1000) == 0.6
+
+def test_budget_over():
+    s = budget_fit_score(2000, 0, 1000)
+    assert 0 < s < 1.0
+
+def test_budget_under():
+    s = budget_fit_score(50, 200, 1000)
+    assert 0 < s < 1.0
+
+
+# ---------------------------------------------------------------------------
+# context_fit_score
+# ---------------------------------------------------------------------------
+
+def test_context_no_flags():
+    assert context_fit_score({"tags": "[]"}, None) == 1.0
+    assert context_fit_score({"tags": "[]"}, {}) == 1.0
+
+def test_context_dog_match():
+    v = {"tags": '["dog_friendly", "outdoor"]'}
+    assert context_fit_score(v, {"dog_friendly": True}) == 1.0
+
+def test_context_dog_no_match():
+    v = {"tags": '["quiet"]'}
+    assert context_fit_score(v, {"dog_friendly": True}) == 0.0
+
+
+# ---------------------------------------------------------------------------
+# menu_coverage_score
+# ---------------------------------------------------------------------------
+
+def test_menu_no_dishes():
+    assert menu_coverage_score([], 0) == 0.3
+
+def test_menu_no_matches():
+    assert menu_coverage_score([], 10) == 0.0
+
+def test_menu_3_matches():
+    assert menu_coverage_score([1, 2, 3], 20) == 1.0
+
+def test_menu_1_match():
+    assert menu_coverage_score([1], 20) == pytest.approx(1/3, rel=0.01)
+
+
+# ---------------------------------------------------------------------------
+# restriction_safety_score
+# ---------------------------------------------------------------------------
+
+def test_restriction_no_restrictions():
+    assert restriction_safety_score([], []) == 1.0
+
+def test_restriction_no_dishes():
+    assert restriction_safety_score([], ["no_dairy"]) == 0.5
+
+def test_restriction_all_safe():
+    dishes = [{"allergens": []}, {"allergens": ["wheat"]}]
+    assert restriction_safety_score(dishes, ["no_dairy"]) == 1.0
+
+def test_restriction_all_bad():
+    dishes = [{"allergens": ["no_dairy"]}, {"allergens": ["no_dairy"]}]
+    assert restriction_safety_score(dishes, ["no_dairy"]) == 0.0
+
+
+# ---------------------------------------------------------------------------
+# preference_match_score
+# ---------------------------------------------------------------------------
+
+def test_pref_direct_match():
+    assert preference_match_score("italian", [], ["italian"]) == 1.0
+
+def test_pref_no_user_prefs():
+    assert preference_match_score("italian", [], []) == 0.7
+
+def test_pref_no_match():
+    assert preference_match_score("mexican", [], ["italian"]) == 0.3
+
+def test_pref_related():
+    assert preference_match_score("japanese", [], ["asian"]) == 0.5
+
+
+# ---------------------------------------------------------------------------
+# reliability_score
+# ---------------------------------------------------------------------------
+
+def test_reliability_full():
+    v = {
+        "dishes_json": '[{"name":"a"}]',
+        "avg_check": 500,
+        "rating_2gis": 4.5,
+        "phone": "+7999",
+    }
+    assert reliability_score(v) == 1.0
+
+def test_reliability_empty():
+    v = {}
+    assert reliability_score(v) == 0.0
+
+
+# ---------------------------------------------------------------------------
+# service_fit_score
+# ---------------------------------------------------------------------------
+
+def test_service_no_budget():
+    assert service_fit_score(5.0, None) == 1.0
+
+def test_service_within():
+    # 0.5km -> ~21 min ETA, budget 30 -> 1.0
+    assert service_fit_score(0.5, 30) == 1.0
+
+def test_service_over():
+    # 10km -> ~35 min ETA, budget 15 -> < 1.0
+    s = service_fit_score(10.0, 15)
+    assert 0 < s < 1.0
+
+
+# ---------------------------------------------------------------------------
+# personal_affinity_score
+# ---------------------------------------------------------------------------
+
+def test_affinity_none():
+    assert personal_affinity_score(None) == 0.5
+
+def test_affinity_no_visits():
+    assert personal_affinity_score({"visit_count": 0}) == 0.5
+
+def test_affinity_positive():
+    a = {"visit_count": 3, "positive_feedback_count": 5, "negative_feedback_count": 0}
+    s = personal_affinity_score(a)
+    assert s > 0.9
+
+def test_affinity_negative():
+    a = {"visit_count": 3, "positive_feedback_count": 0, "negative_feedback_count": 5}
+    s = personal_affinity_score(a)
+    assert s < 0.2
+
+
+# ---------------------------------------------------------------------------
+# rank_venues (integration)
+# ---------------------------------------------------------------------------
+
+def _make_venue(id, name, lat, lon, cuisine="italian", avg_check=500, dishes=None, tags=None):
+    import json
+    return {
+        "id": id, "name": name, "lat": lat, "lon": lon,
+        "cuisine": cuisine, "avg_check": avg_check,
+        "phone": "+7999", "maps_url": "http://maps.test",
+        "dishes_json": json.dumps(dishes or []),
+        "tags": json.dumps(tags or []),
+        "rating_2gis": 4.5, "rating_yandex": None,
+        "review_snippet": "good", "is_active": 1,
+    }
+
+
+def _make_user(cuisines=None, restrictions=None, budget_max=2000):
+    import json
+    return {
+        "id": 1,
+        "preferred_cuisines": json.dumps(cuisines or []),
+        "restrictions": json.dumps(restrictions or []),
+        "budget_min": 0, "budget_max": budget_max,
+    }
+
+
+def test_rank_venues_sorts_by_score():
+    venues = [
+        _make_venue(1, "Far Place", 58.6, 49.7),    # far
+        _make_venue(2, "Close Place", 58.5965, 49.660),  # close
+    ]
+    user = _make_user(cuisines=["italian"])
+    result = rank_venues(venues, 58.5960, 49.660, user, "пицца")
+    assert len(result) == 2
+    assert isinstance(result[0], ScoredVenue)
+    # Closer venue should score higher on distance
+    assert result[0].distance_km < result[1].distance_km or result[0].total_score >= result[1].total_score
+
+
+def test_rank_venues_allergen_rejection():
+    dishes = [{"name": "Салат", "allergens": ["no_dairy", "no_gluten"], "price": 300}]
+    venues = [_make_venue(1, "Test", 58.596, 49.660, dishes=dishes)]
+    user = _make_user(restrictions=["no_dairy"])
+    result = rank_venues(venues, 58.596, 49.660, user, "салат")
+    assert result[0].rejection_reason == "allergen_risk"
+
+
+def test_rank_venues_empty():
+    result = rank_venues([], 58.596, 49.660, _make_user(), "пицца")
+    assert result == []

@@ -1,14 +1,15 @@
 """Feature flags admin UI."""
 
-from fastapi import APIRouter, Request, Form
+from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
 from bot.services.feature_flags import get_all_flags, set_flag
 from bot.db.audit import log_audit
+from dashboard.auth import require_role
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("admin"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
 

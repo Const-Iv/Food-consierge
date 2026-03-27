@@ -63,6 +63,7 @@
                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Avg Check</th>
                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Menu</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Socials</th>
                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rating</th>
                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Active</th>
                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
@@ -90,6 +91,17 @@
                     {% else %}
                     <span class="bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-xs font-semibold">no menu</span>
                     {% endif %}
+                </td>
+                <td class="px-4 py-3 text-sm">
+                    <div class="flex gap-1">
+                        {% if v.instagram %}<a href="{{ v.instagram }}" target="_blank" title="Instagram" class="text-pink-500 hover:text-pink-700 text-base">IG</a>{% endif %}
+                        {% if v.vk %}<a href="{{ v.vk }}" target="_blank" title="VK" class="text-blue-600 hover:text-blue-800 text-base">VK</a>{% endif %}
+                        {% if v.telegram %}<a href="{{ v.telegram }}" target="_blank" title="Telegram" class="text-sky-500 hover:text-sky-700 text-base">TG</a>{% endif %}
+                        {% if v.website %}<a href="{{ v.website }}" target="_blank" title="Website" class="text-gray-500 hover:text-gray-700 text-base">WEB</a>{% endif %}
+                        {% if not v.instagram and not v.vk and not v.telegram and not v.website %}
+                        <span class="text-red-300 text-xs">none</span>
+                        {% endif %}
+                    </div>
                 </td>
                 <td class="px-4 py-3 text-sm text-gray-500">{{ v.rating_2gis or '-' }}</td>
                 <td class="px-4 py-3 text-sm">

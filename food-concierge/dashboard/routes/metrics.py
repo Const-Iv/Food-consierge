@@ -1,6 +1,6 @@
 """Dashboard metrics page — KPI cards for the pilot."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
@@ -8,8 +8,9 @@ from pathlib import Path
 from bot.services.metrics_calc import get_dashboard_metrics
 from bot.services.guardrails import calculate_guardrails
 from bot.db.queries import get_venue_count, get_venues_without_menu
+from dashboard.auth import require_role
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("admin", "analyst"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
 

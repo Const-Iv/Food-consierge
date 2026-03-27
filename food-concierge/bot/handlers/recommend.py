@@ -151,7 +151,8 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         confidences[sv.venue["id"]] = conf
 
     # 6. COMPOSE recommendation cards (familiar/new balance)
-    cards = compose_recommendations(scored[:10], confidences, food_query)
+    discovery_pref = user.get("discovery_pref") or "balanced"
+    cards = compose_recommendations(scored[:10], confidences, food_query, discovery_pref=discovery_pref)
 
     if not cards:
         await log_event("empty_response", user_id=user["id"], payload={"query": food_query, "lat": lat, "lon": lon})

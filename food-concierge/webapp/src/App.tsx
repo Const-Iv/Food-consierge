@@ -14,7 +14,12 @@ type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'f
 export default function App() {
   const [tab, setTab] = useState<Tab>('search')
   const [screen, setScreen] = useState<Screen>('home')
-  const [result, setResult] = useState<{ responseText: string; venuesCount: number; venues?: Array<{ id?: number; name: string }> } | null>(null)
+  const [result, setResult] = useState<{
+    responseText: string
+    venuesCount: number
+    cards?: any[]
+    venues?: Array<{ id?: number; name: string }>
+  } | null>(null)
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
   const [selectedVenue, setSelectedVenue] = useState<{ id: number; fitExplanation?: string } | null>(null)
   const [feedbackVenue, setFeedbackVenue] = useState<string>('')
@@ -25,7 +30,8 @@ export default function App() {
       const data = await recommend(lat, lon, query)
       setResult({
         responseText: data.response_text || data.text || 'Не удалось получить рекомендации',
-        venuesCount: data.venues_count ?? data.venues?.length ?? 0,
+        venuesCount: data.venues_count ?? data.cards?.length ?? data.venues?.length ?? 0,
+        cards: data.cards,
         venues: data.venues,
       })
       setScreen('results')

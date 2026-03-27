@@ -4,14 +4,15 @@ import json
 from datetime import datetime, timezone
 
 import aiosqlite
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
 from bot.db.database import get_db_path
+from dashboard.auth import require_role
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("admin", "operator"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
 

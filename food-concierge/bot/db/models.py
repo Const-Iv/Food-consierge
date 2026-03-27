@@ -227,4 +227,9 @@ MIGRATIONS_SQL = [
     "CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, old_value TEXT, new_value TEXT, reason TEXT, actor TEXT DEFAULT 'system', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
     "CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity_type, entity_id)",
     "CREATE TABLE IF NOT EXISTS feature_flags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, value TEXT NOT NULL, description TEXT, scope TEXT DEFAULT 'global', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
+    # Social media links for venues (for parsing & display)
+    "ALTER TABLE venues ADD COLUMN instagram TEXT",
+    "ALTER TABLE venues ADD COLUMN vk TEXT",
+    "ALTER TABLE venues ADD COLUMN telegram TEXT",
+    "ALTER TABLE venues ADD COLUMN website TEXT",
 ]

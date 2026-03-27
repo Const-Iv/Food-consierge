@@ -50,6 +50,21 @@ async def post_init(app):
             )
             logger.info(f"Proactive notifications scheduled at {config.NOTIFICATION_HOUR}:00")
 
+            # Weekly affinity decay — runs every 7 days at 03:00
+            from bot.services.affinity import decay_all_affinities
+
+            async def decay_job(context):
+                decayed = await decay_all_affinities(decay_factor=0.95, min_days_idle=30)
+                logger.info(f"Affinity decay completed: {decayed} scores decayed")
+
+            job_queue.run_repeating(
+                decay_job,
+                interval=7 * 24 * 3600,  # 7 days in seconds
+                first=dt_time(3, 0),
+                name="affinity_decay",
+            )
+            logger.info("Affinity decay job scheduled (weekly)")
+
 
 def main():
     builder = (

@@ -1,0 +1,221 @@
+"""
+Recommendation pipeline for the web API.
+Reuses the same services as the Telegram bot handler.
+"""
+
+import json
+import logging
+import time
+
+from bot.db.queries import (
+    get_venues_all,
+    get_user_affinities,
+    save_recommendation_request,
+    save_recommendation_response,
+    save_recommendation_candidate,
+)
+from bot.services.ranking import rank_venues
+from bot.services.confidence import calculate_confidence
+from bot.services.composer import compose_recommendations, RecommendationCard
+from bot.services.menu_options import generate_menu_options
+from bot.services.scenario import get_scenario_weights
+from bot.services.venue_filter import detect_dog_request
+from api.schemas import (
+    VenueCardOut, MenuOptionOut, MenuOptionItemOut, RecommendResponse,
+)
+import config
+
+logger = logging.getLogger(__name__)
+
+
+def _first_photo(menu_photos_json: str | None) -> str | None:
+    """Extract the first photo URL from a JSON array string."""
+    if not menu_photos_json:
+        return None
+    try:
+        photos = json.loads(menu_photos_json)
+        if isinstance(photos, list) and photos:
+            return photos[0]
+    except (json.JSONDecodeError, TypeError):
+        pass
+    return None
+
+
+def _parse_cuisine(venue: dict) -> str | None:
+    """Parse cuisine field from venue dict into a display string."""
+    cuisine_raw = venue.get("cuisine", "[]")
+    if isinstance(cuisine_raw, str):
+        try:
+            cuisines = json.loads(cuisine_raw)
+        except Exception:
+            cuisines = [cuisine_raw]
+    else:
+        cuisines = cuisine_raw
+    return ", ".join(cuisines[:2]) if cuisines else None
+
+
+def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
+    """Convert internal RecommendationCard to API response schema."""
+    venue = card.venue
+
+    # Menu options
+    menu_options = []
+    for opt in card.menu_options:
+        items = [
+            MenuOptionItemOut(
+                name=item["name"],
+                price=float(item.get("price", 0)),
+            )
+            for item in opt.get("items", [])
+        ]
+        menu_options.append(MenuOptionOut(
+            role=opt.get("role", ""),
+            role_label=opt.get("role_label", opt.get("role", "")),
+            items=items,
+            total_price=float(opt.get("total_price", 0)),
+        ))
+
+    return VenueCardOut(
+        venue_id=venue.get("id"),
+        name=venue.get("name", ""),
+        address=venue.get("address"),
+        cuisine=_parse_cuisine(venue),
+        avg_check=card.avg_check if card.avg_check else venue.get("avg_check"),
+        distance_km=round(card.distance_km, 2) if card.distance_km else None,
+        eta_minutes=card.eta_minutes,
+        rating_2gis=venue.get("rating_2gis"),
+        rating_yandex=venue.get("rating_yandex"),
+        relationship_type=card.relationship_type,
+        relationship_label=card.relationship_label,
+        total_score=round(card.total_score, 4),
+        fit_explanation=card.fit_explanation or "",
+        fit_bullets=card.fit_bullets or [],
+        menu_options=menu_options,
+        risk_note=card.risk_note,
+        confidence_level=card.confidence_level,
+        phone=card.phone,
+        url_2gis=card.url_2gis or venue.get("url_2gis"),
+        url_yandex=card.url_yandex or venue.get("url_yandex"),
+        maps_url=card.maps_url or venue.get("maps_url"),
+        photo=_first_photo(venue.get("menu_photos_json")),
+    )
+
+
+def _build_response_text(cards: list[RecommendationCard]) -> str:
+    """Build backward-compatible plain-text response from cards."""
+    if not cards:
+        return "К сожалению, подходящих мест не найдено."
+
+    lines = []
+    for i, card in enumerate(cards, 1):
+        v = card.venue
+        name = v.get("name", "")
+        line = f"{i}. {card.relationship_label}: {name}"
+        if card.eta_minutes:
+            line += f" ({card.eta_minutes} мин)"
+        if card.fit_explanation:
+            line += f"\n   {card.fit_explanation}"
+        lines.append(line)
+    return "\n\n".join(lines)
+
+
+async def run_recommendation(
+    query: str,
+    lat: float,
+    lon: float,
+    user: dict | None = None,
+    budget_max: int | None = None,
+) -> RecommendResponse:
+    """Execute the full recommendation pipeline and return structured response."""
+    start = time.time()
+
+    # Default guest user
+    if not user:
+        user = {
+            "id": 0,
+            "preferred_cuisines": "[]",
+            "restrictions": "[]",
+            "budget_min": 0,
+            "budget_max": budget_max or 2000,
+        }
+
+    if budget_max:
+        user["budget_max"] = budget_max
+
+    restrictions = json.loads(user.get("restrictions") or "[]")
+
+    # 1. Get venues
+    all_venues = await get_venues_all()
+
+    # 2. Get user affinities (skip for guest)
+    affinities = {}
+    if user["id"] > 0:
+        affinities_list = await get_user_affinities(user["id"])
+        affinities = {a["venue_id"]: a for a in affinities_list}
+
+    # 3. Detect scenario weights
+    scenario_weights, scenario_label = get_scenario_weights(query)
+    context_flags = {"dog_friendly": detect_dog_request(query)}
+
+    # 4. Rank
+    scored = rank_venues(
+        venues=all_venues,
+        user_lat=lat, user_lon=lon,
+        user=user,
+        query=query,
+        context_flags=context_flags,
+        affinities=affinities,
+        weights=scenario_weights,
+    )
+
+    # 5. Confidence
+    confidences = {}
+    for sv in scored[:10]:
+        conf = calculate_confidence(sv.venue, restrictions, sv.matched_dishes)
+        confidences[sv.venue["id"]] = conf
+
+    # 6. Compose cards
+    cards = compose_recommendations(scored[:10], confidences, query)
+
+    # 7. Generate menu options
+    for card in cards:
+        dishes_raw = card.venue.get("dishes_json") or "[]"
+        try:
+            dishes = json.loads(dishes_raw)
+        except Exception:
+            dishes = []
+        options = generate_menu_options(
+            dishes, restrictions, user.get("budget_max", 2000), card.matched_dishes,
+        )
+        card.menu_options = [
+            {
+                "role": o.role,
+                "role_label": o.role_label,
+                "items": [{"name": i.dish_name, "price": i.price} for i in o.items],
+                "total_price": o.total_price,
+            }
+            for o in options
+        ]
+
+    # 8. Save to DB (fire and forget for API)
+    try:
+        request_id = await save_recommendation_request(
+            user["id"], query, lat, lon, json.dumps(context_flags),
+        )
+        latency_ms = int((time.time() - start) * 1000)
+        cards_json = json.dumps(
+            [{"venue_name": c.venue["name"], "score": c.total_score} for c in cards],
+            ensure_ascii=False,
+        )
+        await save_recommendation_response(request_id, cards_json, "api", latency_ms)
+    except Exception as e:
+        logger.error(f"Failed to save recommendation: {e}")
+
+    # 9. Convert to schema
+    venue_cards = [_card_to_schema(c) for c in cards]
+
+    return RecommendResponse(
+        cards=venue_cards,
+        response_text=_build_response_text(cards),
+        venues_count=len(venue_cards),
+    )
