@@ -234,12 +234,22 @@ def preference_match_score(
     if not user_cuisines:
         return 0.7  # user has no preferences set — neutral-positive
 
-    cuisine_l = (venue_cuisine or "").lower()
+    # venue_cuisine may be a JSON array string like '["asian", "italian"]'
+    raw_cuisine = venue_cuisine or ""
+    try:
+        parsed = json.loads(raw_cuisine)
+        if isinstance(parsed, list):
+            venue_cuisines_l = {c.lower() for c in parsed}
+        else:
+            venue_cuisines_l = {str(parsed).lower()}
+    except (json.JSONDecodeError, TypeError):
+        venue_cuisines_l = {raw_cuisine.lower()} if raw_cuisine else set()
+
     user_l = {c.lower() for c in user_cuisines}
     tags_l = {t.lower() for t in venue_tags}
 
-    # Direct match
-    if cuisine_l in user_l:
+    # Direct match (any venue cuisine in user prefs)
+    if venue_cuisines_l & user_l:
         return 1.0
     # Check tags for any preferred cuisine
     if user_l & tags_l:
@@ -265,13 +275,14 @@ def preference_match_score(
 
     for pref in user_l:
         related = _related.get(pref, set())
-        if cuisine_l in related or related & tags_l:
+        if (venue_cuisines_l & related) or (related & tags_l):
             return 0.5
 
     # Also check reverse: venue cuisine related to any user pref
-    venue_related = _related.get(cuisine_l, set())
-    if venue_related & user_l:
-        return 0.5
+    for vc in venue_cuisines_l:
+        venue_related = _related.get(vc, set())
+        if venue_related & user_l:
+            return 0.5
 
     return 0.3
 
@@ -354,6 +365,104 @@ def personal_affinity_score(affinity: dict | None) -> float:
     # Boost for repeat visits (up to +0.15 for 5+ visits)
     visit_boost = min(visit_count, 5) * 0.03
     return _clamp(base + visit_boost)
+
+
+# ---------------------------------------------------------------------------
+# Exploration score (for non-familiar venues)
+# ---------------------------------------------------------------------------
+
+EXPLORATION_WEIGHTS = {
+    "cuisine_similarity": 0.25,
+    "price_similarity": 0.20,
+    "data_confidence": 0.25,
+    "menu_coverage": 0.20,
+    "novelty_value": 0.10,
+}
+
+
+def _cuisine_similarity(
+    venue_cuisine: str | None,
+    venue_tags: list[str],
+    user_cuisines: list[str],
+) -> float:
+    """How similar venue cuisine is to user's preferred cuisines (0-1)."""
+    # Reuse existing preference_match_score logic
+    return preference_match_score(venue_cuisine, venue_tags, user_cuisines)
+
+
+def _price_similarity(
+    avg_check: int | float | None,
+    user_avg_check: int | float | None,
+) -> float:
+    """How close venue avg_check is to user's usual range (0-1)."""
+    if avg_check is None or avg_check <= 0:
+        return 0.5  # unknown — neutral
+    if user_avg_check is None or user_avg_check <= 0:
+        return 0.5  # no user data — neutral
+
+    ratio = avg_check / user_avg_check
+    # Perfect match at ratio=1.0, decays toward 0 as ratio diverges
+    # 0.5× or 2× the user's avg gives score ~0.5
+    if ratio >= 1.0:
+        return _clamp(1.0 / ratio)
+    else:
+        return _clamp(ratio)
+
+
+def _data_confidence(venue: dict) -> float:
+    """Venue data confidence score based on available fields (0-1)."""
+    return reliability_score(venue)
+
+
+def _menu_coverage_ratio(matched_dishes_count: int, total_dishes: int) -> float:
+    """Fraction of matched dishes, capped at threshold (0-1)."""
+    if total_dishes == 0:
+        return 0.2  # no menu — low
+    # 5 matches = full coverage score
+    threshold = 5
+    return _clamp(matched_dishes_count / threshold)
+
+
+def _novelty_value(visit_count: int = 0) -> float:
+    """1.0 for never-seen venues, decay with exposure count."""
+    if visit_count <= 0:
+        return 1.0
+    # Exponential decay: 0.5 after 2 visits, ~0.25 after 4
+    return _clamp(1.0 / (1.0 + visit_count * 0.5))
+
+
+def exploration_score(
+    venue: dict,
+    user_cuisines: list[str],
+    user_avg_check: int | float | None,
+    venue_tags: list[str],
+    matched_dishes_count: int,
+    total_dishes: int,
+    visit_count: int = 0,
+) -> float:
+    """Compute exploration score for a non-familiar venue.
+
+    5 components weighted:
+    - cuisine_similarity (0.25): how close to user preferences
+    - price_similarity (0.20): how close avg_check to user's usual
+    - data_confidence (0.25): venue data quality
+    - menu_coverage (0.20): matched dishes ratio
+    - novelty_value (0.10): bonus for never-visited venues
+    """
+    e1 = _cuisine_similarity(venue.get("cuisine"), venue_tags, user_cuisines)
+    e2 = _price_similarity(venue.get("avg_check"), user_avg_check)
+    e3 = _data_confidence(venue)
+    e4 = _menu_coverage_ratio(matched_dishes_count, total_dishes)
+    e5 = _novelty_value(visit_count)
+
+    score = (
+        EXPLORATION_WEIGHTS["cuisine_similarity"] * e1
+        + EXPLORATION_WEIGHTS["price_similarity"] * e2
+        + EXPLORATION_WEIGHTS["data_confidence"] * e3
+        + EXPLORATION_WEIGHTS["menu_coverage"] * e4
+        + EXPLORATION_WEIGHTS["novelty_value"] * e5
+    )
+    return _clamp(round(score, 4))
 
 
 # ---------------------------------------------------------------------------
@@ -472,6 +581,25 @@ def rank_venues(
         )
         total = round(total, 4)
 
+        is_familiar = aff is not None and (aff.get("visit_count", 0) > 0)
+
+        # For non-familiar venues, blend exploration score into personal_affinity
+        if not is_familiar:
+            visit_count = aff.get("visit_count", 0) if aff else 0
+            exp_score = exploration_score(
+                venue=venue,
+                user_cuisines=user_cuisines,
+                user_avg_check=budget_max,
+                venue_tags=venue_tags,
+                matched_dishes_count=len(matched),
+                total_dishes=len(dishes),
+                visit_count=visit_count,
+            )
+            # Replace the neutral personal_affinity with exploration score
+            affinity_weight = w.get("personal_affinity", 0.05)
+            total = total - scores.personal_affinity * affinity_weight + exp_score * affinity_weight
+            total = round(total, 4)
+
         # Build result
         sv = ScoredVenue(
             venue=venue,
@@ -480,7 +608,7 @@ def rank_venues(
             distance_km=dist_km,
             eta_minutes=eta,
             matched_dishes=matched,
-            is_familiar=aff is not None and (aff.get("visit_count", 0) > 0),
+            is_familiar=is_familiar,
         )
 
         # Hard allergen filter
