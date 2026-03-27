@@ -4,6 +4,7 @@ import time
 from dataclasses import asdict
 
 from telegram import Update, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto
+from telegram.constants import ParseMode
 from telegram.ext import (
     ContextTypes, ConversationHandler, MessageHandler,
     CommandHandler, filters,
@@ -135,7 +136,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # 4. RANK venues (deterministic scoring)
     context_flags = {"dog_friendly": detect_dog_request(food_query), "experiments": experiment_variants}
     scored = rank_venues(
-        venues=nearby_venues,
+        venues=valid,
         user_lat=lat, user_lon=lon,
         user=user,
         query=food_query,
@@ -167,7 +168,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         except Exception:
             dishes = []
         options = generate_menu_options(
-            dishes, restrictions, user.get("budget_max", 2000), card.matched_dishes
+            dishes, restrictions, user.get("budget_max") or 2000, card.matched_dishes
         )
         card.menu_options = [
             {
@@ -200,6 +201,8 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         try:
             insights = json.loads(enrichment)
             if isinstance(insights, list):
+                if len(insights) != len(cards):
+                    logger.warning(f"Claude returned {len(insights)} insights for {len(cards)} cards")
                 for card, insight in zip(cards, insights):
                     if isinstance(insight, dict):
                         if insight.get("why_bullets"):
@@ -272,10 +275,10 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     for c in cards:
         for d in c.matched_dishes:
             context.user_data["last_matched_dishes"].append(d.get("name", "") if isinstance(d, dict) else "")
-    first_venue_name = cards[0].venue["name"] if cards else "unknown"
+    first_venue_id = cards[0].venue["id"] if cards else 0
     keyboard = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("⭐ Сохранить", callback_data=f"save_{first_venue_name}"),
+            InlineKeyboardButton("⭐ Сохранить", callback_data=f"save_{first_venue_id}"),
             InlineKeyboardButton("\U0001f44d Помогло", callback_data="feedback_good"),
             InlineKeyboardButton("\U0001f44e Не то", callback_data="feedback_bad"),
         ]
@@ -342,16 +345,13 @@ def format_cards_response(cards: list[RecommendationCard]) -> str:
         contact_parts = []
         if card.phone:
             contact_parts.append(f"\U0001f4de {card.phone}")
-        map_links = []
         if card.url_2gis:
-            map_links.append(f"\U0001f5fa\ufe0f 2\u0413\u0418\u0421")
+            contact_parts.append(f"\U0001f5fa\ufe0f 2\u0413\u0418\u0421: {card.url_2gis}")
         if card.url_yandex:
-            map_links.append(f"\u042f\u043d\u0434\u0435\u043a\u0441")
-        if card.maps_url and not map_links:
-            map_links.append(f"\U0001f5fa\ufe0f \u041a\u0430\u0440\u0442\u0430")
-        if map_links:
-            contact_parts.append(" | ".join(map_links))
-        contact_line = " \u00b7 ".join(contact_parts) if contact_parts else ""
+            contact_parts.append(f"\U0001f5fa\ufe0f \u042f\u043d\u0434\u0435\u043a\u0441: {card.url_yandex}")
+        if card.maps_url and not card.url_2gis and not card.url_yandex:
+            contact_parts.append(f"\U0001f5fa\ufe0f \u041a\u0430\u0440\u0442\u0430: {card.maps_url}")
+        contact_line = "\n".join(contact_parts) if contact_parts else ""
 
         # Assemble block
         lines = [header, rel_line]
