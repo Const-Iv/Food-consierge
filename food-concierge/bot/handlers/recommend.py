@@ -179,6 +179,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         ]
 
     # 8. CLAUDE enrichment (personal insights only)
+    claude_start = time.monotonic()
     try:
         cards_for_claude = [
             {
@@ -209,14 +210,24 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     except Exception as e:
         logger.error(f"Claude enrichment error: {e}")
         # Graceful fallback — cards already have fit_bullets from composer
+    claude_latency_ms = int((time.monotonic() - claude_start) * 1000)
 
-    # 9. SAVE recommendation data
-    start_ts = time.time()
+    # 9. SAVE recommendation snapshot
+    context_snapshot = {
+        "cuisines": json.loads(user.get("preferred_cuisines") or "[]"),
+        "restrictions": restrictions,
+        "budget_max": user.get("budget_max"),
+        "venue_count": len(nearby_venues),
+        "valid_count": len(valid),
+        "scenario": scenario_label,
+        "degraded": degraded,
+        **context_flags,
+    }
     request_id = await save_recommendation_request(
-        user["id"], food_query, lat, lon, json.dumps(context_flags),
+        user["id"], food_query, lat, lon, json.dumps(context_snapshot, ensure_ascii=False),
     )
 
-    # Save all candidates
+    # Save all candidates with full score breakdown
     for i, sv in enumerate(scored[:10]):
         await save_recommendation_candidate(
             request_id, sv.venue["id"], i + 1, sv.total_score,
@@ -228,7 +239,6 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # 10. FORMAT and send response
     response_text = format_cards_response(cards)
 
-    latency_ms = int((time.time() - start_ts) * 1000)
     cards_json = json.dumps(
         [
             {
@@ -241,7 +251,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         ],
         ensure_ascii=False,
     )
-    await save_recommendation_response(request_id, cards_json, config.CLAUDE_MODEL, latency_ms)
+    await save_recommendation_response(request_id, cards_json, config.CLAUDE_MODEL, claude_latency_ms)
 
     # Log recommendation event
     await log_event(
