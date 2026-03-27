@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New Venue' if is_new else 'Edit: ' + venue.name }} — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <a href="/venues" class="text-amber-800 hover:underline text-sm">&larr; Back to venues</a>
+    <h1 class="text-2xl font-bold text-gray-900 mt-1">{{ 'New Venue' if is_new else 'Edit: ' + venue.name }}</h1>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Main Edit Form -->
+    <div class="lg:col-span-2">
+        <form method="POST" action="{{ '/venues/create' if is_new else '/venues/' + venue.id|string + '/edit' }}"
+              class="bg-white rounded-lg shadow p-6 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Name *</label>
+                    <input type="text" name="name" value="{{ venue.name }}" required
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Venue Type</label>
+                    <select name="venue_type" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                        <option value="">-</option>
+                        {% for vt in ["restaurant", "cafe", "bar", "fastfood", "delivery", "darkstore", "bakery", "canteen"] %}
+                        <option value="{{ vt }}" {{ 'selected' if venue.venue_type == vt }}>{{ vt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Address</label>
+                <input type="text" name="address" value="{{ venue.address or '' }}"
+                       class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Latitude</label>
+                    <input type="text" name="lat" value="{{ venue.lat or '' }}"
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Longitude</label>
+                    <input type="text" name="lon" value="{{ venue.lon or '' }}"
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Cuisine</label>
+                    <input type="text" name="cuisine" value="{{ venue.cuisine or '' }}"
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Avg Check</label>
+                    <input type="number" name="avg_check" value="{{ venue.avg_check or '' }}"
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Phone</label>
+                    <input type="text" name="phone" value="{{ venue.phone or '' }}"
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">2GIS URL</label>
+                    <input type="text" name="maps_url" value="{{ venue.maps_url or '' }}"
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Yandex Maps URL</label>
+                    <input type="text" name="yandex_maps_url" value="{{ venue.yandex_maps_url or '' }}"
+                           class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Review Snippet</label>
+                <textarea name="review_snippet" rows="2"
+                          class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">{{ venue.review_snippet or '' }}</textarea>
+            </div>
+
+            <div class="pt-2">
+                <button type="submit" class="bg-amber-800 text-white px-6 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">
+                    {{ 'Create Venue' if is_new else 'Save Changes' }}
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Sidebar: Status + Merge -->
+    {% if not is_new %}
+    <div class="space-y-6">
+        <!-- Status Card -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Status</h3>
+            <div class="flex items-center justify-between mb-4">
+                <span class="text-sm text-gray-700">Currently:</span>
+                {% if venue.is_active %}
+                <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-semibold">Active</span>
+                {% else %}
+                <span class="bg-gray-100 text-gray-500 px-2 py-1 rounded-full text-xs font-semibold">Inactive</span>
+                {% endif %}
+            </div>
+            <form method="POST" action="/venues/{{ venue.id }}/toggle">
+                <button type="submit" class="w-full text-sm {{ 'bg-red-600 hover:bg-red-700' if venue.is_active else 'bg-green-600 hover:bg-green-700' }} text-white px-4 py-2 rounded-md transition-colors">
+                    {{ 'Deactivate' if venue.is_active else 'Activate' }}
+                </button>
+            </form>
+        </div>
+
+        <!-- Merge Card -->
+        {% if other_venues %}
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Merge Duplicate</h3>
+            <p class="text-xs text-gray-400 mb-3">Transfer menus, dishes, and affinities from another venue into this one. The other venue will be deactivated.</p>
+            <form method="POST" action="/venues/{{ venue.id }}/merge"
+                  onsubmit="return confirm('Merge selected venue into {{ venue.name }}? This cannot be undone.');">
+                <select name="slave_id" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm mb-3">
+                    {% for ov in other_venues %}
+                    <option value="{{ ov.id }}">{{ ov.name }} ({{ ov.address or 'no address' }})</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="w-full text-sm bg-orange-600 text-white px-4 py-2 rounded-md hover:bg-orange-700 transition-colors">
+                    Merge Into This Venue
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
