@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Dishes — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Dish Intelligence</h1>
+    <p class="text-sm text-gray-500 mt-1">{{ total }} available dishes</p>
+</div>
+
+<!-- Filters -->
+<div class="bg-white rounded-lg shadow p-4 mb-6">
+    <form method="GET" action="/dishes" class="flex flex-wrap gap-4 items-end">
+        <div>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Venue</label>
+            <select name="venue_id" class="border border-gray-300 rounded-md px-3 py-2 text-sm">
+                <option value="">All venues</option>
+                {% for vo in venue_options %}
+                <option value="{{ vo.id }}" {{ 'selected' if filters.venue_id|string == vo.id|string }}>{{ vo.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="flex items-center space-x-2">
+            <label class="flex items-center space-x-1 text-sm text-gray-700">
+                <input type="checkbox" name="missing_allergens" value="1"
+                       {{ 'checked' if filters.missing_allergens == '1' }}
+                       class="rounded border-gray-300 text-amber-600 focus:ring-amber-500">
+                <span>Missing allergens</span>
+            </label>
+        </div>
+        <div class="flex items-center space-x-2">
+            <label class="flex items-center space-x-1 text-sm text-gray-700">
+                <input type="checkbox" name="missing_nutrition" value="1"
+                       {{ 'checked' if filters.missing_nutrition == '1' }}
+                       class="rounded border-gray-300 text-amber-600 focus:ring-amber-500">
+                <span>Missing nutrition</span>
+            </label>
+        </div>
+        <div>
+            <button type="submit" class="bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Filter</button>
+            <a href="/dishes" class="ml-2 text-sm text-gray-500 hover:text-gray-700">Clear</a>
+        </div>
+    </form>
+</div>
+
+<!-- Dishes Table -->
+<div class="bg-white rounded-lg shadow overflow-hidden">
+    <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50">
+            <tr>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Venue</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Price</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Kcal</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Allergens</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+            </tr>
+        </thead>
+        <tbody class="bg-white divide-y divide-gray-200">
+            {% for d in dishes %}
+            <tr class="hover:bg-gray-50">
+                <td class="px-4 py-3 text-sm font-medium text-gray-900">
+                    <a href="/dishes/{{ d.id }}/edit" class="text-amber-800 hover:underline">{{ d.name }}</a>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ d.venue_name }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ d.category or '-' }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ d.price or '-' }}</td>
+                <td class="px-4 py-3 text-sm">
+                    {% if d.has_nutrition %}
+                    <span class="text-green-600">{{ d.kcal|int }}</span>
+                    {% else %}
+                    <span class="text-red-400">missing</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-sm">
+                    {% if d.has_allergens %}
+                    <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs font-semibold">filled</span>
+                    {% else %}
+                    <span class="bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-xs font-semibold">missing</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-sm">
+                    <div class="flex space-x-2">
+                        <a href="/dishes/{{ d.id }}/edit" class="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded hover:bg-amber-200">Edit</a>
+                        <form method="POST" action="/dishes/{{ d.id }}/suppress" class="inline"
+                              onsubmit="return confirm('Suppress this dish?');">
+                            <button type="submit" class="text-xs bg-red-100 text-red-800 px-2 py-1 rounded hover:bg-red-200">Suppress</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="px-4 py-8 text-center text-gray-500">No dishes found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<div class="flex justify-center mt-6 space-x-2">
+    {% if page > 1 %}
+    <a href="/dishes?page={{ page - 1 }}&venue_id={{ filters.venue_id }}&missing_allergens={{ filters.missing_allergens }}&missing_nutrition={{ filters.missing_nutrition }}"
+       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Prev</a>
+    {% endif %}
+    <span class="px-3 py-2 text-sm text-gray-500">Page {{ page }} of {{ total_pages }}</span>
+    {% if page < total_pages %}
+    <a href="/dishes?page={{ page + 1 }}&venue_id={{ filters.venue_id }}&missing_allergens={{ filters.missing_allergens }}&missing_nutrition={{ filters.missing_nutrition }}"
+       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Next</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
