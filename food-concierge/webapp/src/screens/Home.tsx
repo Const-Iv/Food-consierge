@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import WebApp from '@twa-dev/sdk'
 
 const CHIPS = [
   'Быстро поесть', 'До 1000₽', 'Для встречи',
@@ -17,7 +16,7 @@ export default function Home({ onSearch }: HomeProps) {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => onSearch(q, pos.coords.latitude, pos.coords.longitude),
-        () => WebApp.showAlert('Не удалось определить геолокацию'),
+        () => alert('Не удалось определить геолокацию'),
       )
     }
   }
