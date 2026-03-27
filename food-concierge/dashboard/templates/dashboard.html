@@ -69,6 +69,29 @@
     </div>
 </div>
 
+<!-- Guardrails -->
+<div class="mb-8">
+    <h2 class="text-lg font-semibold text-gray-900 mb-4">Guardrails</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for name, g in guardrails.items() %}
+        <div class="rounded-lg shadow p-4 {{ 'bg-green-50 border border-green-200' if g.is_ok else 'bg-red-50 border border-red-200' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium {{ 'text-green-800' if g.is_ok else 'text-red-800' }}">{{ g.label }}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full {{ 'bg-green-200 text-green-800' if g.is_ok else 'bg-red-200 text-red-800' }}">
+                    {{ 'OK' if g.is_ok else 'BREACH' }}
+                </span>
+            </div>
+            <div class="mt-2 text-2xl font-bold {{ 'text-green-700' if g.is_ok else 'text-red-700' }}">
+                {{ "%.1f"|format(g.value * 100) }}%
+            </div>
+            <div class="mt-1 text-xs text-gray-500">
+                Threshold: &lt;{{ "%.0f"|format(g.threshold * 100) }}%
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
 <!-- Ops Summary -->
 <div class="bg-white rounded-lg shadow p-6">
     <h2 class="text-lg font-semibold text-gray-900 mb-4">Operations Summary</h2>
