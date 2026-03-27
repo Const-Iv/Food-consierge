@@ -7,6 +7,8 @@ Auth: X-Telegram-User-Id header (MVP simple auth).
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
+import aiosqlite
+from bot.db.database import get_db_path
 from bot.db.queries import (
     get_user_by_platform,
     get_user_history,
@@ -175,3 +177,22 @@ async def visit_confirm(
     )
 
     return {"status": "ok", "affinity_score": new_score}
+
+
+@router.get("/venues/{venue_id}")
+async def get_venue(venue_id: int):
+    """Get venue details with dishes."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM venues WHERE id = ?", (venue_id,)) as cur:
+            venue = await cur.fetchone()
+        if not venue:
+            raise HTTPException(status_code=404, detail="Venue not found")
+        async with db.execute(
+            "SELECT * FROM dishes WHERE venue_id = ? AND is_available = 1 ORDER BY category, name",
+            (venue_id,),
+        ) as cur:
+            dishes = [dict(r) for r in await cur.fetchall()]
+    result = dict(venue)
+    result["dishes"] = dishes
+    return result

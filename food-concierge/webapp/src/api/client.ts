@@ -39,6 +39,11 @@ export async function sendFeedback(venue_name: string, rating: number) {
   return res.json()
 }
 
+export async function getVenue(venueId: number) {
+  const res = await fetch(`${BASE}/venues/${venueId}`, { headers: headers() })
+  return res.json()
+}
+
 export async function confirmVisit(venue_id: number) {
   const res = await fetch(`${BASE}/visit/confirm`, {
     method: 'POST',
