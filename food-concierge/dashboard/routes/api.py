@@ -57,6 +57,21 @@ class VisitConfirmRequest(BaseModel):
     recommendation_id: int | None = None
 
 
+class DetailedFeedbackRequest(BaseModel):
+    venue_name: str
+    overall: str       # "excellent" | "ok" | "bad"
+    fit: str           # "exact" | "partial" | "miss"
+    choice: str        # "option1" | "option2" | "other" | "didnt_go"
+    negative_reason: str | None = None
+
+
+class ProfileUpdateRequest(BaseModel):
+    preferred_cuisines: list[str] | None = None
+    restrictions: list[str] | None = None
+    budget_min: int | None = None
+    budget_max: int | None = None
+
+
 # ── Endpoints ────────────────────────────────────────────────────
 
 
@@ -196,3 +211,83 @@ async def get_venue(venue_id: int):
     result = dict(venue)
     result["dishes"] = dishes
     return result
+
+
+@router.post("/feedback/detailed")
+async def detailed_feedback(
+    body: DetailedFeedbackRequest,
+    x_telegram_user_id: str | None = Header(None),
+):
+    """Save detailed post-meal feedback."""
+    tg_id = _require_tg_header(x_telegram_user_id)
+    user = await _get_user(tg_id)
+
+    import json as _json
+
+    await log_event(
+        "detailed_feedback",
+        user_id=user["id"],
+        platform="webapp",
+        payload={
+            "venue_name": body.venue_name,
+            "overall": body.overall,
+            "fit": body.fit,
+            "choice": body.choice,
+            "negative_reason": body.negative_reason,
+        },
+    )
+
+    # Also save as regular feedback with mapped rating
+    rating_map = {"excellent": 5, "ok": 3, "bad": 1}
+    rating = rating_map.get(body.overall, 3)
+
+    await save_feedback(
+        user_id=user["id"],
+        venue_name=body.venue_name,
+        rating=rating,
+        request_text=_json.dumps(
+            {"fit": body.fit, "choice": body.choice, "negative_reason": body.negative_reason},
+            ensure_ascii=False,
+        ),
+    )
+
+    return {"status": "ok"}
+
+
+@router.put("/profile")
+async def update_profile(
+    body: ProfileUpdateRequest,
+    x_telegram_user_id: str | None = Header(None),
+):
+    """Update user profile preferences."""
+    tg_id = _require_tg_header(x_telegram_user_id)
+    user = await _get_user(tg_id)
+
+    import json as _json
+
+    updates: list[str] = []
+    params: list[object] = []
+
+    if body.preferred_cuisines is not None:
+        updates.append("cuisine_pref = ?")
+        params.append(_json.dumps(body.preferred_cuisines, ensure_ascii=False))
+    if body.restrictions is not None:
+        updates.append("dietary_pref = ?")
+        params.append(_json.dumps(body.restrictions, ensure_ascii=False))
+    if body.budget_max is not None:
+        updates.append("budget_pref = ?")
+        params.append(body.budget_max)
+
+    if not updates:
+        return {"status": "ok"}
+
+    params.append(user["id"])
+
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            f"UPDATE users SET {', '.join(updates)} WHERE id = ?",
+            params,
+        )
+        await db.commit()
+
+    return {"status": "ok"}

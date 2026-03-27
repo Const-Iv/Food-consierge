@@ -3,15 +3,17 @@ import Home from './screens/Home'
 import Results from './screens/Results'
 import Clarifier from './screens/Clarifier'
 import VenueDetail from './screens/VenueDetail'
+import Feedback from './screens/Feedback'
 import { recommend } from './api/client'
 
-type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail'
+type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'feedback'
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [result, setResult] = useState<{ responseText: string; venuesCount: number; venues?: Array<{ id?: number; name: string }> } | null>(null)
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
   const [selectedVenue, setSelectedVenue] = useState<{ id: number; fitExplanation?: string } | null>(null)
+  const [feedbackVenue, setFeedbackVenue] = useState<string>('')
 
   const doSearch = async (query: string, lat: number, lon: number) => {
     setScreen('loading')
@@ -51,6 +53,11 @@ export default function App() {
     setScreen('venue-detail')
   }
 
+  const handleOpenFeedback = (venueName: string) => {
+    setFeedbackVenue(venueName)
+    setScreen('feedback')
+  }
+
   if (screen === 'clarifier') {
     return (
       <Clarifier
@@ -81,12 +88,23 @@ export default function App() {
     )
   }
 
+  if (screen === 'feedback') {
+    return (
+      <Feedback
+        venueName={feedbackVenue}
+        onComplete={() => setScreen('results')}
+        onBack={() => setScreen('results')}
+      />
+    )
+  }
+
   if (screen === 'results' && result) {
     return (
       <Results
         {...result}
         onBack={() => setScreen('home')}
         onOpenVenue={handleOpenVenue}
+        onOpenFeedback={handleOpenFeedback}
       />
     )
   }
