@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Audit Log — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Audit Log</h1>
+    <p class="text-sm text-gray-500 mt-1">{{ total }} entries</p>
+</div>
+
+<!-- Filters -->
+<div class="bg-white rounded-lg shadow p-4 mb-6">
+    <form method="GET" action="/audit" class="flex flex-wrap gap-4 items-end">
+        <div>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Entity Type</label>
+            <select name="entity_type" class="border border-gray-300 rounded-md px-3 py-2 text-sm">
+                <option value="">All</option>
+                {% for et in entity_types %}
+                <option value="{{ et }}" {{ 'selected' if filters.entity_type == et }}>{{ et }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Action</label>
+            <select name="action" class="border border-gray-300 rounded-md px-3 py-2 text-sm">
+                <option value="">All</option>
+                {% for a in actions %}
+                <option value="{{ a }}" {{ 'selected' if filters.action == a }}>{{ a }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">From</label>
+            <input type="date" name="date_from" value="{{ filters.date_from }}"
+                   class="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">To</label>
+            <input type="date" name="date_to" value="{{ filters.date_to }}"
+                   class="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+        </div>
+        <div>
+            <button type="submit" class="bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Filter</button>
+            <a href="/audit" class="ml-2 text-sm text-gray-500 hover:text-gray-700">Clear</a>
+        </div>
+    </form>
+</div>
+
+<!-- Audit Table -->
+<div class="bg-white rounded-lg shadow overflow-hidden">
+    <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50">
+            <tr>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Entity</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actor</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Reason</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
+            </tr>
+        </thead>
+        <tbody class="bg-white divide-y divide-gray-200">
+            {% for e in entries %}
+            <tr class="hover:bg-gray-50">
+                <td class="px-4 py-3 text-sm text-gray-500">{{ e.id }}</td>
+                <td class="px-4 py-3 text-sm">
+                    {% set action_colors = {
+                        "edit": "bg-blue-100 text-blue-800",
+                        "toggle": "bg-yellow-100 text-yellow-800",
+                        "merge": "bg-purple-100 text-purple-800",
+                        "suppress": "bg-red-100 text-red-800",
+                        "status_change": "bg-green-100 text-green-800",
+                        "create": "bg-emerald-100 text-emerald-800",
+                    } %}
+                    <span class="px-2 py-1 rounded-full text-xs font-semibold {{ action_colors.get(e.action, 'bg-gray-100 text-gray-800') }}">
+                        {{ e.action }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-900">{{ e.entity_type }} #{{ e.entity_id }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ e.actor }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500 max-w-xs truncate">{{ e.reason or '-' }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ e.created_at[:16] if e.created_at else '' }}</td>
+                <td class="px-4 py-3 text-sm">
+                    {% if e.old_value or e.new_value %}
+                    <button onclick="this.nextElementSibling.classList.toggle('hidden')"
+                            class="text-xs text-amber-800 hover:underline">show</button>
+                    <div class="hidden mt-2 text-xs">
+                        {% if e.old_value %}
+                        <div class="mb-1"><span class="font-semibold text-red-600">old:</span> <code class="bg-gray-100 px-1 rounded">{{ e.old_value[:200] }}</code></div>
+                        {% endif %}
+                        {% if e.new_value %}
+                        <div><span class="font-semibold text-green-600">new:</span> <code class="bg-gray-100 px-1 rounded">{{ e.new_value[:200] }}</code></div>
+                        {% endif %}
+                    </div>
+                    {% else %}-{% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="px-4 py-8 text-center text-gray-500">No audit entries</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<div class="flex justify-center mt-6 space-x-2">
+    {% if page > 1 %}
+    <a href="/audit?page={{ page - 1 }}&entity_type={{ filters.entity_type }}&action={{ filters.action }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}"
+       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Prev</a>
+    {% endif %}
+    <span class="px-3 py-2 text-sm text-gray-500">Page {{ page }} of {{ total_pages }}</span>
+    {% if page < total_pages %}
+    <a href="/audit?page={{ page + 1 }}&entity_type={{ filters.entity_type }}&action={{ filters.action }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}"
+       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Next</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

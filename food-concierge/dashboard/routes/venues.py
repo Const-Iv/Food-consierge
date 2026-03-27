@@ -8,6 +8,7 @@ from pathlib import Path
 
 import aiosqlite
 from bot.db.database import get_db_path
+from bot.db.audit import log_audit
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
@@ -190,6 +191,7 @@ async def venue_edit_save(
             venue_id,
         ))
         await db.commit()
+    await log_audit("edit", "venue", venue_id, new_value={"name": name, "cuisine": cuisine}, actor="admin")
     return RedirectResponse(url=f"/venues/{venue_id}/edit", status_code=303)
 
 
@@ -203,6 +205,7 @@ async def venue_toggle(venue_id: int):
             new_val = 0 if row[0] else 1
             await db.execute("UPDATE venues SET is_active = ? WHERE id = ?", (new_val, venue_id))
             await db.commit()
+            await log_audit("toggle", "venue", venue_id, old_value={"is_active": row[0]}, new_value={"is_active": new_val}, actor="admin")
     return RedirectResponse(url="/venues", status_code=303)
 
 
@@ -215,4 +218,5 @@ async def venue_merge(venue_id: int, slave_id: int = Form(...)):
         await db.execute("UPDATE user_venue_affinity SET venue_id = ? WHERE venue_id = ?", (venue_id, slave_id))
         await db.execute("UPDATE venues SET is_active = 0 WHERE id = ?", (slave_id,))
         await db.commit()
+    await log_audit("merge", "venue", venue_id, old_value={"slave_id": slave_id}, new_value={"master_id": venue_id}, actor="admin")
     return RedirectResponse(url=f"/venues/{venue_id}/edit", status_code=303)

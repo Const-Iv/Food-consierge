@@ -11,6 +11,7 @@ from bot.services.review_scanner import (
     update_review_status,
     _count_open_issues,
 )
+from bot.db.audit import log_audit
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
@@ -49,4 +50,5 @@ async def review_action(review_id: int, action: str = Form(...)):
     }
     status = status_map.get(action, "resolved")
     await update_review_status(review_id, status)
+    await log_audit("status_change", "review_queue", review_id, old_value={"action": action}, new_value={"status": status}, actor="admin")
     return RedirectResponse(url="/review", status_code=303)

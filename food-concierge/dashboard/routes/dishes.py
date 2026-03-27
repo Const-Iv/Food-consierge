@@ -8,6 +8,7 @@ from pathlib import Path
 
 import aiosqlite
 from bot.db.database import get_db_path
+from bot.db.audit import log_audit
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
@@ -164,6 +165,7 @@ async def dish_edit_save(
             dish_id,
         ))
         await db.commit()
+    await log_audit("edit", "dish", dish_id, new_value={"name": name, "allergens": allergens_json}, actor="admin")
     return RedirectResponse(url=f"/dishes/{dish_id}/edit", status_code=303)
 
 
@@ -176,4 +178,5 @@ async def dish_suppress(dish_id: int):
             (dish_id,),
         )
         await db.commit()
+    await log_audit("suppress", "dish", dish_id, actor="admin")
     return RedirectResponse(url="/dishes", status_code=303)
