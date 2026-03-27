@@ -5,6 +5,7 @@ import Clarifier from './screens/Clarifier'
 import VenueDetail from './screens/VenueDetail'
 import Feedback from './screens/Feedback'
 import Profile from './screens/Profile'
+import History from './screens/History'
 import { recommend } from './api/client'
 
 type Tab = 'search' | 'history' | 'profile'
@@ -71,13 +72,19 @@ export default function App() {
   const renderContent = () => {
     if (tab === 'profile') return <Profile />
     if (tab === 'history') {
-      // Lazy-load History — will be added in Task 10
-      // For now show placeholder
       return (
-        <div className="p-4">
-          <h1 className="text-xl font-bold mb-4">История</h1>
-          <p className="text-gray-500">Загрузка...</p>
-        </div>
+        <History
+          onRepeat={(query) => {
+            switchTab('search')
+            // Request location and search with the repeated query
+            if (navigator.geolocation) {
+              navigator.geolocation.getCurrentPosition(
+                (pos) => doSearch(query, pos.coords.latitude, pos.coords.longitude),
+                () => { /* ignore */ },
+              )
+            }
+          }}
+        />
       )
     }
 
