@@ -39,6 +39,37 @@ export async function sendFeedback(venue_name: string, rating: number) {
   return res.json()
 }
 
+export interface DetailedFeedbackPayload {
+  venue_name: string
+  overall: string
+  fit: string
+  choice: string
+  negative_reason: string | null
+}
+
+export async function sendDetailedFeedback(payload: DetailedFeedbackPayload) {
+  const res = await fetch(`${BASE}/feedback/detailed`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify(payload),
+  })
+  return res.json()
+}
+
+export async function updateProfile(data: {
+  preferred_cuisines?: string[]
+  restrictions?: string[]
+  budget_min?: number
+  budget_max?: number
+}) {
+  const res = await fetch(`${BASE}/profile`, {
+    method: 'PUT',
+    headers: headers(),
+    body: JSON.stringify(data),
+  })
+  return res.json()
+}
+
 export async function getVenue(venueId: number) {
   const res = await fetch(`${BASE}/venues/${venueId}`, { headers: headers() })
   return res.json()
