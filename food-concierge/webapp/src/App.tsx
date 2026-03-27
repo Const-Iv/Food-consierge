@@ -2,14 +2,16 @@ import { useState, useRef } from 'react'
 import Home from './screens/Home'
 import Results from './screens/Results'
 import Clarifier from './screens/Clarifier'
+import VenueDetail from './screens/VenueDetail'
 import { recommend } from './api/client'
 
-type Screen = 'home' | 'clarifier' | 'loading' | 'results'
+type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail'
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
-  const [result, setResult] = useState<{ responseText: string; venuesCount: number } | null>(null)
+  const [result, setResult] = useState<{ responseText: string; venuesCount: number; venues?: Array<{ id?: number; name: string }> } | null>(null)
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
+  const [selectedVenue, setSelectedVenue] = useState<{ id: number; fitExplanation?: string } | null>(null)
 
   const doSearch = async (query: string, lat: number, lon: number) => {
     setScreen('loading')
@@ -18,6 +20,7 @@ export default function App() {
       setResult({
         responseText: data.response_text || data.text || 'Не удалось получить рекомендации',
         venuesCount: data.venues_count ?? data.venues?.length ?? 0,
+        venues: data.venues,
       })
       setScreen('results')
     } catch {
@@ -27,7 +30,6 @@ export default function App() {
   }
 
   const handleSearch = (query: string, lat: number, lon: number) => {
-    // If query is generic / empty, go through clarifier
     const isGeneric = !query || query === 'посоветуй что поесть'
     if (isGeneric) {
       locationRef.current = { lat, lon }
@@ -42,6 +44,11 @@ export default function App() {
     if (loc) {
       doSearch(query, loc.lat, loc.lon)
     }
+  }
+
+  const handleOpenVenue = (venueId: number, fitExplanation?: string) => {
+    setSelectedVenue({ id: venueId, fitExplanation })
+    setScreen('venue-detail')
   }
 
   if (screen === 'clarifier') {
@@ -64,8 +71,24 @@ export default function App() {
     )
   }
 
+  if (screen === 'venue-detail' && selectedVenue) {
+    return (
+      <VenueDetail
+        venueId={selectedVenue.id}
+        fitExplanation={selectedVenue.fitExplanation}
+        onBack={() => setScreen('results')}
+      />
+    )
+  }
+
   if (screen === 'results' && result) {
-    return <Results {...result} onBack={() => setScreen('home')} />
+    return (
+      <Results
+        {...result}
+        onBack={() => setScreen('home')}
+        onOpenVenue={handleOpenVenue}
+      />
+    )
   }
 
   return <Home onSearch={handleSearch} />
