@@ -68,7 +68,7 @@ async def call_claude(user_text: str) -> str:
         default_headers={"X-Claude-Key": config.CLAUDE_PROXY_API_KEY},
     )
     message = await client.messages.create(
-        model="claude-haiku-4-5-20251001",
+        model=config.CLAUDE_MODEL,
         max_tokens=500,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": user_text}],
@@ -88,11 +88,11 @@ async def parse_profile_text(text: str) -> ParsedProfile:
                 raw = raw[4:]
         data = json.loads(raw)
         return ParsedProfile(
-            restrictions=data.get("restrictions") or [],
-            cuisines=data.get("cuisines") or [],
+            restrictions=data.get("restrictions") if isinstance(data.get("restrictions"), list) else [],
+            cuisines=data.get("cuisines") if isinstance(data.get("cuisines"), list) else [],
             work_address=data.get("work_address"),
             home_address=data.get("home_address"),
-            trusted_venues=data.get("trusted_venues") or [],
+            trusted_venues=data.get("trusted_venues") if isinstance(data.get("trusted_venues"), list) else [],
             notes=data.get("notes"),
         )
     except Exception as e:

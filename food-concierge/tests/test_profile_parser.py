@@ -63,3 +63,14 @@ def test_format_profile_empty():
     )
     text = format_profile_for_confirmation(profile)
     assert len(text) > 0
+
+
+@pytest.mark.asyncio
+async def test_parse_returns_empty_profile_on_bad_response():
+    """Claude returning garbage should return empty ParsedProfile, not raise."""
+    with patch("bot.services.profile_parser.call_claude", new_callable=AsyncMock) as mock_call:
+        mock_call.return_value = "Это не JSON, а мусор"
+        result = await parse_profile_text("какой-то текст")
+    assert isinstance(result, ParsedProfile)
+    assert result.restrictions == []
+    assert result.cuisines == []
