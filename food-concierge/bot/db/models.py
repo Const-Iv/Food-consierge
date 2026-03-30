@@ -232,4 +232,13 @@ MIGRATIONS_SQL = [
     "ALTER TABLE venues ADD COLUMN vk TEXT",
     "ALTER TABLE venues ADD COLUMN telegram TEXT",
     "ALTER TABLE venues ADD COLUMN website TEXT",
+    # Work location, consents and guest flag
+    "ALTER TABLE users ADD COLUMN work_lat REAL",
+    "ALTER TABLE users ADD COLUMN work_lon REAL",
+    "ALTER TABLE users ADD COLUMN work_address TEXT",
+    "ALTER TABLE users ADD COLUMN consent_terms INTEGER DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN consent_data INTEGER DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN consent_food_prefs INTEGER DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN consent_marketing INTEGER DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN is_guest INTEGER DEFAULT 1",
 ]
