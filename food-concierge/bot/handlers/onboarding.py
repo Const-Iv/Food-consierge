@@ -198,6 +198,20 @@ async def guest_time(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         "Подбираю варианты...",
         reply_markup=ReplyKeyboardRemove(),
     )
+
+    # Ensure user_db is populated for the pipeline
+    if not context.user_data.get("user_db"):
+        from bot.db.queries import get_user_by_id
+        context.user_data["user_db"] = await get_user_by_id(context.user_data["user_id"])
+
+    # Run the recommendation pipeline with the coordinates collected during onboarding
+    lat = context.user_data.get("lat")
+    lon = context.user_data.get("lon")
+    if lat and lon:
+        # Lazy import to avoid circular dependency
+        from bot.handlers.recommend import run_recommendation_pipeline
+        await run_recommendation_pipeline(update, context, lat, lon)
+
     return ConversationHandler.END
 
 
