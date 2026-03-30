@@ -1,3 +1,4 @@
+import os
 import aiosqlite
 import config
 
@@ -6,7 +7,6 @@ _db_path: str = None
 
 async def init_db():
     global _db_path
-    import os
     _db_path = os.environ.get("DB_PATH") or config.DB_PATH
     async with aiosqlite.connect(_db_path) as db:
         from bot.db.models import CREATE_TABLES_SQL, MIGRATIONS_SQL
