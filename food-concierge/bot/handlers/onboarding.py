@@ -174,10 +174,20 @@ async def guest_geo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     return GUEST_TIME
 
 
+async def guest_geo_fallback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle non-text/non-location messages in GUEST_GEO state."""
+    await update.message.reply_text(
+        "Напиши адрес или район текстом, либо отправь геолокацию.",
+        reply_markup=_geo_keyboard(),
+    )
+    return GUEST_GEO
+
+
 async def guest_time(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     text = update.message.text or ""
     context.user_data["time_budget"] = 45 if "45" in text else 60
     context.user_data["is_guest_flow"] = True
+    await set_user_guest_flag(context.user_data["user_id"], is_guest=1)
 
     await update_user_profile(
         context.user_data["user_id"],
@@ -304,6 +314,7 @@ async def step_profile_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
     user_id = context.user_data["user_id"]
 
     if parsed:
+        # TODO: trusted_venues not persisted — no DB column yet (planned for future task)
         await update_user_profile(
             user_id,
             restrictions=json.dumps(parsed.restrictions, ensure_ascii=False),
@@ -353,6 +364,7 @@ def get_onboarding_handler() -> ConversationHandler:
             GUEST_GEO: [
                 MessageHandler(filters.LOCATION, guest_geo),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, guest_geo),
+                MessageHandler(filters.ALL, guest_geo_fallback),  # catch-all for stickers, photos, etc.
             ],
             GUEST_TIME: [
                 MessageHandler(filters.TEXT & ~filters.COMMAND, guest_time),
