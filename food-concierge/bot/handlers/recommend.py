@@ -64,65 +64,18 @@ async def handle_food_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     return WAIT_LOCATION
 
 
-async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def run_recommendation_pipeline(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, lat: float, lon: float
+) -> int:
+    """Run the full recommendation pipeline for a resolved (lat, lon) position.
+
+    Assumes context.user_data["user_db"] and context.user_data["food_query"] are already set.
+    Returns ConversationHandler.END on all paths.
+    """
     user = context.user_data.get("user_db")
     if not user:
         await update.message.reply_text("Что-то пошло не так. Попробуй ещё раз.", reply_markup=ReplyKeyboardRemove())
         return ConversationHandler.END
-
-    # 1. Resolve coordinates (existing logic)
-    logger.info(f"handle_location: has_location={bool(update.message.location)}, text={update.message.text!r}")
-    if update.message.location:
-        lat = update.message.location.latitude
-        lon = update.message.location.longitude
-        logger.info(f"GPS location received: lat={lat}, lon={lon}")
-    elif update.message.text == "\U0001f3e0 Я дома":
-        lat = user.get("home_lat")
-        lon = user.get("home_lon")
-        if not lat or not lon:
-            await update.message.reply_text(
-                "Адрес дома не сохранён. Напиши адрес текстом или запусти /start заново.",
-                reply_markup=ReplyKeyboardRemove(),
-            )
-            return ConversationHandler.END
-    elif update.message.text == "💼 Я на работе":
-        lat = user.get("work_lat")
-        lon = user.get("work_lon")
-        if not lat or not lon:
-            await update.message.reply_text(
-                "Адрес работы не сохранён. Напиши адрес текстом.",
-                reply_markup=ReplyKeyboardRemove(),
-            )
-            return WAIT_LOCATION
-        logger.info(f"Using saved work location: lat={lat}, lon={lon}")
-    elif update.message.text == "✏️ Указать место":
-        await update.message.reply_text(
-            "Напиши адрес или район:",
-            reply_markup=ReplyKeyboardRemove(),
-        )
-        return WAIT_LOCATION
-    else:
-        await update.message.reply_text("\U0001f50d Ищу адрес...", reply_markup=ReplyKeyboardRemove())
-        result = await geocode_address(update.message.text)
-        if not result:
-            retry_buttons = [[KeyboardButton("📍 Моя геолокация", request_location=True)]]
-            retry_saved = []
-            if user.get("home_address"):
-                retry_saved.append("🏠 Я дома")
-            if user.get("work_address"):
-                retry_saved.append("💼 Я на работе")
-            if retry_saved:
-                retry_buttons.insert(0, retry_saved)
-            retry_buttons.append(["✏️ Указать место"])
-            reply_markup = ReplyKeyboardMarkup(retry_buttons, resize_keyboard=True, one_time_keyboard=True)
-            await update.message.reply_text(
-                "Не нашёл адрес \U0001f614 Попробуй написать точнее или отправь геолокацию.",
-                reply_markup=reply_markup,
-            )
-            return WAIT_LOCATION
-        lat, lon, _ = result
-
-    await update.message.reply_text("\U0001f50d Подбираю варианты рядом...", reply_markup=ReplyKeyboardRemove())
 
     # 2. Get venues and user data
     all_venues = await get_venues_all()
@@ -339,6 +292,69 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         )
 
     return ConversationHandler.END
+
+
+async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    user = context.user_data.get("user_db")
+    if not user:
+        await update.message.reply_text("Что-то пошло не так. Попробуй ещё раз.", reply_markup=ReplyKeyboardRemove())
+        return ConversationHandler.END
+
+    # 1. Resolve coordinates (existing logic)
+    logger.info(f"handle_location: has_location={bool(update.message.location)}, text={update.message.text!r}")
+    if update.message.location:
+        lat = update.message.location.latitude
+        lon = update.message.location.longitude
+        logger.info(f"GPS location received: lat={lat}, lon={lon}")
+    elif update.message.text == "\U0001f3e0 Я дома":
+        lat = user.get("home_lat")
+        lon = user.get("home_lon")
+        if not lat or not lon:
+            await update.message.reply_text(
+                "Адрес дома не сохранён. Напиши адрес текстом или запусти /start заново.",
+                reply_markup=ReplyKeyboardRemove(),
+            )
+            return ConversationHandler.END
+    elif update.message.text == "💼 Я на работе":
+        lat = user.get("work_lat")
+        lon = user.get("work_lon")
+        if not lat or not lon:
+            await update.message.reply_text(
+                "Адрес работы не сохранён. Напиши адрес текстом.",
+                reply_markup=ReplyKeyboardRemove(),
+            )
+            return WAIT_LOCATION
+        logger.info(f"Using saved work location: lat={lat}, lon={lon}")
+    elif update.message.text == "✏️ Указать место":
+        await update.message.reply_text(
+            "Напиши адрес или район:",
+            reply_markup=ReplyKeyboardRemove(),
+        )
+        return WAIT_LOCATION
+    else:
+        await update.message.reply_text("\U0001f50d Ищу адрес...", reply_markup=ReplyKeyboardRemove())
+        result = await geocode_address(update.message.text)
+        if not result:
+            retry_buttons = [[KeyboardButton("📍 Моя геолокация", request_location=True)]]
+            retry_saved = []
+            if user.get("home_address"):
+                retry_saved.append("🏠 Я дома")
+            if user.get("work_address"):
+                retry_saved.append("💼 Я на работе")
+            if retry_saved:
+                retry_buttons.insert(0, retry_saved)
+            retry_buttons.append(["✏️ Указать место"])
+            reply_markup = ReplyKeyboardMarkup(retry_buttons, resize_keyboard=True, one_time_keyboard=True)
+            await update.message.reply_text(
+                "Не нашёл адрес \U0001f614 Попробуй написать точнее или отправь геолокацию.",
+                reply_markup=reply_markup,
+            )
+            return WAIT_LOCATION
+        lat, lon, _ = result
+
+    await update.message.reply_text("\U0001f50d Подбираю варианты рядом...", reply_markup=ReplyKeyboardRemove())
+
+    return await run_recommendation_pipeline(update, context, lat, lon)
 
 
 def format_cards_response(cards: list[RecommendationCard]) -> tuple[str, list[InlineKeyboardMarkup]]:
