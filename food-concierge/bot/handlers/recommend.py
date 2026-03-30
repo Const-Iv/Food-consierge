@@ -266,7 +266,7 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         )
 
     # 10. FORMAT and send response
-    response_text = format_cards_response(cards)
+    response_text, card_keyboards = format_cards_response(cards)
 
     cards_json = json.dumps(
         [
@@ -310,6 +310,15 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     ])
     await update.message.reply_text(response_text, reply_markup=keyboard)
 
+    # Send individual CTA buttons for each card
+    for i, card_keyboard in enumerate(card_keyboards):
+        if card_keyboard.inline_keyboard:  # Only send if there are buttons
+            venue_name = cards[i].venue.get("name", "?")
+            await update.message.reply_text(
+                f"🔗 {venue_name}:",
+                reply_markup=card_keyboard,
+            )
+
     # Degraded-response notice
     if degraded:
         await log_event("degraded_response", user_id=user["id"], payload={"valid_count": len(valid), "query": food_query})
@@ -332,9 +341,14 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     return ConversationHandler.END
 
 
-def format_cards_response(cards: list[RecommendationCard]) -> str:
-    """Format recommendation cards for a Telegram message."""
+def format_cards_response(cards: list[RecommendationCard]) -> tuple[str, list[InlineKeyboardMarkup]]:
+    """Format recommendation cards for Telegram messages.
+
+    Returns:
+        (combined_text, keyboards) where keyboards is a list of InlineKeyboardMarkup for each card
+    """
     blocks: list[str] = []
+    keyboards: list[InlineKeyboardMarkup] = []
 
     for card in cards:
         venue = card.venue
@@ -378,7 +392,7 @@ def format_cards_response(cards: list[RecommendationCard]) -> str:
         if card.risk_note:
             risk_line = f"\n{card.risk_note}"
 
-        # Contact info
+        # Contact info (text display only)
         contact_parts = []
         if card.phone:
             contact_parts.append(f"\U0001f4de {card.phone}")
@@ -403,8 +417,28 @@ def format_cards_response(cards: list[RecommendationCard]) -> str:
 
         blocks.append("\n".join(lines))
 
+        # Build CTA buttons for this card
+        cta_buttons = []
+        if card.url_2gis:
+            cta_buttons.append(InlineKeyboardButton("Открыть в 2ГИС", url=card.url_2gis))
+        if card.url_yandex:
+            cta_buttons.append(InlineKeyboardButton("Яндекс Карты", url=card.url_yandex))
+        if card.phone:
+            cta_buttons.append(InlineKeyboardButton("📞 Позвонить", url=f"tel:{card.phone}"))
+
+        # Create keyboard for this card (buttons in single row if 2-3, otherwise wrapped)
+        if cta_buttons:
+            if len(cta_buttons) <= 3:
+                keyboards.append(InlineKeyboardMarkup([cta_buttons]))
+            else:
+                # Wrap if more than 3 buttons (shouldn't happen, but safe)
+                keyboards.append(InlineKeyboardMarkup([cta_buttons[:2], cta_buttons[2:]]))
+        else:
+            keyboards.append(InlineKeyboardMarkup([]))
+
     separator = "\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
-    return separator.join(blocks)
+    combined_text = separator.join(blocks)
+    return combined_text, keyboards
 
 
 async def handle_menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
