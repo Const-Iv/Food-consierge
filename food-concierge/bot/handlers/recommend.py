@@ -95,16 +95,26 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             )
             return WAIT_LOCATION
         logger.info(f"Using saved work location: lat={lat}, lon={lon}")
+    elif update.message.text == "✏️ Указать место":
+        await update.message.reply_text(
+            "Напиши адрес или район:",
+            reply_markup=ReplyKeyboardRemove(),
+        )
+        return WAIT_LOCATION
     else:
         await update.message.reply_text("\U0001f50d Ищу адрес...", reply_markup=ReplyKeyboardRemove())
         result = await geocode_address(update.message.text)
         if not result:
-            location_button = KeyboardButton("\U0001f4cd Моя геолокация", request_location=True)
-            reply_markup = ReplyKeyboardMarkup(
-                [[location_button], ["\U0001f3e0 Я дома"]],
-                resize_keyboard=True,
-                one_time_keyboard=True,
-            )
+            retry_buttons = [[KeyboardButton("📍 Моя геолокация", request_location=True)]]
+            retry_saved = []
+            if user.get("home_address"):
+                retry_saved.append("🏠 Я дома")
+            if user.get("work_address"):
+                retry_saved.append("💼 Я на работе")
+            if retry_saved:
+                retry_buttons.insert(0, retry_saved)
+            retry_buttons.append(["✏️ Указать место"])
+            reply_markup = ReplyKeyboardMarkup(retry_buttons, resize_keyboard=True, one_time_keyboard=True)
             await update.message.reply_text(
                 "Не нашёл адрес \U0001f614 Попробуй написать точнее или отправь геолокацию.",
                 reply_markup=reply_markup,
@@ -472,14 +482,17 @@ async def handle_menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 async def handle_save_settings(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle soft-conversion response from guest users."""
     if update.message.text == "Сохранить настройки":
+        user_db = context.user_data.get("user_db", {})
+        user_id = user_db.get("id") if user_db else None
+        if user_id:
+            from bot.db.queries import update_user_profile
+            await update_user_profile(user_id, onboarding_done=0)
         await update.message.reply_text(
-            "Отлично! Давай настроим профиль.",
+            "Отлично! Напишите /start — настроим профиль за пару минут.",
             reply_markup=ReplyKeyboardRemove(),
         )
-        from bot.handlers.onboarding import reg_phone_fallback
-        context.user_data.setdefault("user_id", context.user_data.get("user_db", {}).get("id"))
-        return await reg_phone_fallback(update, context)
-    # "Позже" — acknowledge and move on
+        return
+    # "Позже" — acknowledge
     await update.message.reply_text(
         "Хорошо! Напиши запрос в любое время.",
         reply_markup=ReplyKeyboardRemove(),
