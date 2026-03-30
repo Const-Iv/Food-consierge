@@ -5,11 +5,12 @@ import os
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from telegram.ext import Application, CommandHandler
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo, Update
+from telegram.ext import Application, CommandHandler, ContextTypes
 from bot.db.database import init_db
 from bot.db.queries import get_venues_all
 from bot.handlers.onboarding import get_onboarding_handler
-from bot.handlers.recommend import get_recommend_handler, handle_menu_command
+from bot.handlers.recommend import get_recommend_handler, handle_menu_command, handle_save_settings
 from bot.handlers.feedback import get_feedback_handler, get_visit_handler
 from bot.handlers.admin import get_admin_handlers
 from bot.handlers.history import get_history_handlers
@@ -66,6 +67,19 @@ async def post_init(app):
             logger.info("Affinity decay job scheduled (weekly)")
 
 
+async def handle_app_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Send webapp button."""
+    if config.WEBAPP_URL:
+        await update.message.reply_text(
+            "🍽 Тур Де Кафе — ваш персональный гастрономический консьерж:",
+            reply_markup=InlineKeyboardMarkup([[
+                InlineKeyboardButton("Открыть приложение", web_app=WebAppInfo(url=config.WEBAPP_URL))
+            ]]),
+        )
+    else:
+        await update.message.reply_text("Веб-приложение ещё не настроено.")
+
+
 def main():
     builder = (
         Application.builder()
@@ -92,6 +106,12 @@ def main():
         app.add_handler(handler)
     app.add_handler(CommandHandler("profile", handle_profile_command))
     app.add_handler(CommandHandler("menu", handle_menu_command))
+    app.add_handler(CommandHandler("app", handle_app_command))
+    from telegram.ext import MessageHandler, filters
+    app.add_handler(MessageHandler(
+        filters.Regex(r"^(Сохранить настройки|Позже)$"),
+        handle_save_settings,
+    ))
     app.add_handler(get_recommend_handler())
 
     logger.info("Food Concierge bot started")
