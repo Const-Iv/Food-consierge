@@ -46,12 +46,17 @@ async def handle_food_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     context.user_data["food_query"] = update.message.text
     context.user_data["user_db"] = user
 
-    location_button = KeyboardButton("📍 Моя геолокация", request_location=True)
-    reply_markup = ReplyKeyboardMarkup(
-        [[location_button], ["🏠 Я дома"]],
-        resize_keyboard=True,
-        one_time_keyboard=True,
-    )
+    buttons = [[KeyboardButton("📍 Моя геолокация", request_location=True)]]
+    saved_row = []
+    if user.get("home_address"):
+        saved_row.append("🏠 Я дома")
+    if user.get("work_address"):
+        saved_row.append("💼 Я на работе")
+    if saved_row:
+        buttons.insert(0, saved_row)
+    buttons.append(["✏️ Указать место"])
+
+    reply_markup = ReplyKeyboardMarkup(buttons, resize_keyboard=True, one_time_keyboard=True)
     await update.message.reply_text(
         "Где ты сейчас находишься?",
         reply_markup=reply_markup,
@@ -80,6 +85,16 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 reply_markup=ReplyKeyboardRemove(),
             )
             return ConversationHandler.END
+    elif update.message.text == "💼 Я на работе":
+        lat = user.get("work_lat")
+        lon = user.get("work_lon")
+        if not lat or not lon:
+            await update.message.reply_text(
+                "Адрес работы не сохранён. Напиши адрес текстом.",
+                reply_markup=ReplyKeyboardRemove(),
+            )
+            return WAIT_LOCATION
+        logger.info(f"Using saved work location: lat={lat}, lon={lon}")
     else:
         await update.message.reply_text("\U0001f50d Ищу адрес...", reply_markup=ReplyKeyboardRemove())
         result = await geocode_address(update.message.text)
@@ -292,6 +307,18 @@ async def handle_location(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             f"Нашёл только {len(valid)} подходящих мест. Для большего выбора попробуй другой запрос."
         )
 
+    # Soft-conversion for guest users
+    if user.get("is_guest"):
+        await update.message.reply_text(
+            "Сохранить ваши предпочтения для более точных рекомендаций?\n"
+            "Сервис запомнит ограничения — не нужно вводить каждый раз заново.",
+            reply_markup=ReplyKeyboardMarkup(
+                [["Сохранить настройки", "Позже"]],
+                resize_keyboard=True,
+                one_time_keyboard=True,
+            ),
+        )
+
     return ConversationHandler.END
 
 
@@ -440,6 +467,23 @@ async def handle_menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE
             f"Не удалось отправить фото. Прямые ссылки:\n" +
             "\n".join(urls[:5])
         )
+
+
+async def handle_save_settings(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Handle soft-conversion response from guest users."""
+    if update.message.text == "Сохранить настройки":
+        await update.message.reply_text(
+            "Отлично! Давай настроим профиль.",
+            reply_markup=ReplyKeyboardRemove(),
+        )
+        from bot.handlers.onboarding import reg_phone_fallback
+        context.user_data.setdefault("user_id", context.user_data.get("user_db", {}).get("id"))
+        return await reg_phone_fallback(update, context)
+    # "Позже" — acknowledge and move on
+    await update.message.reply_text(
+        "Хорошо! Напиши запрос в любое время.",
+        reply_markup=ReplyKeyboardRemove(),
+    )
 
 
 def get_recommend_handler() -> ConversationHandler:
