@@ -676,3 +676,40 @@ async def close_incident(incident_id: int):
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute("UPDATE incidents SET status = 'closed' WHERE id = ?", (incident_id,))
         await db.commit()
+
+
+async def update_user_consents(
+    user_id: int,
+    consent_terms: int,
+    consent_data: int,
+    consent_food_prefs: int,
+    consent_marketing: int,
+):
+    """Save user consent choices."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "UPDATE users SET consent_terms=?, consent_data=?, "
+            "consent_food_prefs=?, consent_marketing=? WHERE id=?",
+            (consent_terms, consent_data, consent_food_prefs, consent_marketing, user_id),
+        )
+        await db.commit()
+
+
+async def update_work_location(user_id: int, lat: float, lon: float, address: str):
+    """Save user work location."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "UPDATE users SET work_lat=?, work_lon=?, work_address=? WHERE id=?",
+            (lat, lon, address, user_id),
+        )
+        await db.commit()
+
+
+async def set_user_guest_flag(user_id: int, is_guest: int):
+    """Set or clear guest flag (1=guest, 0=registered)."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "UPDATE users SET is_guest=? WHERE id=?",
+            (is_guest, user_id),
+        )
+        await db.commit()
