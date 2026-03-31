@@ -119,8 +119,15 @@ async def test_parse_profile_endpoint(app_with_db, monkeypatch):
 
     monkeypatch.setattr(profile_parser, "parse_profile_text", mock_parse)
 
+    # Register user first so auth header is valid
+    await app_with_db.post(
+        "/api/auth/phone",
+        json={"phone": "+79007778899", "telegram_id": "3333333"},
+    )
+
     resp = await app_with_db.post(
         "/api/profile/parse",
+        headers={"X-Telegram-User-Id": "3333333"},
         json={"text": "не ем молочку, работаю на Невском"},
     )
     assert resp.status_code == 200
