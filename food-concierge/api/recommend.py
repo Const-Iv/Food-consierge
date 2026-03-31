@@ -186,6 +186,40 @@ async def run_recommendation(
 
     restrictions = json.loads(user.get("restrictions") or "[]")
 
+    # Initialize context_flags early (needed by parser integration)
+    context_flags = {"dog_friendly": detect_dog_request(query)}
+
+    # Parse request with 3-level cascade
+    from bot.services.request_parser import parse_request as _parse_request
+    parsed_req = await _parse_request(
+        query_text=query,
+        lat=lat,
+        lon=lon,
+        budget_max=budget_max,
+        user_profile=user,
+    )
+
+    # Enrich user restrictions with parsed hard allergens
+    existing_restrictions = json.loads(user.get("restrictions") or "[]")
+    for allergen in parsed_req.hard_allergens:
+        if allergen not in existing_restrictions:
+            existing_restrictions.append(allergen)
+    user["restrictions"] = json.dumps(existing_restrictions)
+
+    # Use parsed budget if not explicitly overridden
+    if parsed_req.budget_limit_rub and not budget_max:
+        user["budget_max"] = parsed_req.budget_limit_rub
+
+    # Pass parsed context through context_flags
+    if parsed_req.time_budget_min:
+        context_flags["time_budget_minutes"] = parsed_req.time_budget_min
+    if parsed_req.occasion_type:
+        context_flags["occasion_type"] = parsed_req.occasion_type
+    if parsed_req.service_mode:
+        context_flags["service_mode"] = parsed_req.service_mode
+    if parsed_req.goal_type:
+        context_flags["goal_type"] = parsed_req.goal_type
+
     # 1. Get venues
     all_venues = await get_venues_all()
 
@@ -197,7 +231,6 @@ async def run_recommendation(
 
     # 3. Detect scenario weights
     scenario_weights, scenario_label = get_scenario_weights(query)
-    context_flags = {"dog_friendly": detect_dog_request(query)}
 
     # 4. Rank
     scored = rank_venues(
@@ -241,6 +274,7 @@ async def run_recommendation(
 
     # 8. Save to DB (fire and forget for API)
     try:
+        context_flags["parser_level"] = parsed_req.parser_level_used
         request_id = await save_recommendation_request(
             user["id"], query, lat, lon, json.dumps(context_flags),
         )

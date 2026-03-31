@@ -7,6 +7,7 @@ Level C: AI fallback (only when A+B signals < 2) — added in Task 2
 from __future__ import annotations
 
 import json
+import json as _json
 import re
 import logging
 from dataclasses import dataclass, field
@@ -104,6 +105,73 @@ NUTRITION_RULES: list[tuple[str, str]] = [
     (r"без сахара|диабет", "low_sugar"),
     (r"пп\b|правильное питание|здоровое", "healthy"),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Level C: AI fallback helpers
+# ---------------------------------------------------------------------------
+
+_AI_PARSE_PROMPT = """Analyze this food request and extract structured fields.
+Return ONLY valid JSON matching this schema (use null for unknown fields):
+{
+  "time_budget_min": <int or null>,
+  "budget_limit_rub": <int or null>,
+  "occasion_type": <"meeting"|"family"|"quick"|"date"|"solo"|"friends"|"after_work"|null>,
+  "service_mode": <"dine_in"|"delivery"|"takeaway"|null>,
+  "goal_type": <"light"|"filling"|"high_protein"|"low_sugar"|"healthy"|null>,
+  "party_size": <int or null>,
+  "soft_exclusions": [<list of allergen keys: "dairy","gluten","nuts","fish","meat","pork">]
+}
+
+RULES:
+- Do NOT set hard allergens — only the user can declare those explicitly
+- Do NOT guess budget or location
+- Do NOT invent fields not in the schema
+- Return only the JSON object, no commentary
+
+Request: """
+
+
+async def _ai_parse(query_text: str, req: RecommendationRequest) -> dict:
+    """Call Claude as last resort. Returns partial dict to merge into req."""
+    try:
+        from bot.services.claude_client import get_recommendation
+        response = await get_recommendation(
+            system_prompt="You are a food request parser. Return only valid JSON.",
+            user_context=_AI_PARSE_PROMPT + query_text,
+        )
+        text = (response or "").strip()
+        # Strip markdown code fences if present
+        if "```" in text:
+            parts = text.split("```")
+            for part in parts:
+                part = part.strip()
+                if part.startswith("json"):
+                    part = part[4:].strip()
+                try:
+                    return _json.loads(part)
+                except Exception:
+                    continue
+        return _json.loads(text)
+    except Exception as e:
+        logger.warning(f"AI parse failed: {e}")
+        return {}
+
+
+def _count_signals(req: RecommendationRequest) -> int:
+    """Count meaningful signals extracted so far (excludes location)."""
+    count = 0
+    if req.time_budget_min is not None:
+        count += 1
+    if req.occasion_type is not None:
+        count += 1
+    if req.service_mode is not None:
+        count += 1
+    if req.goal_type is not None:
+        count += 1
+    if req.soft_exclusions:
+        count += 1
+    return count
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +297,32 @@ async def parse_request(
             req.parser_level_used = "rule_based"
             req.parser_confidence = min(0.9, 0.5 + signals * 0.1)
 
-    # Level C (AI fallback) is added in Task 2
+    # --- Level C: AI fallback (only if insufficient signals) ---
+    if query_text and signals < 2 and _count_signals(req) < 2:
+        try:
+            import config as _config
+            if getattr(_config, "USE_AI_PARSER", True):
+                ai_result = await _ai_parse(query_text, req)
+                if ai_result:
+                    if req.time_budget_min is None and ai_result.get("time_budget_min") is not None:
+                        req.time_budget_min = ai_result["time_budget_min"]
+                    if req.budget_limit_rub is None and ai_result.get("budget_limit_rub") is not None:
+                        req.budget_limit_rub = ai_result["budget_limit_rub"]
+                    if req.occasion_type is None and ai_result.get("occasion_type") is not None:
+                        req.occasion_type = ai_result["occasion_type"]
+                    if req.service_mode is None and ai_result.get("service_mode") is not None:
+                        req.service_mode = ai_result["service_mode"]
+                    if req.goal_type is None and ai_result.get("goal_type") is not None:
+                        req.goal_type = ai_result["goal_type"]
+                    if req.party_size is None and ai_result.get("party_size") is not None:
+                        req.party_size = ai_result["party_size"]
+                    # Soft exclusions from AI are ok (never hard)
+                    for exc in (ai_result.get("soft_exclusions") or []):
+                        if exc not in req.soft_exclusions and exc not in req.hard_allergens:
+                            req.soft_exclusions.append(exc)
+                    req.parser_level_used = "ai_fallback"
+                    req.parser_confidence = 0.7
+        except Exception as e:
+            logger.warning(f"AI parser unavailable: {e}")
 
     return req
