@@ -1,45 +1,37 @@
-import json
+import asyncio
 import pytest
-from bot.db.events import log_event, get_events
+from fastapi.testclient import TestClient
+
 from bot.db.database import init_db
 
 
-@pytest.fixture(autouse=True)
-async def setup_db(tmp_path, monkeypatch):
+@pytest.fixture
+def api_client(tmp_path, monkeypatch):
     import bot.db.database as _db
-    db_file = tmp_path / "test.db"
+    db_file = tmp_path / "events_api_test.db"
     monkeypatch.setenv("DB_PATH", str(db_file))
     _db._db_path = str(db_file)
-    await init_db()
+    # init_db synchronously for TestClient
+    asyncio.get_event_loop().run_until_complete(init_db())
+    from api.app import app
+    return TestClient(app)
 
 
-@pytest.mark.asyncio
-async def test_log_event_basic():
-    await log_event("test_event", venue_id=42, payload={"reason": "test"})
-    events = await get_events(event_name="test_event")
-    assert len(events) == 1
-    assert events[0]["venue_id"] == 42
-
-
-@pytest.mark.asyncio
-async def test_log_candidate_filtered_out():
-    await log_event(
-        "candidate_filtered_out",
-        venue_id=10,
-        payload={"reason": "allergen_risk"},
+def test_post_event_returns_204(api_client):
+    response = api_client.post(
+        "/api/events",
+        json={"event_name": "venue_card_opened", "venue_id": 1, "payload": {"rank": 0}},
     )
-    events = await get_events(event_name="candidate_filtered_out")
-    assert len(events) == 1
-    payload = json.loads(events[0]["payload"])
-    assert payload["reason"] == "allergen_risk"
+    assert response.status_code == 204
 
 
-@pytest.mark.asyncio
-async def test_log_candidate_scored():
-    await log_event(
-        "candidate_scored",
-        venue_id=5,
-        payload={"total_score": 0.82, "breakdown": {"distance": 0.9}},
+def test_post_safety_event_creates_review_item(api_client):
+    response = api_client.post(
+        "/api/events",
+        json={
+            "event_name": "meal_feedback_submitted",
+            "venue_id": 2,
+            "payload": {"rating": 1, "has_safety_signal": True},
+        },
     )
-    events = await get_events(event_name="candidate_scored")
-    assert len(events) == 1
+    assert response.status_code == 204

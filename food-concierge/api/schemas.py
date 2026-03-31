@@ -131,6 +131,13 @@ class ParseProfileRequest(BaseModel):
     text: str
 
 
+class EventRequest(BaseModel):
+    event_name: str
+    venue_id: int | None = None
+    request_id: int | None = None
+    payload: dict | None = None
+
+
 class ParseProfileResponse(BaseModel):
     restrictions: list[str] = []
     cuisines: list[str] = []
