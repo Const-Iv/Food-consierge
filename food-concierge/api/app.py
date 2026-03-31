@@ -7,18 +7,25 @@ import json
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from bot.db.queries import (
     get_user_by_platform,
+    get_user_by_phone,
+    create_user_with_phone,
+    ensure_platform_link,
     get_venues_all,
     update_user_profile,
+    update_user_consents,
+    update_work_location,
 )
 from bot.db.database import init_db
 from api.schemas import (
     RecommendRequest, RecommendResponse,
     FeedbackRequest,
+    AuthPhoneRequest, ProfileResponse, ProfileUpdate,
+    ParseProfileRequest, ParseProfileResponse,
 )
 from api.recommend import run_recommendation
 
@@ -43,6 +50,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+async def _get_user_by_tg_header(request: Request) -> dict | None:
+    tg_id = request.headers.get("X-Telegram-User-Id")
+    if not tg_id:
+        return None
+    return await get_user_by_platform("telegram", str(tg_id))
 
 
 # ---------- Recommendations ----------
@@ -186,3 +200,139 @@ async def update_profile(user_id: int, data: dict):
     if updates:
         await update_user_profile(user_id, **updates)
     return {"status": "ok"}
+
+
+# ---------- Unified profile (phone-based) ----------
+
+def _build_profile_response(user: dict, is_new: bool = False) -> dict:
+    def parse_json_list(raw) -> list:
+        if not raw:
+            return []
+        try:
+            val = json.loads(raw) if isinstance(raw, str) else raw
+            return val if isinstance(val, list) else []
+        except Exception:
+            return []
+
+    return {
+        "id": user["id"],
+        "phone": user.get("phone"),
+        "username": user.get("username"),
+        "is_guest": user.get("is_guest", 1),
+        "onboarding_done": user.get("onboarding_done", 0),
+        "preferred_cuisines": parse_json_list(user.get("preferred_cuisines")),
+        "restrictions": parse_json_list(user.get("restrictions")),
+        "budget_min": user.get("budget_min", 0),
+        "budget_max": user.get("budget_max", 2000),
+        "home_address": user.get("home_address"),
+        "home_lat": user.get("home_lat"),
+        "home_lon": user.get("home_lon"),
+        "work_address": user.get("work_address"),
+        "work_lat": user.get("work_lat"),
+        "work_lon": user.get("work_lon"),
+        "profile_notes": user.get("profile_notes"),
+        "consent_terms": user.get("consent_terms", 0),
+        "consent_data": user.get("consent_data", 0),
+        "consent_food_prefs": user.get("consent_food_prefs", 0),
+        "consent_marketing": user.get("consent_marketing", 0),
+        "is_new": is_new,
+    }
+
+
+@app.post("/api/auth/phone")
+async def auth_phone(req: AuthPhoneRequest):
+    """Register or find user by phone. Returns profile + is_new flag."""
+    user = await get_user_by_phone(req.phone)
+    is_new = user is None
+    if is_new:
+        user_id = await create_user_with_phone(req.phone, req.telegram_id)
+    else:
+        user_id = user["id"]
+        await ensure_platform_link(user_id, "telegram", req.telegram_id)
+
+    from bot.db.queries import get_user_by_id
+    user = await get_user_by_id(user_id)
+    return _build_profile_response(user, is_new=is_new)
+
+
+@app.get("/api/profile")
+async def get_profile_endpoint(request: Request):
+    """Get current user profile by Telegram ID header."""
+    user = await _get_user_by_tg_header(request)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return _build_profile_response(user)
+
+
+@app.put("/api/profile")
+async def update_profile_endpoint(request: Request, data: ProfileUpdate):
+    """Update current user profile fields."""
+    user = await _get_user_by_tg_header(request)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    updates: dict = {}
+    if data.preferred_cuisines is not None:
+        updates["preferred_cuisines"] = json.dumps(data.preferred_cuisines, ensure_ascii=False)
+    if data.restrictions is not None:
+        updates["restrictions"] = json.dumps(data.restrictions, ensure_ascii=False)
+    if data.budget_max is not None:
+        updates["budget_max"] = data.budget_max
+    if data.profile_notes is not None:
+        updates["profile_notes"] = data.profile_notes
+    if data.is_guest is not None:
+        updates["is_guest"] = data.is_guest
+    if data.onboarding_done is not None:
+        updates["onboarding_done"] = data.onboarding_done
+
+    # Consents
+    consent_fields = ("consent_terms", "consent_data", "consent_food_prefs", "consent_marketing")
+    consent_updates = {f: getattr(data, f) for f in consent_fields if getattr(data, f) is not None}
+    if consent_updates:
+        await update_user_consents(user["id"],
+            consent_terms=consent_updates.get("consent_terms", user.get("consent_terms", 0)),
+            consent_data=consent_updates.get("consent_data", user.get("consent_data", 0)),
+            consent_food_prefs=consent_updates.get("consent_food_prefs", user.get("consent_food_prefs", 0)),
+            consent_marketing=consent_updates.get("consent_marketing", user.get("consent_marketing", 0)),
+        )
+
+    # Geocode addresses
+    if data.home_address is not None:
+        from bot.services.geocoder import geocode_address
+        result = await geocode_address(data.home_address)
+        if result:
+            lat, lon, display = result
+            updates["home_address"] = display
+            updates["home_lat"] = lat
+            updates["home_lon"] = lon
+        else:
+            updates["home_address"] = data.home_address
+
+    if data.work_address is not None:
+        from bot.services.geocoder import geocode_address
+        result = await geocode_address(data.work_address)
+        if result:
+            lat, lon, display = result
+            await update_work_location(user["id"], lat=lat, lon=lon, address=display)
+        else:
+            await update_work_location(user["id"], lat=None, lon=None, address=data.work_address)
+
+    if updates:
+        await update_user_profile(user["id"], **updates)
+
+    return {"status": "ok"}
+
+
+@app.post("/api/profile/parse", response_model=ParseProfileResponse)
+async def parse_profile_endpoint(req: ParseProfileRequest):
+    """AI-parse free-form text into structured profile fields."""
+    from bot.services.profile_parser import parse_profile_text
+    parsed = await parse_profile_text(req.text)
+    return ParseProfileResponse(
+        restrictions=parsed.restrictions,
+        cuisines=parsed.cuisines,
+        work_address=parsed.work_address,
+        home_address=parsed.home_address,
+        trusted_venues=parsed.trusted_venues,
+        notes=parsed.notes,
+    )
