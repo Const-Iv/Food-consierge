@@ -9,38 +9,116 @@ function getTelegramUserId(): string | null {
   }
 }
 
-function headers(): HeadersInit {
+function authHeaders(): HeadersInit {
   const h: HeadersInit = { 'Content-Type': 'application/json' }
   const uid = getTelegramUserId()
-  if (uid) {
-    h['X-Telegram-User-Id'] = uid
-  }
+  if (uid) h['X-Telegram-User-Id'] = uid
   return h
+}
+
+export interface UserProfile {
+  id: number
+  phone: string | null
+  username: string | null
+  is_guest: number
+  onboarding_done: number
+  preferred_cuisines: string[]
+  restrictions: string[]
+  budget_min: number
+  budget_max: number
+  home_address: string | null
+  home_lat: number | null
+  home_lon: number | null
+  work_address: string | null
+  work_lat: number | null
+  work_lon: number | null
+  profile_notes: string | null
+  consent_terms: number
+  consent_data: number
+  consent_food_prefs: number
+  consent_marketing: number
+  is_new?: boolean
+}
+
+export interface ParsedProfile {
+  restrictions: string[]
+  cuisines: string[]
+  work_address: string | null
+  home_address: string | null
+  trusted_venues: string[]
+  notes: string | null
+}
+
+export async function authPhone(
+  phone: string,
+  telegramId: string,
+): Promise<UserProfile> {
+  const res = await fetch(`${BASE}/auth/phone`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone, telegram_id: telegramId }),
+  })
+  if (!res.ok) throw new Error(`auth/phone failed: ${res.status}`)
+  return res.json()
+}
+
+export async function getProfile(): Promise<UserProfile> {
+  const res = await fetch(`${BASE}/profile`, { headers: authHeaders() })
+  if (res.status === 404) throw new NotFoundError('profile not found')
+  if (!res.ok) throw new Error(`getProfile failed: ${res.status}`)
+  return res.json()
+}
+
+export async function updateProfile(data: Partial<{
+  preferred_cuisines: string[]
+  restrictions: string[]
+  budget_max: number
+  home_address: string
+  work_address: string
+  profile_notes: string
+  is_guest: number
+  onboarding_done: number
+  consent_terms: number
+  consent_data: number
+  consent_food_prefs: number
+  consent_marketing: number
+}>): Promise<void> {
+  const res = await fetch(`${BASE}/profile`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(data),
+  })
+  if (!res.ok) throw new Error(`updateProfile failed: ${res.status}`)
+}
+
+export async function parseProfileText(text: string): Promise<ParsedProfile> {
+  const res = await fetch(`${BASE}/profile/parse`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ text }),
+  })
+  if (!res.ok) throw new Error(`parseProfile failed: ${res.status}`)
+  return res.json()
 }
 
 export async function recommend(lat: number, lon: number, query: string) {
   const res = await fetch(`${BASE}/recommend`, {
     method: 'POST',
-    headers: headers(),
+    headers: authHeaders(),
     body: JSON.stringify({ lat, lon, query }),
   })
   return res.json()
 }
 
-export async function getProfile() {
-  const res = await fetch(`${BASE}/profile`, { headers: headers() })
-  return res.json()
-}
-
 export async function getHistory() {
-  const res = await fetch(`${BASE}/history`, { headers: headers() })
+  const res = await fetch(`${BASE}/history`, { headers: authHeaders() })
   return res.json()
 }
 
 export async function sendFeedback(venue_name: string, rating: number) {
   const res = await fetch(`${BASE}/feedback`, {
     method: 'POST',
-    headers: headers(),
+    headers: authHeaders(),
     body: JSON.stringify({ venue_name, rating }),
   })
   return res.json()
@@ -57,36 +135,24 @@ export interface DetailedFeedbackPayload {
 export async function sendDetailedFeedback(payload: DetailedFeedbackPayload) {
   const res = await fetch(`${BASE}/feedback/detailed`, {
     method: 'POST',
-    headers: headers(),
+    headers: authHeaders(),
     body: JSON.stringify(payload),
   })
   return res.json()
 }
 
-export async function updateProfile(data: {
-  preferred_cuisines?: string[]
-  restrictions?: string[]
-  budget_min?: number
-  budget_max?: number
-}) {
-  const res = await fetch(`${BASE}/profile`, {
-    method: 'PUT',
-    headers: headers(),
-    body: JSON.stringify(data),
-  })
-  return res.json()
-}
-
 export async function getVenue(venueId: number) {
-  const res = await fetch(`${BASE}/venues/${venueId}`, { headers: headers() })
+  const res = await fetch(`${BASE}/venues/${venueId}`, { headers: authHeaders() })
   return res.json()
 }
 
 export async function confirmVisit(venue_id: number) {
   const res = await fetch(`${BASE}/visit/confirm`, {
     method: 'POST',
-    headers: headers(),
+    headers: authHeaders(),
     body: JSON.stringify({ venue_id }),
   })
   return res.json()
 }
+
+export class NotFoundError extends Error {}
