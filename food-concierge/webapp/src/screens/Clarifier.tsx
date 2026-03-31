@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 interface ClarifierProps {
+  initialQuery?: string
   onComplete: (query: string) => void
   onBack: () => void
 }
@@ -28,7 +29,7 @@ const SCENARIO_OPTIONS: { label: string; value: ScenarioOption }[] = [
   { label: 'После тренировки', value: 'после тренировки' },
 ]
 
-export default function Clarifier({ onComplete, onBack }: ClarifierProps) {
+export default function Clarifier({ initialQuery = '', onComplete, onBack }: ClarifierProps) {
   const [time, setTime] = useState<TimeOption>(null)
   const [budget, setBudget] = useState<string | null>(null)
   const [format, setFormat] = useState<FormatOption>(null)
@@ -36,6 +37,7 @@ export default function Clarifier({ onComplete, onBack }: ClarifierProps) {
 
   const handleFind = () => {
     const parts: string[] = []
+    if (initialQuery) parts.push(initialQuery)
     if (scenario) parts.push(scenario)
     if (time) parts.push(time)
     if (budget) parts.push(budget)

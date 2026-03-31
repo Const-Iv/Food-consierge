@@ -28,6 +28,7 @@ export default function App() {
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [skipPhone, setSkipPhone] = useState(false)
   const [homeQuery, setHomeQuery] = useState('')
+  const [clarifierQuery, setClarifierQuery] = useState('')
 
   useEffect(() => {
     getProfile()
@@ -65,6 +66,7 @@ export default function App() {
     const isGeneric = !query || query === 'посоветуй что поесть'
     if (isGeneric) {
       locationRef.current = { lat, lon }
+      setClarifierQuery('')
       setScreen('clarifier')
       return
     }
@@ -119,6 +121,7 @@ export default function App() {
     if (screen === 'clarifier') {
       return (
         <Clarifier
+          initialQuery={clarifierQuery}
           onComplete={handleClarifierComplete}
           onBack={() => setScreen('home')}
         />
