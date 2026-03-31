@@ -6,6 +6,7 @@ Level C: AI fallback (only when A+B signals < 2) — added in Task 2
 """
 from __future__ import annotations
 
+import json
 import re
 import logging
 from dataclasses import dataclass, field
@@ -200,7 +201,6 @@ async def parse_request(
     if user_profile:
         profile_restrictions = user_profile.get("restrictions") or []
         if isinstance(profile_restrictions, str):
-            import json
             try:
                 profile_restrictions = json.loads(profile_restrictions)
             except Exception:
@@ -208,14 +208,18 @@ async def parse_request(
         for r in profile_restrictions:
             if r not in req.hard_allergens:
                 req.hard_allergens.append(r)
-        if req.budget_limit_rub is None and user_profile.get("budget_max"):
+        if req.budget_limit_rub is None and user_profile.get("budget_max") is not None:
             req.budget_limit_rub = user_profile["budget_max"]
 
     if clarifier_data:
-        req.occasion_type = clarifier_data.get("occasion_type") or req.occasion_type
-        req.service_mode = clarifier_data.get("service_mode") or req.service_mode
-        req.goal_type = clarifier_data.get("goal_type") or req.goal_type
-        req.party_size = clarifier_data.get("party_size") or req.party_size
+        if clarifier_data.get("occasion_type") is not None:
+            req.occasion_type = clarifier_data["occasion_type"]
+        if clarifier_data.get("service_mode") is not None:
+            req.service_mode = clarifier_data["service_mode"]
+        if clarifier_data.get("goal_type") is not None:
+            req.goal_type = clarifier_data["goal_type"]
+        if clarifier_data.get("party_size") is not None:
+            req.party_size = clarifier_data["party_size"]
 
     # --- Level B: rule-based text parsing ---
     signals = 0
