@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import Home from './screens/Home'
 import Results from './screens/Results'
 import Clarifier from './screens/Clarifier'
@@ -6,7 +6,8 @@ import VenueDetail from './screens/VenueDetail'
 import Feedback from './screens/Feedback'
 import Profile from './screens/Profile'
 import History from './screens/History'
-import { recommend } from './api/client'
+import Onboarding from './screens/Onboarding'
+import { getProfile, NotFoundError, recommend } from './api/client'
 
 type Tab = 'search' | 'history' | 'profile'
 type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'feedback'
@@ -23,6 +24,21 @@ export default function App() {
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
   const [selectedVenue, setSelectedVenue] = useState<{ id: number; fitExplanation?: string } | null>(null)
   const [feedbackVenue, setFeedbackVenue] = useState<string>('')
+  const [authChecked, setAuthChecked] = useState(false)
+  const [needsOnboarding, setNeedsOnboarding] = useState(false)
+
+  useEffect(() => {
+    getProfile()
+      .then(() => {
+        setAuthChecked(true)
+      })
+      .catch((err) => {
+        if (err instanceof NotFoundError) {
+          setNeedsOnboarding(true)
+        }
+        setAuthChecked(true)
+      })
+  }, [])
 
   const doSearch = async (query: string, lat: number, lon: number) => {
     setScreen('loading')
@@ -76,6 +92,18 @@ export default function App() {
   // ── Render active tab content ──
 
   const renderContent = () => {
+    if (!authChecked) {
+      return (
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="animate-spin w-8 h-8 border-4 border-[var(--terracotta)] border-t-transparent rounded-full" />
+        </div>
+      )
+    }
+
+    if (needsOnboarding) {
+      return <Onboarding onComplete={() => setNeedsOnboarding(false)} />
+    }
+
     if (tab === 'profile') return <Profile />
     if (tab === 'history') {
       return (
