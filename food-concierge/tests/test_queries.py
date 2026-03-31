@@ -66,3 +66,46 @@ async def test_set_user_guest_flag(tmp_db):
     await set_user_guest_flag(user["id"], is_guest=0)
     updated = await get_user_by_id(user["id"])
     assert updated["is_guest"] == 0
+
+
+@pytest.mark.asyncio
+async def test_get_user_by_phone(tmp_db):
+    from bot.db.database import init_db
+    from bot.db.queries import get_user_by_phone, create_user_with_phone
+
+    await init_db()
+    assert await get_user_by_phone("+79001234567") is None
+
+    user_id = await create_user_with_phone("+79001234567", "111222333")
+    assert user_id > 0
+
+    user = await get_user_by_phone("+79001234567")
+    assert user is not None
+    assert user["phone"] == "+79001234567"
+
+
+@pytest.mark.asyncio
+async def test_ensure_platform_link(tmp_db):
+    from bot.db.database import init_db
+    from bot.db.queries import create_user_with_phone, ensure_platform_link, get_user_by_platform
+
+    await init_db()
+    user_id = await create_user_with_phone("+79009999999", "555")
+    # Calling twice is idempotent
+    await ensure_platform_link(user_id, "telegram", "555")
+    await ensure_platform_link(user_id, "telegram", "555")
+    user = await get_user_by_platform("telegram", "555")
+    assert user is not None
+    assert user["phone"] == "+79009999999"
+
+
+@pytest.mark.asyncio
+async def test_profile_notes(tmp_db):
+    from bot.db.database import init_db
+    from bot.db.queries import get_or_create_user_by_platform, update_user_profile, get_user_by_id
+
+    await init_db()
+    user = await get_or_create_user_by_platform("telegram", "777", "u")
+    await update_user_profile(user["id"], profile_notes="Не ем молочку, работаю у Адмиралтейства")
+    updated = await get_user_by_id(user["id"])
+    assert updated["profile_notes"] == "Не ем молочку, работаю у Адмиралтейства"
