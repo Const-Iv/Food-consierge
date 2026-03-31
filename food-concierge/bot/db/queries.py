@@ -727,9 +727,10 @@ async def get_user_by_phone(phone: str) -> dict | None:
 
 
 async def create_user_with_phone(phone: str, telegram_id: str) -> int:
-    """Create user with phone as primary identifier + telegram platform link. Returns user_id."""
+    """Create user with phone as primary identifier + telegram platform link. Returns user_id.
+    Raises IntegrityError if phone already exists — caller must check get_user_by_phone first.
+    """
     async with aiosqlite.connect(get_db_path()) as db:
-        db.row_factory = aiosqlite.Row
         cursor = await db.execute(
             "INSERT INTO users (phone, is_guest) VALUES (?, 1)",
             (phone,),
