@@ -29,6 +29,7 @@ from api.schemas import (
     EventRequest,
 )
 from api.recommend import run_recommendation
+from api.admin import router as admin_router
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(admin_router)
 
 
 async def _get_user_by_tg_header(request: Request) -> dict | None:
