@@ -695,7 +695,7 @@ async def update_user_consents(
         await db.commit()
 
 
-async def update_work_location(user_id: int, lat: float, lon: float, address: str):
+async def update_work_location(user_id: int, lat: float | None, lon: float | None, address: str):
     """Save user work location."""
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute(

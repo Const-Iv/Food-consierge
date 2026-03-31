@@ -1,4 +1,5 @@
-from pydantic import BaseModel
+import re
+from pydantic import BaseModel, field_validator
 
 
 class RecommendRequest(BaseModel):
@@ -66,6 +67,18 @@ class RecommendResponse(BaseModel):
 class AuthPhoneRequest(BaseModel):
     phone: str
     telegram_id: str
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_phone(cls, v: str) -> str:
+        digits = re.sub(r"\D", "", v)
+        if len(digits) == 11 and digits.startswith("8"):
+            digits = "7" + digits[1:]
+        if len(digits) == 10:
+            digits = "7" + digits
+        if len(digits) != 11:
+            raise ValueError("Invalid phone number")
+        return "+" + digits
 
 
 class ProfileResponse(BaseModel):

@@ -268,7 +268,13 @@ export default function Onboarding({ onComplete }: Props) {
         {profileSaving ? 'Сохраняю...' : 'Готово'}
       </button>
 
-      <button onClick={onComplete} className="w-full text-sm text-gray-400 mt-3 py-2">
+      <button
+        onClick={async () => {
+          try { await updateProfile({ onboarding_done: 1, is_guest: 0 }) } catch { /* best-effort */ }
+          onComplete()
+        }}
+        className="w-full text-sm text-gray-400 mt-3 py-2"
+      >
         Пропустить
       </button>
     </div>

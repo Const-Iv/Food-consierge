@@ -326,8 +326,11 @@ async def update_profile_endpoint(request: Request, data: ProfileUpdate):
 
 
 @app.post("/api/profile/parse", response_model=ParseProfileResponse)
-async def parse_profile_endpoint(req: ParseProfileRequest):
+async def parse_profile_endpoint(request: Request, req: ParseProfileRequest):
     """AI-parse free-form text into structured profile fields."""
+    user = await _get_user_by_tg_header(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
     from bot.services.profile_parser import parse_profile_text
     parsed = await parse_profile_text(req.text)
     return ParseProfileResponse(
