@@ -282,7 +282,7 @@ async def process_venue(
 
     print(f"\n[{venue_id}] {venue_name} (@{screen_name})")
 
-    async with httpx.AsyncClient(timeout=20) as client:
+    async with httpx.AsyncClient(timeout=20, verify=False) as client:
         group_id = await resolve_group_id(client, screen_name)
         if not group_id:
             print(f"  Cannot resolve group_id for @{screen_name}")
