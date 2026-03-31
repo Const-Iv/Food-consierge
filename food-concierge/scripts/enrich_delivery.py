@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Enrich venues with delivery data from Chibbis aggregator."""
+import re
 import sqlite3
 import json
 import os
@@ -105,5 +106,74 @@ def main():
         print(f"  {(t[0] or 'unset'):12s}: {t[1]}")
 
 
+def discover_chibbis_venues(conn: sqlite3.Connection) -> dict[str, str]:
+    """
+    Scrape chibbis.ru/kirov/ to find restaurant slugs dynamically.
+    Compares found slugs against CHIBBIS dict and the DB.
+
+    Returns a dict of newly discovered {slug: chibbis_url} entries
+    that are not yet in CHIBBIS or the DB.
+
+    Requires: httpx (pip install httpx)
+    """
+    try:
+        import httpx
+    except ImportError:
+        print("  [discover] httpx not installed — skipping dynamic discovery")
+        return {}
+
+    known_slugs = set(CHIBBIS.values())
+
+    # Fetch DB slugs already stored in tags_json
+    cur = conn.cursor()
+    cur.execute("SELECT tags_json FROM venues WHERE tags_json LIKE '%chibbis_url%'")
+    for row in cur.fetchall():
+        try:
+            tags = json.loads(row[0]) if row[0] else {}
+            url = tags.get("chibbis_url", "")
+            if "/restaurant/" in url:
+                slug = url.split("/restaurant/")[-1].split("/")[0]
+                known_slugs.add(slug)
+        except json.JSONDecodeError:
+            pass
+
+    print("  [discover] fetching chibbis.ru/kirov/ ...")
+    try:
+        resp = httpx.get(
+            "https://chibbis.ru/kirov/",
+            headers={"User-Agent": "Mozilla/5.0 (compatible; FoodConcierge/1.0)"},
+            timeout=15,
+            follow_redirects=True,
+        )
+        resp.raise_for_status()
+    except Exception as exc:
+        print(f"  [discover] HTTP error: {exc}")
+        return {}
+
+    found_slugs = set(re.findall(r'/kirov/restaurant/([a-z0-9\-]+)(?:/|")', resp.text))
+    print(f"  [discover] found {len(found_slugs)} slugs on page")
+
+    new_slugs = found_slugs - known_slugs
+    if not new_slugs:
+        print("  [discover] no new slugs found")
+        return {}
+
+    print(f"  [discover] {len(new_slugs)} new slug(s) not in DB/CHIBBIS list:")
+    result: dict[str, str] = {}
+    for slug in sorted(new_slugs):
+        url = f"https://chibbis.ru/kirov/restaurant/{slug}/menu"
+        print(f"    WARNING: unknown Chibbis slug '{slug}' — {url}")
+        result[slug] = url
+
+    return result
+
+
 if __name__ == "__main__":
     main()
+    print()
+    # Run dynamic discovery as a bonus step after the main hardcoded enrichment
+    import sqlite3 as _sqlite3
+    _conn = _sqlite3.connect(DB)
+    _conn.row_factory = _sqlite3.Row
+    discover_chibbis_venues(_conn)
+    _conn.close()

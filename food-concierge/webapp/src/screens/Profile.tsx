@@ -75,84 +75,141 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-[var(--terracotta)] border-t-transparent rounded-full" />
+      <div className="flex items-center justify-center min-h-screen bg-[#181210]">
+        <div className="animate-spin w-8 h-8 border-2 border-[#e6c097] border-t-transparent rounded-full" />
       </div>
     )
   }
 
   return (
-    <div className="p-4 pb-24">
-      <h1 className="text-xl font-bold mb-6">Профиль</h1>
+    <div className="min-h-screen bg-[#181210]">
+      {/* Header */}
+      <header className="sticky top-0 z-40 glass-nav border-b border-[#4f453c]/30 px-5 pt-6 pb-4">
+        <p className="text-[10px] uppercase tracking-widest text-[#e6c097] mb-1">Персонализация</p>
+        <h1 className="font-['Noto_Serif'] text-3xl font-bold text-[#ede0dc]">Профиль</h1>
+      </header>
 
-      <section className="mb-6">
-        <h2 className="font-medium mb-3">Любимые кухни</h2>
-        <div className="flex flex-wrap gap-2">
-          {CUISINE_OPTIONS.map(c => (
-            <button key={c} onClick={() => toggleChip(cuisines, c, setCuisines)}
-              className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                cuisines.includes(c) ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]' : 'bg-white border-gray-300 text-gray-700'
-              }`}>
-              {c}
-            </button>
-          ))}
+      <main className="px-5 pb-32 space-y-8 pt-6">
+        {/* Cuisines */}
+        <section>
+          <h2 className="font-['Noto_Serif'] text-xl text-[#ede0dc] mb-4">Любимые кухни</h2>
+          <div className="flex flex-wrap gap-2">
+            {CUISINE_OPTIONS.map(c => (
+              <button
+                key={c}
+                onClick={() => toggleChip(cuisines, c, setCuisines)}
+                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
+                  cuisines.includes(c)
+                    ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
+                    : 'bg-[#251e1c] border-[#4f453c]/50 text-[#d2c4b8] hover:border-[#e6c097]/30'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Restrictions */}
+        <section className="bg-[#201a18] rounded-xl p-5">
+          <h2 className="font-['Noto_Serif'] text-xl text-[#ede0dc] mb-4">Ограничения</h2>
+          <div className="flex flex-wrap gap-2">
+            {RESTRICTION_OPTIONS.map(r => (
+              <button
+                key={r}
+                onClick={() => toggleChip(restrictions, r, setRestrictions)}
+                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
+                  restrictions.includes(r)
+                    ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
+                    : 'bg-[#251e1c] border-[#4f453c]/50 text-[#d2c4b8] hover:border-[#e6c097]/30'
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Budget */}
+        <section>
+          <h2 className="font-['Noto_Serif'] text-xl text-[#ede0dc] mb-4">Бюджет</h2>
+          <div className="flex flex-wrap gap-2">
+            {BUDGET_OPTIONS.map(b => (
+              <button
+                key={b.value}
+                onClick={() => setBudget(b.value)}
+                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
+                  budget === b.value
+                    ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
+                    : 'bg-[#251e1c] border-[#4f453c]/50 text-[#d2c4b8] hover:border-[#e6c097]/30'
+                }`}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Addresses */}
+        <section className="space-y-4">
+          <h2 className="font-['Noto_Serif'] text-xl text-[#ede0dc]">Адреса</h2>
+          <div>
+            <label className="flex items-center gap-2 text-sm font-medium text-[#9b8f83] mb-2">
+              <span className="material-symbols-outlined text-[#e6c097] text-base">home</span>
+              Дом
+            </label>
+            <input
+              type="text"
+              value={homeAddress}
+              onChange={e => setHomeAddress(e.target.value)}
+              placeholder="ул. Ленина, 5"
+              className="w-full py-3 px-4 rounded-xl bg-[#251e1c] border border-[#4f453c]/50 outline-none text-[#ede0dc] placeholder:text-[#9b8f83] focus:border-[#e6c097]/40 transition-colors"
+            />
+          </div>
+          <div>
+            <label className="flex items-center gap-2 text-sm font-medium text-[#9b8f83] mb-2">
+              <span className="material-symbols-outlined text-[#e6c097] text-base">work</span>
+              Работа
+            </label>
+            <input
+              type="text"
+              value={workAddress}
+              onChange={e => setWorkAddress(e.target.value)}
+              placeholder="Адмиралтейство, СПБ"
+              className="w-full py-3 px-4 rounded-xl bg-[#251e1c] border border-[#4f453c]/50 outline-none text-[#ede0dc] placeholder:text-[#9b8f83] focus:border-[#e6c097]/40 transition-colors"
+            />
+          </div>
+        </section>
+
+        {/* Notes */}
+        <section>
+          <label className="flex items-center gap-2 text-sm font-medium text-[#9b8f83] mb-2">
+            <span className="material-symbols-outlined text-[#e6c097] text-base">edit_note</span>
+            Заметки
+          </label>
+          <textarea
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            placeholder="Доверяю ресторанам Новикова, не ем острое..."
+            rows={3}
+            className="w-full py-3 px-4 rounded-xl bg-[#251e1c] border border-[#4f453c]/50 outline-none text-[#ede0dc] placeholder:text-[#9b8f83] focus:border-[#e6c097]/40 transition-colors resize-none"
+          />
+        </section>
+
+        {/* Save */}
+        <div>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="w-full py-5 bg-[#e6c097] text-[#432b0e] rounded-xl font-bold text-lg shadow-[0_8px_32px_rgba(230,192,151,0.15)] active:scale-[0.98] transition-all disabled:opacity-50"
+          >
+            {saving ? 'Сохраняю...' : saved ? '✓ Сохранено' : 'Сохранить'}
+          </button>
+          {saveError && (
+            <p className="text-[#ffb4a5] text-sm mt-3 text-center">{saveError}</p>
+          )}
         </div>
-      </section>
-
-      <section className="mb-6">
-        <h2 className="font-medium mb-3">Ограничения</h2>
-        <div className="flex flex-wrap gap-2">
-          {RESTRICTION_OPTIONS.map(r => (
-            <button key={r} onClick={() => toggleChip(restrictions, r, setRestrictions)}
-              className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                restrictions.includes(r) ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]' : 'bg-white border-gray-300 text-gray-700'
-              }`}>
-              {r}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="mb-6">
-        <h2 className="font-medium mb-3">Бюджет на человека</h2>
-        <div className="flex flex-wrap gap-2">
-          {BUDGET_OPTIONS.map(b => (
-            <button key={b.value} onClick={() => setBudget(b.value)}
-              className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                budget === b.value ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]' : 'bg-white border-gray-300 text-gray-700'
-              }`}>
-              {b.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="mb-4">
-        <h2 className="font-medium mb-2">🏠 Адрес дома</h2>
-        <input type="text" value={homeAddress} onChange={e => setHomeAddress(e.target.value)}
-          placeholder="ул. Ленина, 5"
-          className="w-full border border-gray-300 rounded-lg p-3 text-sm" />
-      </section>
-
-      <section className="mb-4">
-        <h2 className="font-medium mb-2">💼 Адрес работы</h2>
-        <input type="text" value={workAddress} onChange={e => setWorkAddress(e.target.value)}
-          placeholder="Адмиралтейство, СПБ"
-          className="w-full border border-gray-300 rounded-lg p-3 text-sm" />
-      </section>
-
-      <section className="mb-6">
-        <h2 className="font-medium mb-2">📝 Заметки</h2>
-        <textarea value={notes} onChange={e => setNotes(e.target.value)}
-          placeholder="Доверяю ресторанам Новикова, не ем острое..."
-          className="w-full border border-gray-300 rounded-lg p-3 text-sm h-20" />
-      </section>
-
-      <button onClick={handleSave} disabled={saving}
-        className="w-full bg-[var(--terracotta)] text-white py-3 rounded-lg font-medium disabled:opacity-50">
-        {saving ? 'Сохраняю...' : saved ? 'Сохранено!' : 'Сохранить'}
-      </button>
-      {saveError && <p className="text-red-500 text-sm mt-2 text-center">{saveError}</p>}
+      </main>
     </div>
   )
 }

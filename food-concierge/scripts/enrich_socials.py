@@ -12,7 +12,7 @@ import logging
 import os
 import re
 import sqlite3
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -31,34 +31,116 @@ _FIRM_ID_RE = re.compile(r'/firm/(\d+)')
 _INSTAGRAM_RE = re.compile(r'https?://(?:www\.)?instagram\.com/([a-zA-Z0-9_.]{2,30})/?')
 _VK_RE = re.compile(r'https?://vk\.com/([a-zA-Z0-9_.]{2,30})/?')
 _TELEGRAM_RE = re.compile(r'https?://(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{2,32})/?')
-_WEBSITE_HREF_RE = re.compile(
-    r'href="(https?://(?!(?:.*\.)?'
-    r'(?:2gis|google|yandex|vk\.com|instagram\.com|t\.me|telegram\.me|facebook\.com|'
-    r'youtube\.com|twitter\.com|x\.com|apple\.com|play\.google|tiktok\.com|ok\.ru|'
-    r'whatsapp\.com|viber\.com|tripadvisor|zoon\.ru|flamp\.ru|cloudflare|gstatic|'
-    r'googleapis|schema\.org|w3\.org|sberbank|tinkoff|taplink))'
-    r'[a-zA-Z0-9][-a-zA-Z0-9.]*\.[a-z]{2,}[^"]*)"'
+
+# 2GIS embeds destination URLs in JSON data with typed keys — most reliable source
+_2GIS_LINK_RE = re.compile(
+    r'"(?:website|instagram|vk|vkontakte|facebook|telegram|tiktok|ok|odnoklassniki|youtube|twitter)","value":"(http://link\.2gis\.ru/[^"]+)"'
 )
+# Fallback: any link.2gis.ru redirect value regardless of key
+_2GIS_ANY_LINK_RE = re.compile(r'"value":"(http://link\.2gis\.ru/[^"]+)"')
 
 _IG_SKIP = {"p", "reel", "stories", "explore", "accounts", "about", "directory"}
 _VK_SKIP = {"away", "share", "wall", "photo", "video", "app", "dev", "js", "images"}
 _TG_SKIP = {"share", "proxy", "socks", "joinchat", "addstickers", "iv"}
 
+_WEBSITE_SKIP_DOMAINS = {
+    "vk.com", "instagram.com", "t.me", "telegram.me", "facebook.com",
+    "youtube.com", "youtu.be", "twitter.com", "x.com", "ok.ru",
+    "tiktok.com", "whatsapp.com", "2gis.ru", "yandex.ru", "google.com",
+    "tripadvisor.com", "tripadvisor.ru", "zoon.ru", "flamp.ru",
+    "taplink.cc", "taplink.ru",
+    "jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "static.2gis.ru",
+    "maps.api.2gis.ru", "tile.api.2gis.ru", "a.2gis.ru",
+}
+
+
+def _domain(url: str) -> str:
+    try:
+        return urlparse(url).netloc.lower().lstrip("www.")
+    except Exception:
+        return ""
+
+
+def _extract_destination(link2gis_url: str) -> str | None:
+    """Extract actual destination URL from 2GIS redirect link.
+    Format: http://link.2gis.ru/...?http://actual-url
+    """
+    if "?" not in link2gis_url:
+        return None
+    dest = link2gis_url.split("?", 1)[1]
+    if not dest.startswith("http"):
+        return None
+    return dest.strip()
+
 
 def parse_socials(html: str) -> dict:
     result = {}
-    m = _INSTAGRAM_RE.search(html)
-    if m and m.group(1).lower() not in _IG_SKIP:
-        result["instagram"] = f"https://instagram.com/{m.group(1)}"
-    m = _VK_RE.search(html)
-    if m and m.group(1).lower() not in _VK_SKIP:
-        result["vk"] = f"https://vk.com/{m.group(1)}"
-    m = _TELEGRAM_RE.search(html)
-    if m and m.group(1).lower() not in _TG_SKIP:
-        result["telegram"] = f"https://t.me/{m.group(1)}"
-    m = _WEBSITE_HREF_RE.search(html)
-    if m:
-        result["website"] = m.group(1)
+
+    # ── Step 1: labeled 2GIS redirect links (most reliable) ──────────────
+    # These come from typed JSON fields: "website","value":"link.2gis.ru/...?http://actual"
+    labeled_dests = []
+    for m in _2GIS_LINK_RE.finditer(html):
+        dest = _extract_destination(m.group(1))
+        if dest:
+            labeled_dests.append(dest)
+
+    for dest in labeled_dests:
+        domain = _domain(dest)
+        if not domain:
+            continue
+        if "instagram.com" in domain and "instagram" not in result:
+            ig_m = re.search(r'instagram\.com/([a-zA-Z0-9_.]{2,30})', dest)
+            if ig_m and ig_m.group(1).lower() not in _IG_SKIP:
+                result["instagram"] = f"https://instagram.com/{ig_m.group(1)}"
+        elif domain in ("vk.com",) and "vk" not in result:
+            vk_m = re.search(r'vk\.com/([a-zA-Z0-9_.]{2,30})', dest)
+            if vk_m and vk_m.group(1).lower() not in _VK_SKIP:
+                result["vk"] = f"https://vk.com/{vk_m.group(1)}"
+        elif domain in ("t.me", "telegram.me") and "telegram" not in result:
+            tg_m = re.search(r'(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{2,32})', dest)
+            if tg_m and tg_m.group(1).lower() not in _TG_SKIP:
+                result["telegram"] = f"https://t.me/{tg_m.group(1)}"
+        elif "website" not in result:
+            # Only accept as website if domain is not a known social/CDN/aggregator
+            skip = any(domain == s or domain.endswith("." + s) for s in _WEBSITE_SKIP_DOMAINS)
+            if not skip and "." in domain:
+                result["website"] = dest
+
+    # ── Step 2: any link.2gis.ru redirect (fallback for Instagram/VK/Telegram) ──
+    if not all(k in result for k in ("instagram", "vk", "telegram")):
+        for m in _2GIS_ANY_LINK_RE.finditer(html):
+            dest = _extract_destination(m.group(1))
+            if not dest:
+                continue
+            domain = _domain(dest)
+            if "instagram.com" in domain and "instagram" not in result:
+                ig_m = re.search(r'instagram\.com/([a-zA-Z0-9_.]{2,30})', dest)
+                if ig_m and ig_m.group(1).lower() not in _IG_SKIP:
+                    result["instagram"] = f"https://instagram.com/{ig_m.group(1)}"
+            elif domain == "vk.com" and "vk" not in result:
+                vk_m = re.search(r'vk\.com/([a-zA-Z0-9_.]{2,30})', dest)
+                if vk_m and vk_m.group(1).lower() not in _VK_SKIP:
+                    result["vk"] = f"https://vk.com/{vk_m.group(1)}"
+            elif domain in ("t.me", "telegram.me") and "telegram" not in result:
+                tg_m = re.search(r'(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{2,32})', dest)
+                if tg_m and tg_m.group(1).lower() not in _TG_SKIP:
+                    result["telegram"] = f"https://t.me/{tg_m.group(1)}"
+
+    # ── Step 3: direct Instagram/VK/Telegram URLs in raw HTML (final fallback) ──
+    # website is intentionally NOT extracted here — direct hrefs are unreliable
+    if "instagram" not in result:
+        ig_m = _INSTAGRAM_RE.search(html)
+        if ig_m and ig_m.group(1).lower() not in _IG_SKIP:
+            result["instagram"] = f"https://instagram.com/{ig_m.group(1)}"
+    if "vk" not in result:
+        vk_m = _VK_RE.search(html)
+        if vk_m and vk_m.group(1).lower() not in _VK_SKIP:
+            result["vk"] = f"https://vk.com/{vk_m.group(1)}"
+    if "telegram" not in result:
+        tg_m = _TELEGRAM_RE.search(html)
+        if tg_m and tg_m.group(1).lower() not in _TG_SKIP:
+            result["telegram"] = f"https://t.me/{tg_m.group(1)}"
+
     return result
 
 

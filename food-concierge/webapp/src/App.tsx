@@ -22,20 +22,24 @@ export default function App() {
     venues?: Array<{ id?: number; name: string }>
   } | null>(null)
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
-  const [selectedVenue, setSelectedVenue] = useState<{ id: number; fitExplanation?: string } | null>(null)
+  const [selectedVenue, setSelectedVenue] = useState<{ id: number; card?: any } | null>(null)
   const [feedbackVenue, setFeedbackVenue] = useState<string>('')
   const [authChecked, setAuthChecked] = useState(false)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
+  const [skipPhone, setSkipPhone] = useState(false)
+  const [homeQuery, setHomeQuery] = useState('')
 
   useEffect(() => {
     getProfile()
-      .then(() => {
+      .then((profile) => {
+        if (!profile.onboarding_done) {
+          setSkipPhone(true)
+          setNeedsOnboarding(true)
+        }
         setAuthChecked(true)
       })
       .catch((err) => {
-        if (err instanceof NotFoundError) {
-          setNeedsOnboarding(true)
-        }
+        if (err instanceof NotFoundError) setNeedsOnboarding(true)
         setAuthChecked(true)
       })
   }, [])
@@ -69,13 +73,11 @@ export default function App() {
 
   const handleClarifierComplete = (query: string) => {
     const loc = locationRef.current
-    if (loc) {
-      doSearch(query, loc.lat, loc.lon)
-    }
+    if (loc) doSearch(query, loc.lat, loc.lon)
   }
 
-  const handleOpenVenue = (venueId: number, fitExplanation?: string) => {
-    setSelectedVenue({ id: venueId, fitExplanation })
+  const handleOpenVenue = (venueId: number, card?: any) => {
+    setSelectedVenue({ id: venueId, card })
     setScreen('venue-detail')
   }
 
@@ -89,19 +91,17 @@ export default function App() {
     if (t === 'search') setScreen('home')
   }
 
-  // ── Render active tab content ──
-
   const renderContent = () => {
     if (!authChecked) {
       return (
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="animate-spin w-8 h-8 border-4 border-[var(--terracotta)] border-t-transparent rounded-full" />
+        <div className="flex items-center justify-center min-h-screen bg-[#181210]">
+          <div className="animate-spin w-8 h-8 border-2 border-[#e6c097] border-t-transparent rounded-full" />
         </div>
       )
     }
 
     if (needsOnboarding) {
-      return <Onboarding onComplete={() => setNeedsOnboarding(false)} />
+      return <Onboarding onComplete={() => setNeedsOnboarding(false)} skipPhone={skipPhone} />
     }
 
     if (tab === 'profile') return <Profile />
@@ -109,20 +109,13 @@ export default function App() {
       return (
         <History
           onRepeat={(query) => {
+            setHomeQuery(query)
             switchTab('search')
-            // Request location and search with the repeated query
-            if (navigator.geolocation) {
-              navigator.geolocation.getCurrentPosition(
-                (pos) => doSearch(query, pos.coords.latitude, pos.coords.longitude),
-                () => { /* ignore */ },
-              )
-            }
           }}
         />
       )
     }
 
-    // Search tab — state machine
     if (screen === 'clarifier') {
       return (
         <Clarifier
@@ -134,10 +127,10 @@ export default function App() {
 
     if (screen === 'loading') {
       return (
-        <div className="flex items-center justify-center min-h-screen">
+        <div className="flex items-center justify-center min-h-screen bg-[#181210]">
           <div className="text-center">
-            <div className="animate-spin w-8 h-8 border-4 border-[#9f402d] border-t-transparent rounded-full mx-auto mb-4" />
-            <p className="text-gray-600">Подбираю варианты...</p>
+            <div className="animate-spin w-10 h-10 border-2 border-[#e6c097] border-t-transparent rounded-full mx-auto mb-4" />
+            <p className="font-['Noto_Serif'] text-lg text-[#d2c4b8] italic">Подбираю варианты...</p>
           </div>
         </div>
       )
@@ -147,8 +140,9 @@ export default function App() {
       return (
         <VenueDetail
           venueId={selectedVenue.id}
-          fitExplanation={selectedVenue.fitExplanation}
+          card={selectedVenue.card}
           onBack={() => setScreen('results')}
+          onOpenFeedback={handleOpenFeedback}
         />
       )
     }
@@ -174,48 +168,70 @@ export default function App() {
       )
     }
 
-    return <Home onSearch={handleSearch} />
+    return <Home onSearch={handleSearch} initialQuery={homeQuery} onQueryConsumed={() => setHomeQuery('')} />
   }
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1">{renderContent()}</div>
+  const showNav = !needsOnboarding && authChecked
 
-      {/* Bottom navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex">
-        <TabButton
-          label="Подобрать"
-          icon="🍽"
-          active={tab === 'search'}
-          onClick={() => switchTab('search')}
-        />
-        <TabButton
-          label="История"
-          icon="📋"
-          active={tab === 'history'}
-          onClick={() => switchTab('history')}
-        />
-        <TabButton
-          label="Профиль"
-          icon="👤"
-          active={tab === 'profile'}
-          onClick={() => switchTab('profile')}
-        />
-      </nav>
+  return (
+    <div className="min-h-screen bg-[#181210]">
+      <div className="pb-32">{renderContent()}</div>
+
+      {showNav && (
+        <nav className="fixed bottom-0 left-0 right-0 z-50 flex justify-around items-center px-6 pb-8 pt-3 glass-nav shadow-[0_-1px_0_rgba(79,69,60,0.4)]">
+          <NavButton
+            icon="explore"
+            label="Поиск"
+            active={tab === 'search'}
+            onClick={() => switchTab('search')}
+          />
+          <NavButton
+            icon="history"
+            label="История"
+            active={tab === 'history'}
+            onClick={() => switchTab('history')}
+          />
+          <NavButton
+            icon="person"
+            label="Профиль"
+            active={tab === 'profile'}
+            onClick={() => switchTab('profile')}
+          />
+        </nav>
+      )}
     </div>
   )
 }
 
-function TabButton({ label, icon, active, onClick }: { label: string; icon: string; active: boolean; onClick: () => void }) {
+function NavButton({
+  icon,
+  label,
+  active,
+  onClick,
+}: {
+  icon: string
+  label: string
+  active: boolean
+  onClick: () => void
+}) {
   return (
     <button
       onClick={onClick}
-      className={`flex-1 flex flex-col items-center py-2 text-xs transition-colors ${
-        active ? 'text-[var(--terracotta)]' : 'text-gray-400'
+      className={`flex flex-col items-center justify-center px-5 py-2 rounded-lg transition-all duration-200 active:scale-90 ${
+        active
+          ? 'text-[#e6c097]'
+          : 'text-[#9b8f83] hover:text-[#d2c4b8]'
       }`}
     >
-      <span className="text-lg mb-0.5">{icon}</span>
-      <span>{label}</span>
+      <span
+        className="material-symbols-outlined"
+        style={active ? { fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24" } : undefined}
+      >
+        {icon}
+      </span>
+      <span className={`text-[10px] uppercase tracking-widest font-semibold mt-0.5 ${active ? 'text-[#e6c097]' : 'text-[#9b8f83]'}`}>
+        {label}
+      </span>
     </button>
   )
 }

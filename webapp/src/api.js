@@ -32,3 +32,10 @@ export async function submitFeedback(data) {
     body: JSON.stringify(data),
   })
 }
+
+export async function submitSurvey(data) {
+  return request('/api/survey/submit', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}

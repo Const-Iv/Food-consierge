@@ -64,15 +64,20 @@ def is_menu_album(title: str) -> bool:
 
 def pick_photo_url(sizes: list[dict]) -> str | None:
     """Pick the best-quality photo URL from VK photo sizes list.
-    Prefers type 'z' (2560px), then 'y' (807px), then largest by width.
+    Prefers s/v1/ URLs (no /impg/) — those work without VK session cookies.
+    Falls back to impg URLs only if nothing else available.
+    Within each group, picks type z > y > x > w, then largest by width.
     """
-    by_type = {s["type"]: s["url"] for s in sizes if s.get("url") and "type" in s}
-    if "z" in by_type:
-        return by_type["z"]
-    if "y" in by_type:
-        return by_type["y"]
-    best = max(sizes, key=lambda s: s.get("width", 0), default=None)
-    return best["url"] if best and best.get("url") else None
+    valid = [s for s in sizes if s.get("url") and "type" in s]
+    # Prefer URLs without /impg/ (newer CDN, no auth required)
+    good = [s for s in valid if "/impg/" not in s["url"]]
+    pool = good if good else valid
+    by_type = {s["type"]: s["url"] for s in pool}
+    for t in ("z", "y", "x", "w"):
+        if t in by_type:
+            return by_type[t]
+    best = max(pool, key=lambda s: s.get("width", 0), default=None)
+    return best["url"] if best else None
 
 
 def dedup_dishes(dishes: list[dict]) -> list[dict]:
@@ -235,13 +240,14 @@ async def extract_dishes_from_photo(venue_name: str, img_b64: str) -> list[dict]
                 continue
             resp.raise_for_status()
             break
-        except (httpx.ReadError, httpx.RemoteProtocolError, httpx.ReadTimeout) as e:
+        except Exception as e:
             if attempt < 4:
                 wait = 10 * (attempt + 1)
-                print(f"  Retry {attempt+1}/5 ({type(e).__name__}, wait {wait}s)")
+                print(f"  Retry {attempt+1}/5 ({type(e).__name__}: {e}, wait {wait}s)")
                 await asyncio.sleep(wait)
             else:
-                raise
+                print(f"  Vision failed after 5 attempts ({type(e).__name__}: {e})")
+                return []
 
     if resp.status_code not in range(200, 300):
         print(f"  All Vision retries exhausted (HTTP {resp.status_code}), skipping photo")
@@ -266,10 +272,51 @@ async def extract_dishes_from_photo(venue_name: str, img_b64: str) -> list[dict]
 
 # ── DB + orchestration ───────────────────────────────────────────────────────
 
+async def get_pinned_photo_urls(client: httpx.AsyncClient, group_id: int) -> list[str]:
+    """Return photo URLs from the pinned wall post (if it has photos)."""
+    resp = await vk_get(client, "wall.get", {
+        "owner_id": -group_id,
+        "count": 1,
+        "filter": "owner",
+    })
+    await asyncio.sleep(0.35)
+    posts = resp.get("items", [])
+    urls: list[str] = []
+    for post in posts:
+        if not post.get("marked_as_ads") and post.get("attachments"):
+            for att in post["attachments"]:
+                if att.get("type") == "photo":
+                    url = pick_photo_url((att.get("photo") or {}).get("sizes", []))
+                    if url:
+                        urls.append(url)
+    return urls
+
+
+async def get_known_album_photos(client: httpx.AsyncClient, group_id: int, album_ids: list[str]) -> list[str]:
+    """Fetch photos from specific album IDs (discovered by agent recon)."""
+    urls: list[str] = []
+    for album_id in album_ids:
+        resp = await vk_get(client, "photos.get", {
+            "owner_id": -group_id,
+            "album_id": album_id,
+            "photo_sizes": 1,
+            "count": 200,
+        })
+        await asyncio.sleep(0.35)
+        for photo in resp.get("items", []):
+            url = pick_photo_url(photo.get("sizes", []))
+            if url:
+                urls.append(url)
+        if len(urls) >= MAX_ALBUM_PHOTOS:
+            break
+    return urls[:MAX_ALBUM_PHOTOS]
+
+
 async def process_venue(
     venue_id: int,
     venue_name: str,
     vk_url: str,
+    tags_json: str | None = None,
     dry_run: bool = False,
 ) -> bool:
     """Process one venue: find VK menu photos, extract dishes, save to DB.
@@ -280,15 +327,54 @@ async def process_venue(
         print(f"  [{venue_id}] {venue_name}: cannot parse screen_name from {vk_url}")
         return False
 
-    print(f"\n[{venue_id}] {venue_name} (@{screen_name})")
+    # Load pre-discovered album info from tags_json
+    try:
+        tags = json.loads(tags_json) if tags_json else {}
+    except Exception:
+        tags = {}
+    known_album_ids = [a for a in [
+        tags.get("vk_menu_album_id"),
+        tags.get("vk_menu_album2_id"),
+    ] if a]
+    known_group_id: int | None = int(tags["vk_group_id"]) if tags.get("vk_group_id") else None
+
+    print(f"\n[{venue_id}] {venue_name} (@{screen_name})"
+          + (f" [known albums: {known_album_ids}]" if known_album_ids else ""))
 
     async with httpx.AsyncClient(timeout=20, verify=False) as client:
-        group_id = await resolve_group_id(client, screen_name)
+        group_id = known_group_id or await resolve_group_id(client, screen_name)
         if not group_id:
             print(f"  Cannot resolve group_id for @{screen_name}")
             return False
 
-        # Step A: albums
+        all_dishes: list[dict] = []
+
+        # Step 0: use pre-discovered album IDs (from agent recon)
+        if known_album_ids:
+            album_urls = await get_known_album_photos(client, group_id, known_album_ids)
+            print(f"  Known album(s): {len(album_urls)} photos")
+            for i, url in enumerate(album_urls):
+                print(f"  Known album photo {i+1}/{len(album_urls)}: {url.split('/')[-1][:60]}")
+                img_b64 = await download_image_b64(client, url)
+                if not img_b64:
+                    continue
+                dishes = await extract_dishes_from_photo(venue_name, img_b64)
+                print(f"    → {len(dishes)} items")
+                all_dishes.extend(dishes)
+                await asyncio.sleep(1)
+
+            all_dishes = dedup_dishes(all_dishes)
+            print(f"  Total unique dishes: {len(all_dishes)}")
+            if all_dishes:
+                if not dry_run:
+                    await _save_dishes(venue_id, vk_url, all_dishes)
+                    print(f"  Saved {len(all_dishes)} dishes")
+                else:
+                    print("  DRY RUN — not saving")
+                return True
+            # Fall through to normal flow if known album yielded nothing
+
+        # Step A: albums (by title regex)
         album_urls = await get_menu_album_photos(client, group_id)
         print(f"  Albums: {len(album_urls)} menu photos")
 
@@ -327,6 +413,12 @@ async def process_venue(
         print(f"  DRY RUN — not saving")
         return True
 
+    await _save_dishes(venue_id, vk_url, all_dishes)
+    print(f"  Saved {len(all_dishes)} dishes")
+    return True
+
+
+async def _save_dishes(venue_id: int, vk_url: str, dishes: list[dict]) -> None:
     now_iso = datetime.now(timezone.utc).isoformat()
     async with aiosqlite.connect(DB_PATH, timeout=30) as db:
         await db.execute("PRAGMA busy_timeout = 10000")
@@ -336,12 +428,9 @@ async def process_venue(
             pass
         await db.execute(
             "UPDATE venues SET dishes_json=?, menu_source_url=?, menu_updated_at=? WHERE id=?",
-            (json.dumps(all_dishes, ensure_ascii=False), vk_url, now_iso, venue_id),
+            (json.dumps(dishes, ensure_ascii=False), vk_url, now_iso, venue_id),
         )
         await db.commit()
-
-    print(f"  Saved {len(all_dishes)} dishes")
-    return True
 
 
 async def main() -> None:
@@ -365,12 +454,12 @@ async def main() -> None:
 
         if target_id is not None:
             rows = await db.execute_fetchall(
-                "SELECT id, name, vk FROM venues WHERE id=? AND vk IS NOT NULL",
+                "SELECT id, name, vk, tags_json FROM venues WHERE id=? AND vk IS NOT NULL",
                 (target_id,),
             )
         elif SKIP_IF_HAS_DISHES:
             rows = await db.execute_fetchall(
-                "SELECT id, name, vk FROM venues "
+                "SELECT id, name, vk, tags_json FROM venues "
                 "WHERE vk IS NOT NULL "
                 "AND (dishes_json IS NULL OR dishes_json = '[]') "
                 "AND is_active = 1 "
@@ -378,7 +467,7 @@ async def main() -> None:
             )
         else:
             rows = await db.execute_fetchall(
-                "SELECT id, name, vk FROM venues WHERE vk IS NOT NULL AND is_active = 1 ORDER BY id"
+                "SELECT id, name, vk, tags_json FROM venues WHERE vk IS NOT NULL AND is_active = 1 ORDER BY id"
             )
 
     print(f"Venues to process: {len(rows)}")
@@ -386,7 +475,7 @@ async def main() -> None:
 
     for row in rows:
         try:
-            ok = await process_venue(row[0], row[1], row[2], dry_run=dry_run)
+            ok = await process_venue(row[0], row[1], row[2], tags_json=row[3], dry_run=dry_run)
             if ok:
                 stats["success"] += 1
             else:

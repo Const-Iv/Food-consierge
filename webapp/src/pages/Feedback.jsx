@@ -1,133 +1,161 @@
 import { useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import Icon from '../components/Icon'
-import Chip from '../components/Chip'
-import { venues } from '../data/mock'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { submitFeedback } from '../api'
 
-const overallOptions = [
-  { emoji: '😊', label: 'Отлично' },
-  { emoji: '😐', label: 'Нормально' },
-  { emoji: '😕', label: 'Не подошло' },
+const ratingOptions = [
+  { value: 'bad',       label: 'Плохо',    icon: 'sentiment_dissatisfied' },
+  { value: 'ok',        label: 'Нормально', icon: 'sentiment_neutral' },
+  { value: 'excellent', label: 'Отлично',  icon: 'sentiment_very_satisfied' },
 ]
-
-const accuracyOptions = ['Точно попала', 'Частично', 'Не попала']
 
 export default function Feedback() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const venue = venues.find((v) => v.id === Number(id)) || venues[0]
+  const location = useLocation()
+  const venueName = location.state?.venueName || 'заведение'
 
-  const [overall, setOverall] = useState('Отлично')
-  const [accuracy, setAccuracy] = useState('Точно попала')
-  const [choice, setChoice] = useState('Набор 1')
+  const [rating, setRating] = useState(null)
+  const [visited, setVisited] = useState(null)
+  const [comment, setComment] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const [loading, setLoading] = useState(false)
 
-  const choiceOptions = [
-    venue.menuOptions?.[0]?.name || 'Набор 1',
-    venue.menuOptions?.[1]?.name || 'Набор 2',
-    'Другое',
-    'Не пошёл',
-  ]
+  const handleSubmit = async () => {
+    if (rating === null) return
+    setLoading(true)
+    try {
+      await submitFeedback({
+        venue_id: parseInt(id) || 0,
+        overall: rating,
+        accuracy: visited ? 'exact' : 'missed',
+        choice: visited ? 'option_1' : 'did_not_go',
+      })
+      setSubmitted(true)
+    } catch {
+      setSubmitted(true)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen bg-surface flex flex-col items-center justify-center px-6 text-center">
+        <div className="w-24 h-24 bg-secondary-container rounded-full flex items-center justify-center mb-6">
+          <span className="material-symbols-outlined text-5xl text-on-secondary-container" style={{ fontVariationSettings: "'FILL' 1" }}>
+            check_circle
+          </span>
+        </div>
+        <h2 className="font-headline text-3xl font-bold text-on-background mb-3">Спасибо!</h2>
+        <p className="text-on-surface-variant text-lg mb-8">
+          Ваш отзыв помогает делать рекомендации точнее.
+        </p>
+        <button
+          onClick={() => navigate('/')}
+          className="px-10 py-4 bg-primary text-on-primary font-bold rounded-full shadow-[0_8px_32px_rgba(159,64,45,0.3)] active:scale-95"
+        >
+          На главную
+        </button>
+      </div>
+    )
+  }
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface pb-32">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 sticky top-0 z-50 bg-surface/80 backdrop-blur-md">
-        <button onClick={() => navigate(-1)} className="p-2 -ml-2">
-          <Icon name="arrow_back" className="text-primary" />
+      <header className="bg-surface flex justify-between items-center w-full px-6 py-4 sticky top-0 z-50 shadow-[0_2px_8px_rgba(29,29,3,0.04)]">
+        <button onClick={() => navigate(-1)} className="p-2 hover:bg-surface-container rounded-full transition-colors">
+          <span className="material-symbols-outlined text-primary">arrow_back</span>
         </button>
-        <h1 className="font-headline font-bold text-lg text-primary">Ваш Отзыв</h1>
+        <h1 className="font-headline font-bold text-xl text-primary">Тур-де-Кафе</h1>
         <div className="w-10" />
       </header>
 
-      <main className="px-6 pt-4 pb-32">
-        <h2 className="font-headline text-3xl font-bold mb-2">Как прошло?</h2>
-        <p className="text-on-surface-variant mb-6">
-          Ваше мнение помогает нам становиться лучше.
-        </p>
-
-        {/* Venue card */}
-        <div className="flex items-center gap-4 bg-surface-low rounded-2xl p-4 mb-8 shadow-ambient">
-          {venue.photo ? (
-            <img src={venue.photo} alt={venue.name} className="w-12 h-12 rounded-full object-cover" />
-          ) : (
-            <div className="w-12 h-12 rounded-full bg-surface-high flex items-center justify-center">
-              <Icon name="restaurant" className="text-primary" />
-            </div>
-          )}
-          <div>
-            <p className="font-semibold">{venue.name}</p>
-            <p className="text-sm text-on-surface-variant">Сегодня, 13:40</p>
-          </div>
+      <main className="px-6 pt-6 max-w-md mx-auto">
+        {/* Hero */}
+        <div className="mb-10">
+          <span className="text-secondary font-semibold tracking-widest uppercase text-xs block mb-2">Ваше мнение важно</span>
+          <h2 className="font-headline text-4xl font-bold text-on-background leading-tight">Как всё прошло?</h2>
+          <p className="text-on-surface-variant text-lg mt-2">
+            Расскажите о визите в <span className="font-semibold text-on-surface">{venueName}</span>
+          </p>
         </div>
 
-        {/* Q1: Overall */}
-        <section className="mb-8">
-          <h3 className="font-semibold mb-4">Как в целом?</h3>
-          <div className="space-y-2">
-            {overallOptions.map(({ emoji, label }) => (
+        {/* Visited? */}
+        <div className="mb-8">
+          <h3 className="font-headline text-xl text-on-surface mb-4">Вы посетили это место?</h3>
+          <div className="bg-surface-container-low p-2 rounded-full flex gap-1">
+            {[
+              { key: true, label: 'Да, был(а)' },
+              { key: false, label: 'Не дошёл(ла)' },
+            ].map(({ key, label }) => (
               <button
-                key={label}
-                onClick={() => setOverall(label)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left transition-all ${
-                  overall === label
-                    ? 'bg-secondary-container text-on-secondary-container shadow-ambient'
-                    : 'bg-surface-low text-on-surface hover:bg-surface-mid'
+                key={String(key)}
+                onClick={() => setVisited(key)}
+                className={`flex-1 py-3 px-4 rounded-full font-medium transition-colors text-sm ${
+                  visited === key
+                    ? 'bg-primary text-on-primary shadow-lg'
+                    : 'text-on-surface hover:bg-surface-container'
                 }`}
               >
-                <span className="text-2xl">{emoji}</span>
-                <span className="font-medium">{label}</span>
-                {overall === label && <Icon name="check" className="ml-auto text-primary" />}
+                {label}
               </button>
             ))}
           </div>
-        </section>
+        </div>
 
-        {/* Q2: Accuracy */}
-        <section className="mb-8">
-          <h3 className="font-semibold mb-4">Рекомендация попала?</h3>
-          <div className="flex flex-wrap gap-2">
-            {accuracyOptions.map((option) => (
-              <Chip
-                key={option}
-                label={option}
-                selected={accuracy === option}
-                onClick={() => setAccuracy(option)}
-              />
+        {/* Rating */}
+        <div className="mb-8">
+          <h3 className="font-headline text-xl text-on-surface mb-4">Оцените впечатление</h3>
+          <div className="flex justify-between gap-3">
+            {ratingOptions.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => setRating(opt.value)}
+                className={`flex flex-col items-center flex-1 p-4 rounded-[1rem] transition-all active:scale-95 ${
+                  rating === opt.value
+                    ? 'bg-primary text-on-primary shadow-lg scale-105'
+                    : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+                }`}
+              >
+                <span
+                  className="material-symbols-outlined text-3xl mb-1"
+                  style={rating === opt.value ? { fontVariationSettings: "'FILL' 1" } : {}}
+                >
+                  {opt.icon}
+                </span>
+                <span className="text-xs font-semibold">{opt.label}</span>
+              </button>
             ))}
           </div>
-        </section>
+        </div>
 
-        {/* Q3: Choice */}
-        <section className="mb-8">
-          <h3 className="font-semibold mb-4">Что выбрали?</h3>
-          <div className="flex flex-wrap gap-2">
-            {choiceOptions.map((option) => (
-              <Chip
-                key={option}
-                label={option}
-                selected={choice === option}
-                onClick={() => setChoice(option)}
-              />
-            ))}
-          </div>
-        </section>
+        {/* Comment */}
+        <div className="mb-8">
+          <h3 className="font-headline text-xl text-on-surface mb-4">Комментарий</h3>
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Что понравилось или нет? Что рекомендуете попробовать?"
+            rows={4}
+            className="w-full bg-surface-container-low rounded-[1rem] p-4 text-on-surface placeholder:text-on-surface-variant/50 resize-none outline-none focus:ring-2 focus:ring-primary/30 text-sm leading-relaxed"
+          />
+        </div>
+
+        {/* Submit */}
+        <button
+          onClick={handleSubmit}
+          disabled={rating === null || loading}
+          className={`w-full py-5 font-bold rounded-full text-lg flex items-center justify-center gap-3 transition-all ${
+            rating !== null
+              ? 'bg-gradient-to-r from-primary to-primary-container text-on-primary shadow-[0_8px_32px_rgba(159,64,45,0.3)] active:scale-95'
+              : 'bg-surface-container-highest text-on-surface-variant'
+          }`}
+        >
+          {loading ? 'Отправляем...' : 'Отправить отзыв'}
+          {!loading && <span className="material-symbols-outlined">send</span>}
+        </button>
       </main>
-
-      {/* CTA */}
-      <footer className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-6 bg-gradient-to-t from-surface via-surface/95 to-transparent">
-        <button
-          onClick={() => navigate('/')}
-          className="w-full bg-primary text-on-primary py-4 rounded-2xl text-lg font-semibold shadow-ambient active:scale-[0.98] transition-transform"
-        >
-          Отправить
-        </button>
-        <button
-          onClick={() => navigate('/')}
-          className="w-full mt-2 py-3 text-on-surface-variant text-sm"
-        >
-          Пропустить
-        </button>
-      </footer>
     </div>
   )
 }

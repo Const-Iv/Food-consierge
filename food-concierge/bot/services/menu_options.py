@@ -38,6 +38,7 @@ ROLE_LABELS = {
     "safest": "Безопасный выбор",
     "budget": "Экономный",
     "premium": "На максимум",
+    "query_match": "По вашему запросу",
 }
 
 RESTRICTION_ALLERGEN_MAP = {
@@ -312,58 +313,52 @@ def generate_menu_options(
     # 1. Filter out dishes violating restrictions
     safe_dishes = _filter_safe_dishes(dishes, user_restrictions)
     has_restrictions = bool(user_restrictions)
-    used_safest = False
 
-    # If matched_dishes provided, prioritise them (but still filter for safety)
+    # Filter matched dishes for safety
+    safe_matched: list[dict] = []
     if matched_dishes:
         safe_matched = _filter_safe_dishes(matched_dishes, user_restrictions)
-        if safe_matched:
-            # Put matched dishes first in the pool
-            matched_names = {_safe_name(d) for d in safe_matched}
-            rest = [d for d in safe_dishes if _safe_name(d) not in matched_names]
-            safe_dishes = safe_matched + rest
 
-    # If almost nothing is left after filtering, fall back to original (with warning via role)
     if not safe_dishes:
         safe_dishes = dishes
 
-    # 2. Generate Option 1 — lighter / budget
-    opt1_dishes = _select_dishes_for_role(safe_dishes, "lighter", budget_max, count=2)
-    if opt1_dishes:
+    # 2. Option 1 — show matched query dishes directly (if any), else lighter combo
+    if safe_matched:
+        # Show the actual query-matched dishes (up to 3), then optionally a drink
+        opt1_dishes = [d for d in safe_matched if _safe_price(d) > 0][:3]
+        if not opt1_dishes:
+            opt1_dishes = safe_matched[:3]
         remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
         opt1_dishes = _try_add_drink(opt1_dishes, safe_dishes, remaining)
-
-    opt1_role = "lighter"
-
-    # If user has restrictions and all selected dishes are safe => mark as safest
-    if has_restrictions and opt1_dishes and all(
-        not _dish_violates_restrictions(d, user_restrictions) for d in opt1_dishes
-    ):
-        opt1_role = "safest"
-        used_safest = True
+        opt1_role = "query_match"
+    else:
+        opt1_dishes = _select_dishes_for_role(safe_dishes, "lighter", budget_max, count=2)
+        if opt1_dishes:
+            remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
+            opt1_dishes = _try_add_drink(opt1_dishes, safe_dishes, remaining)
+        opt1_role = "lighter"
+        if has_restrictions and opt1_dishes and all(
+            not _dish_violates_restrictions(d, user_restrictions) for d in opt1_dishes
+        ):
+            opt1_role = "safest"
 
     option1 = _build_option(opt1_dishes, opt1_role) if opt1_dishes else None
 
-    # 3. Generate Option 2 — filling / premium
-    # Exclude dishes already in option 1
+    # 3. Option 2 — filling combo, excluding dishes already in option 1
     opt1_names = {_safe_name(d) for d in opt1_dishes} if opt1_dishes else set()
     remaining_pool = [d for d in safe_dishes if _safe_name(d) not in opt1_names]
-
-    # If not enough unique dishes, allow overlap
     if len(remaining_pool) < 2:
         remaining_pool = safe_dishes
 
     opt2_dishes = _select_dishes_for_role(remaining_pool, "filling", budget_max, count=2)
     if opt2_dishes:
         remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
-        # Try adding drink or dessert for filling option
         opt2_dishes = _try_add_drink(opt2_dishes, remaining_pool, remaining)
         remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
         opt2_dishes = _try_add_dessert(opt2_dishes, remaining_pool, remaining)
 
     opt2_role = "filling"
-    # If not used safest yet and restrictions apply
-    if has_restrictions and not used_safest and opt2_dishes and all(
+    if has_restrictions and opt2_dishes and all(
         not _dish_violates_restrictions(d, user_restrictions) for d in opt2_dishes
     ):
         opt2_role = "safest"

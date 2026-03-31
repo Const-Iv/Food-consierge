@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 import sys
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -137,6 +138,65 @@ def parse_chibbis_menu(markdown: str) -> list[dict]:
     return dishes
 
 
+def parse_chibbis_menu_simple(markdown: str) -> list[dict]:
+    """
+    Simple line-by-line parser as fallback.
+    Used when primary parser yields < 5 dishes (e.g. restaurant has no images per dish).
+    Pattern: "Dish name NNN г\\nNNN ₽" or "Dish name\\nNNN ₽\\nNNN г"
+    """
+    dishes = []
+    seen = set()
+    lines = markdown.split('\n')
+    current_category = None
+    junk = (
+        "Бесплатная доставка", "Указать адрес", "принимает заказы",
+        "Зарегистрируйтесь", "+1 блюдо", "Меню", "Найти",
+        "О заведении", "время доставки", "блюдо бесплатно",
+    )
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+
+        # Detect category headers (markdown ## or standalone capitalized lines)
+        hdr_match = re.match(r'^#{1,3}\s+(.+)', line)
+        if hdr_match:
+            current_category = hdr_match.group(1).strip()
+            i += 1
+            continue
+
+        # Skip empty lines, image refs, URLs, markdown links
+        if not line or line.startswith('!') or line.startswith('http') or line.startswith('['):
+            i += 1
+            continue
+
+        # Try to find price on current line
+        price = None
+        dish_name = None
+        price_m = re.search(r'(\d+)\s*₽', line)
+        if price_m:
+            price = int(price_m.group(1))
+            dish_name = line[:price_m.start()].strip()
+        elif i + 1 < len(lines):
+            # Price on next line
+            next_price_m = re.match(r'^(\d+)\s*₽', lines[i + 1].strip())
+            if next_price_m:
+                price = int(next_price_m.group(1))
+                dish_name = line
+                i += 1  # skip price line
+
+        if price and 50 < price < 10000 and dish_name:
+            dish_name = dish_name.strip()
+            # Strip weight suffix if present: "Название 300 г"
+            dish_name = re.sub(r'\s+\d[\d\s,.]*\s*(?:г|кг|мл|л)\s*$', '', dish_name).strip()
+            if len(dish_name) > 2 and dish_name not in seen:
+                if not any(j in dish_name for j in junk):
+                    seen.add(dish_name)
+                    dishes.append({"name": dish_name, "price": price, "category": current_category})
+
+        i += 1
+    return dishes
+
+
 def extract_restaurant_info(markdown: str) -> dict:
     """Extract delivery info and rating from restaurant page."""
     info = {}
@@ -182,6 +242,13 @@ async def scrape_restaurant_menu(slug: str) -> tuple[list[dict], dict]:
         return [], {}
 
     dishes = parse_chibbis_menu(markdown)
+    if len(dishes) < 5:
+        logger.info("  %s: primary parser got %d dishes, trying fallback", slug, len(dishes))
+        fallback = parse_chibbis_menu_simple(markdown)
+        if len(fallback) > len(dishes):
+            logger.info("  %s: fallback got %d dishes (using fallback)", slug, len(fallback))
+            dishes = fallback
+
     info = extract_restaurant_info(markdown)
 
     logger.info("  %s: %d dishes, info=%s", slug, len(dishes), info)
@@ -229,12 +296,14 @@ async def main():
 
             tags["takeaway"] = True  # all Chibbis have takeaway option
 
+            now_iso = datetime.now(timezone.utc).isoformat()
             cur.execute(
-                "UPDATE venues SET dishes_json = ?, tags_json = ?, menu_source_url = ? WHERE id = ?",
+                "UPDATE venues SET dishes_json = ?, tags_json = ?, menu_source_url = ?, menu_updated_at = ? WHERE id = ?",
                 (
                     dishes_json,
                     json.dumps(tags, ensure_ascii=False),
                     chibbis_url,
+                    now_iso,
                     venue["id"],
                 ),
             )
