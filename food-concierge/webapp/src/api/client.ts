@@ -101,6 +101,20 @@ export async function parseProfileText(text: string): Promise<ParsedProfile> {
   return res.json()
 }
 
+export async function geocodeAddress(address: string): Promise<{ lat: number; lon: number; display: string } | null> {
+  try {
+    const res = await fetch(`${BASE}/geocode`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address }),
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch {
+    return null
+  }
+}
+
 export async function recommend(lat: number, lon: number, query: string) {
   const res = await fetch(`${BASE}/recommend`, {
     method: 'POST',
@@ -156,3 +170,19 @@ export async function confirmVisit(venue_id: number) {
 }
 
 export class NotFoundError extends Error {}
+
+export async function trackEvent(
+  eventName: string,
+  payload?: Record<string, unknown>,
+): Promise<void> {
+  try {
+    const body: Record<string, unknown> = { event_name: eventName, ...payload }
+    await fetch(`${BASE}/events`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(body),
+    })
+  } catch {
+    // Fire-and-forget: tracking failure must never break UI
+  }
+}
