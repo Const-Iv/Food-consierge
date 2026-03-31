@@ -169,10 +169,17 @@ def _build_card(
     else:
         relationship_label = "Новое место"
 
-    fit_explanation = _generate_fit_explanation(scored.scores)
-    fit_bullets = _build_fit_bullets(scored.scores, scored.eta_minutes)
-
-    risk_note = format_risk_note(confidence) if confidence else None
+    from bot.services.explainer import build_explanation
+    explanation = build_explanation(
+        venue=venue,
+        scores=scored.scores,
+        confidence=confidence,
+        eta_minutes=scored.eta_minutes,
+        relationship_type=relationship_type,
+    )
+    fit_explanation = explanation.short
+    fit_bullets = explanation.bullets
+    risk_note = explanation.risk_note
     confidence_level = confidence.level.value if confidence else "medium"
 
     return RecommendationCard(
