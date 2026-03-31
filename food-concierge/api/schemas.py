@@ -145,3 +145,17 @@ class ParseProfileResponse(BaseModel):
     home_address: str | None = None
     trusted_venues: list[str] = []
     notes: str | None = None
+
+
+class ConfigUpdate(BaseModel):
+    updates: dict[str, str]
+
+
+class ReviewQueueItem(BaseModel):
+    id: int
+    entity_type: str
+    entity_id: int | None = None
+    severity: str
+    issue_type: str
+    status: str
+    created_at: str
