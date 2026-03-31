@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import BottomNav from '../components/BottomNav'
-import Icon from '../components/Icon'
 import { getRecommendations } from '../api'
 
 export default function Results() {
@@ -134,7 +133,11 @@ export default function Results() {
                   <div className="mb-3">
                     <h3 className="text-2xl font-bold text-on-surface">{card.name}</h3>
                     <p className="text-secondary font-semibold">
-                      {card.cuisine} · {card.eta_minutes ? `${card.eta_minutes} мин` : ''} · {card.avg_check ? `~${card.avg_check}₽` : ''}
+                      {[
+                        card.cuisine,
+                        card.eta_minutes ? `${card.eta_minutes} мин` : null,
+                        card.avg_check ? `~${card.avg_check}₽` : null,
+                      ].filter(Boolean).join(' · ')}
                     </p>
                   </div>
 
