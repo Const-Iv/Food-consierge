@@ -61,3 +61,59 @@ class RecommendResponse(BaseModel):
     cards: list[VenueCardOut]
     response_text: str = ""  # backward compat: formatted text
     venues_count: int = 0
+
+
+class AuthPhoneRequest(BaseModel):
+    phone: str
+    telegram_id: str
+
+
+class ProfileResponse(BaseModel):
+    id: int
+    phone: str | None = None
+    username: str | None = None
+    is_guest: int = 1
+    onboarding_done: int = 0
+    preferred_cuisines: list[str] = []
+    restrictions: list[str] = []
+    budget_min: int = 0
+    budget_max: int = 2000
+    home_address: str | None = None
+    home_lat: float | None = None
+    home_lon: float | None = None
+    work_address: str | None = None
+    work_lat: float | None = None
+    work_lon: float | None = None
+    profile_notes: str | None = None
+    consent_terms: int = 0
+    consent_data: int = 0
+    consent_food_prefs: int = 0
+    consent_marketing: int = 0
+
+
+class ProfileUpdate(BaseModel):
+    preferred_cuisines: list[str] | None = None
+    restrictions: list[str] | None = None
+    budget_max: int | None = None
+    home_address: str | None = None
+    work_address: str | None = None
+    profile_notes: str | None = None
+    is_guest: int | None = None
+    onboarding_done: int | None = None
+    consent_terms: int | None = None
+    consent_data: int | None = None
+    consent_food_prefs: int | None = None
+    consent_marketing: int | None = None
+
+
+class ParseProfileRequest(BaseModel):
+    text: str
+
+
+class ParseProfileResponse(BaseModel):
+    restrictions: list[str] = []
+    cuisines: list[str] = []
+    work_address: str | None = None
+    home_address: str | None = None
+    trusted_venues: list[str] = []
+    notes: str | None = None
