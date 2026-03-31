@@ -25,7 +25,6 @@ import json
 import os
 import re
 import sys
-import urllib.request
 from datetime import datetime, timezone
 
 import aiosqlite
@@ -176,7 +175,7 @@ async def get_wall_photo_urls(client: httpx.AsyncClient, group_id: int) -> list[
         if text and not _MENU_WALL_RE.search(text):
             continue
         for att in photo_attachments:
-            url = pick_photo_url(att["photo"].get("sizes", []))
+            url = pick_photo_url((att.get("photo") or {}).get("sizes", []))
             if url:
                 urls.append(url)
         if len(urls) >= MAX_WALL_PHOTOS:
@@ -187,12 +186,12 @@ async def get_wall_photo_urls(client: httpx.AsyncClient, group_id: int) -> list[
 
 # ── Claude Vision ────────────────────────────────────────────────────────────
 
-def download_image_b64(url: str) -> str | None:
+async def download_image_b64(client: httpx.AsyncClient, url: str) -> str | None:
     """Download image and return as base64 string."""
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return base64.standard_b64encode(r.read()).decode()
+        resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+        resp.raise_for_status()
+        return base64.standard_b64encode(resp.content).decode()
     except Exception as e:
         print(f"  Download error: {e}")
         return None
@@ -244,6 +243,10 @@ async def extract_dishes_from_photo(venue_name: str, img_b64: str) -> list[dict]
             else:
                 raise
 
+    if resp.status_code not in range(200, 300):
+        print(f"  All Vision retries exhausted (HTTP {resp.status_code}), skipping photo")
+        return []
+
     data = resp.json()
     text = data.get("content", "").strip()
     if not text:
@@ -292,7 +295,7 @@ async def process_venue(
         all_dishes: list[dict] = []
         for i, url in enumerate(album_urls):
             print(f"  Album photo {i+1}/{len(album_urls)}: {url.split('/')[-1]}")
-            img_b64 = download_image_b64(url)
+            img_b64 = await download_image_b64(client, url)
             if not img_b64:
                 continue
             dishes = await extract_dishes_from_photo(venue_name, img_b64)
@@ -306,7 +309,7 @@ async def process_venue(
             print(f"  Wall: {len(wall_urls)} photo(s) to try")
             for i, url in enumerate(wall_urls):
                 print(f"  Wall photo {i+1}/{len(wall_urls)}: {url.split('/')[-1]}")
-                img_b64 = download_image_b64(url)
+                img_b64 = await download_image_b64(client, url)
                 if not img_b64:
                     continue
                 dishes = await extract_dishes_from_photo(venue_name, img_b64)
