@@ -242,4 +242,20 @@ MIGRATIONS_SQL = [
     "ALTER TABLE users ADD COLUMN consent_marketing INTEGER DEFAULT 0",
     "ALTER TABLE users ADD COLUMN is_guest INTEGER DEFAULT 1",
     "ALTER TABLE users ADD COLUMN profile_notes TEXT",
+    "CREATE TABLE IF NOT EXISTS venue_intents (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, venue_id INTEGER NOT NULL, venue_name TEXT, source TEXT DEFAULT 'route', survey_result TEXT, rating INTEGER, tags_json TEXT, will_return INTEGER, comment TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, surveyed_at DATETIME)",
+    # Menu freshness tracking
+    "ALTER TABLE venues ADD COLUMN menu_updated_at TEXT",
+    # Config table for runtime-adjustable thresholds and feature flags
+    """CREATE TABLE IF NOT EXISTS config (
+        key        TEXT PRIMARY KEY,
+        value      TEXT NOT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )""",
+    # Seed default config values (INSERT OR IGNORE — safe to run multiple times)
+    "INSERT OR IGNORE INTO config (key, value) VALUES ('venue_min_confidence_threshold', '0.3')",
+    "INSERT OR IGNORE INTO config (key, value) VALUES ('allergen_safety_threshold', '0.3')",
+    "INSERT OR IGNORE INTO config (key, value) VALUES ('max_radius_km', '5.0')",
+    "INSERT OR IGNORE INTO config (key, value) VALUES ('use_ai_explanations', 'false')",
+    "INSERT OR IGNORE INTO config (key, value) VALUES ('use_ai_parser', 'true')",
+    "INSERT OR IGNORE INTO config (key, value) VALUES ('min_menu_options_required', '2')",
 ]
