@@ -176,15 +176,32 @@ export default function Results() {
 
                   {card.menu_options?.length > 0 && (
                     <div className="space-y-4 mb-6">
-                      {card.menu_options.slice(0, 2).map((dish, i) => (
-                        <div key={i} className="flex justify-between items-center">
-                          <div>
-                            <p className="font-bold text-on-surface">{dish.role_label}</p>
-                            <p className="text-xs text-on-surface-variant">
-                              {dish.total_price ? `${dish.total_price} ₽ · ` : ''}{dish.items?.slice(0, 2).map(it => it.name).join(', ') || ''}
-                            </p>
+                      {card.menu_options.slice(0, 2).map((opt, i) => (
+                        <div key={i}>
+                          <p className="font-bold text-on-surface mb-1">{opt.role_label}</p>
+                          <div className="space-y-0.5">
+                            {opt.items?.map((item, j) => (
+                              <div key={j} className="flex justify-between items-baseline">
+                                <span className="text-sm text-on-surface-variant">{item.name}</span>
+                                {item.price != null && item.price > 0 && (
+                                  <span className="text-sm text-on-surface-variant ml-2 shrink-0">
+                                    {Math.round(item.price)} ₽
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                            {opt.total_price != null && (
+                              <>
+                                <div className="border-t border-outline-variant my-1" />
+                                <div className="flex justify-between items-baseline">
+                                  <span className="text-sm font-semibold text-on-surface">Итого</span>
+                                  <span className="text-sm font-semibold text-on-surface">
+                                    {Math.round(opt.total_price)} ₽
+                                  </span>
+                                </div>
+                              </>
+                            )}
                           </div>
-                          <span className="material-symbols-outlined text-primary">add_circle</span>
                         </div>
                       ))}
                     </div>
