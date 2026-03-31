@@ -47,7 +47,7 @@ MAX_ALBUM_PHOTOS = 20
 MAX_WALL_PHOTOS = 20
 MIN_DISHES_FROM_ALBUMS = 3
 
-_VK_SCREEN_NAME_RE = re.compile(r'vk\.com/([a-zA-Z0-9_.]+?)/?$')
+_VK_SCREEN_NAME_RE = re.compile(r'vk\.com/([a-zA-Z0-9_.]+?)$')
 _MENU_ALBUM_RE = re.compile(r'меню|прайс|цены|блюда|food|price', re.IGNORECASE)
 _MENU_WALL_RE = re.compile(r'меню|прайс|цены|блюда|новое меню|обновили меню', re.IGNORECASE)
 
@@ -67,7 +67,7 @@ def pick_photo_url(sizes: list[dict]) -> str | None:
     """Pick the best-quality photo URL from VK photo sizes list.
     Prefers type 'z' (2560px), then 'y' (807px), then largest by width.
     """
-    by_type = {s["type"]: s["url"] for s in sizes if s.get("url")}
+    by_type = {s["type"]: s["url"] for s in sizes if s.get("url") and "type" in s}
     if "z" in by_type:
         return by_type["z"]
     if "y" in by_type:

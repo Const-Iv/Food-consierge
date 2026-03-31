@@ -71,3 +71,8 @@ def test_dedup_dishes_by_name():
 def test_dedup_dishes_empty():
     from scripts.parse_vk_menus import dedup_dishes
     assert dedup_dishes([]) == []
+
+
+def test_pick_photo_url_empty():
+    from scripts.parse_vk_menus import pick_photo_url
+    assert pick_photo_url([]) is None
