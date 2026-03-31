@@ -230,6 +230,9 @@ async def run_recommendation(
     # 3. Detect scenario weights
     scenario_weights, scenario_label = get_scenario_weights(query)
 
+    import asyncio as _asyncio
+    from dataclasses import asdict as _asdict
+
     # 4. Rank
     scored = rank_venues(
         venues=all_venues,
@@ -240,6 +243,12 @@ async def run_recommendation(
         affinities=affinities,
         weights=scenario_weights,
     )
+
+    # Split: passed venues vs rejected (with reasons from ranking)
+    all_scored = scored  # rank_venues returns all, rejected have rejection_reason set
+    passed = [sv for sv in all_scored if sv.rejection_reason is None]
+    rejected_by_ranking = [sv for sv in all_scored if sv.rejection_reason is not None]
+    scored = passed  # use only passed venues going forward
 
     # 5. Confidence
     confidences = {}
@@ -282,6 +291,48 @@ async def run_recommendation(
             ensure_ascii=False,
         )
         await save_recommendation_response(request_id, cards_json, "api", latency_ms)
+
+        # Log pipeline events (fire and forget)
+        async def _log_events():
+            try:
+                from bot.db.events import log_event
+                # candidate_filtered_out — for each rejected venue
+                for sv in rejected_by_ranking:
+                    await log_event(
+                        "candidate_filtered_out",
+                        request_id=request_id,
+                        venue_id=sv.venue.get("id"),
+                        platform="api",
+                        payload={"reason": sv.rejection_reason},
+                    )
+                # candidate_scored — for top-10 passed venues
+                for sv in all_scored[:10]:
+                    if sv.rejection_reason is None:
+                        await log_event(
+                            "candidate_scored",
+                            request_id=request_id,
+                            venue_id=sv.venue.get("id"),
+                            platform="api",
+                            payload={
+                                "total_score": sv.total_score,
+                                "breakdown": _asdict(sv.scores),
+                            },
+                        )
+                # response_composed — summary of final cards
+                await log_event(
+                    "response_composed",
+                    request_id=request_id,
+                    platform="api",
+                    payload={
+                        "venue_ids": [c.venue.get("id") for c in cards],
+                        "familiar_count": sum(1 for c in cards if c.relationship_type == "familiar"),
+                        "new_count": sum(1 for c in cards if c.relationship_type == "new"),
+                    },
+                )
+            except Exception as _e:
+                logger.error(f"Event logging failed: {_e}")
+
+        _asyncio.ensure_future(_log_events())
     except Exception as e:
         logger.error(f"Failed to save recommendation: {e}")
 

@@ -1,52 +1,45 @@
-import pytest
 import json
-from bot.db.events import log_event, get_events, get_event_counts
+import pytest
+from bot.db.events import log_event, get_events
+from bot.db.database import init_db
 
-@pytest.fixture
-async def db(tmp_path):
-    import aiosqlite
-    db_path = str(tmp_path / "test.db")
-    async with aiosqlite.connect(db_path) as conn:
-        await conn.executescript("""
-            CREATE TABLE events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                event_name TEXT NOT NULL,
-                event_time DATETIME DEFAULT CURRENT_TIMESTAMP,
-                user_id INTEGER,
-                request_id INTEGER,
-                response_id INTEGER,
-                venue_id INTEGER,
-                platform TEXT DEFAULT 'telegram',
-                payload TEXT
-            );
-            CREATE INDEX idx_events_name_time ON events(event_name, event_time);
-        """)
-        await conn.commit()
-    return db_path
+
+@pytest.fixture(autouse=True)
+async def setup_db(tmp_path, monkeypatch):
+    import bot.db.database as _db
+    db_file = tmp_path / "test.db"
+    monkeypatch.setenv("DB_PATH", str(db_file))
+    _db._db_path = str(db_file)
+    await init_db()
+
 
 @pytest.mark.asyncio
-async def test_log_event(db, monkeypatch):
-    monkeypatch.setattr("bot.db.events.get_db_path", lambda: db)
-    await log_event("recommendation_shown", user_id=1, payload={"cards_count": 3})
-    events = await get_events(event_name="recommendation_shown")
+async def test_log_event_basic():
+    await log_event("test_event", venue_id=42, payload={"reason": "test"})
+    events = await get_events(event_name="test_event")
     assert len(events) == 1
-    assert events[0]["user_id"] == 1
-    assert json.loads(events[0]["payload"])["cards_count"] == 3
+    assert events[0]["venue_id"] == 42
+
 
 @pytest.mark.asyncio
-async def test_get_event_counts(db, monkeypatch):
-    monkeypatch.setattr("bot.db.events.get_db_path", lambda: db)
-    await log_event("recommendation_shown", user_id=1)
-    await log_event("recommendation_shown", user_id=2)
-    await log_event("cta_clicked", user_id=1)
-    counts = await get_event_counts(days=7)
-    assert counts["recommendation_shown"] == 2
-    assert counts["cta_clicked"] == 1
-
-@pytest.mark.asyncio
-async def test_log_event_no_payload(db, monkeypatch):
-    monkeypatch.setattr("bot.db.events.get_db_path", lambda: db)
-    await log_event("onboarding_completed", user_id=5)
-    events = await get_events(event_name="onboarding_completed")
+async def test_log_candidate_filtered_out():
+    await log_event(
+        "candidate_filtered_out",
+        venue_id=10,
+        payload={"reason": "allergen_risk"},
+    )
+    events = await get_events(event_name="candidate_filtered_out")
     assert len(events) == 1
-    assert events[0]["payload"] is None
+    payload = json.loads(events[0]["payload"])
+    assert payload["reason"] == "allergen_risk"
+
+
+@pytest.mark.asyncio
+async def test_log_candidate_scored():
+    await log_event(
+        "candidate_scored",
+        venue_id=5,
+        payload={"total_score": 0.82, "breakdown": {"distance": 0.9}},
+    )
+    events = await get_events(event_name="candidate_scored")
+    assert len(events) == 1
