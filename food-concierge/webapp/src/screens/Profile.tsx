@@ -21,41 +21,34 @@ const BUDGET_OPTIONS = [
   { label: 'Без лимита', value: 0 },
 ]
 
-interface ProfileData {
-  cuisine_pref: string | null
-  dietary_pref: string | null
-  budget_pref: number | null
-}
-
 export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+
   const [cuisines, setCuisines] = useState<string[]>([])
   const [restrictions, setRestrictions] = useState<string[]>([])
   const [budget, setBudget] = useState<number>(0)
-  const [saved, setSaved] = useState(false)
+  const [homeAddress, setHomeAddress] = useState('')
+  const [workAddress, setWorkAddress] = useState('')
+  const [notes, setNotes] = useState('')
 
   useEffect(() => {
     getProfile()
-      .then((data: ProfileData) => {
-        try {
-          if (data.cuisine_pref) setCuisines(JSON.parse(data.cuisine_pref))
-        } catch { /* ignore */ }
-        try {
-          if (data.dietary_pref) setRestrictions(JSON.parse(data.dietary_pref))
-        } catch { /* ignore */ }
-        if (data.budget_pref) setBudget(data.budget_pref)
+      .then(data => {
+        setCuisines(data.preferred_cuisines ?? [])
+        setRestrictions(data.restrictions ?? [])
+        setBudget(data.budget_max ?? 0)
+        setHomeAddress(data.home_address ?? '')
+        setWorkAddress(data.work_address ?? '')
+        setNotes(data.profile_notes ?? '')
       })
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
 
   const toggleChip = (list: string[], item: string, setter: (v: string[]) => void) => {
-    if (list.includes(item)) {
-      setter(list.filter((x) => x !== item))
-    } else {
-      setter([...list, item])
-    }
+    setter(list.includes(item) ? list.filter(x => x !== item) : [...list, item])
   }
 
   const handleSave = async () => {
@@ -66,6 +59,9 @@ export default function Profile() {
         preferred_cuisines: cuisines,
         restrictions,
         budget_max: budget || undefined,
+        home_address: homeAddress || undefined,
+        work_address: workAddress || undefined,
+        profile_notes: notes || undefined,
       })
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
@@ -85,72 +81,71 @@ export default function Profile() {
     <div className="p-4 pb-24">
       <h1 className="text-xl font-bold mb-6">Профиль</h1>
 
-      {/* Cuisines */}
       <section className="mb-6">
         <h2 className="font-medium mb-3">Любимые кухни</h2>
         <div className="flex flex-wrap gap-2">
-          {CUISINE_OPTIONS.map((c) => (
-            <button
-              key={c}
-              onClick={() => toggleChip(cuisines, c, setCuisines)}
+          {CUISINE_OPTIONS.map(c => (
+            <button key={c} onClick={() => toggleChip(cuisines, c, setCuisines)}
               className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                cuisines.includes(c)
-                  ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]'
-                  : 'bg-white border-gray-300 text-gray-700'
-              }`}
-            >
+                cuisines.includes(c) ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]' : 'bg-white border-gray-300 text-gray-700'
+              }`}>
               {c}
             </button>
           ))}
         </div>
       </section>
 
-      {/* Restrictions */}
       <section className="mb-6">
         <h2 className="font-medium mb-3">Ограничения</h2>
         <div className="flex flex-wrap gap-2">
-          {RESTRICTION_OPTIONS.map((r) => (
-            <button
-              key={r}
-              onClick={() => toggleChip(restrictions, r, setRestrictions)}
+          {RESTRICTION_OPTIONS.map(r => (
+            <button key={r} onClick={() => toggleChip(restrictions, r, setRestrictions)}
               className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                restrictions.includes(r)
-                  ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]'
-                  : 'bg-white border-gray-300 text-gray-700'
-              }`}
-            >
+                restrictions.includes(r) ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]' : 'bg-white border-gray-300 text-gray-700'
+              }`}>
               {r}
             </button>
           ))}
         </div>
       </section>
 
-      {/* Budget */}
       <section className="mb-6">
         <h2 className="font-medium mb-3">Бюджет на человека</h2>
         <div className="flex flex-wrap gap-2">
-          {BUDGET_OPTIONS.map((b) => (
-            <button
-              key={b.value}
-              onClick={() => setBudget(b.value)}
+          {BUDGET_OPTIONS.map(b => (
+            <button key={b.value} onClick={() => setBudget(b.value)}
               className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                budget === b.value
-                  ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]'
-                  : 'bg-white border-gray-300 text-gray-700'
-              }`}
-            >
+                budget === b.value ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]' : 'bg-white border-gray-300 text-gray-700'
+              }`}>
               {b.label}
             </button>
           ))}
         </div>
       </section>
 
-      {/* Save */}
-      <button
-        onClick={handleSave}
-        disabled={saving}
-        className="w-full bg-[var(--terracotta)] text-white py-3 rounded-lg font-medium disabled:opacity-50"
-      >
+      <section className="mb-4">
+        <h2 className="font-medium mb-2">🏠 Адрес дома</h2>
+        <input type="text" value={homeAddress} onChange={e => setHomeAddress(e.target.value)}
+          placeholder="ул. Ленина, 5"
+          className="w-full border border-gray-300 rounded-lg p-3 text-sm" />
+      </section>
+
+      <section className="mb-4">
+        <h2 className="font-medium mb-2">💼 Адрес работы</h2>
+        <input type="text" value={workAddress} onChange={e => setWorkAddress(e.target.value)}
+          placeholder="Адмиралтейство, СПБ"
+          className="w-full border border-gray-300 rounded-lg p-3 text-sm" />
+      </section>
+
+      <section className="mb-6">
+        <h2 className="font-medium mb-2">📝 Заметки</h2>
+        <textarea value={notes} onChange={e => setNotes(e.target.value)}
+          placeholder="Доверяю ресторанам Новикова, не ем острое..."
+          className="w-full border border-gray-300 rounded-lg p-3 text-sm h-20" />
+      </section>
+
+      <button onClick={handleSave} disabled={saving}
+        className="w-full bg-[var(--terracotta)] text-white py-3 rounded-lg font-medium disabled:opacity-50">
         {saving ? 'Сохраняю...' : saved ? 'Сохранено!' : 'Сохранить'}
       </button>
     </div>
