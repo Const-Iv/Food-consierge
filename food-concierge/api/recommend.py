@@ -184,8 +184,6 @@ async def run_recommendation(
     if budget_max:
         user["budget_max"] = budget_max
 
-    restrictions = json.loads(user.get("restrictions") or "[]")
-
     # Initialize context_flags early (needed by parser integration)
     context_flags = {"dog_friendly": detect_dog_request(query)}
 
@@ -246,7 +244,7 @@ async def run_recommendation(
     # 5. Confidence
     confidences = {}
     for sv in scored[:10]:
-        conf = calculate_confidence(sv.venue, restrictions, sv.matched_dishes)
+        conf = calculate_confidence(sv.venue, existing_restrictions, sv.matched_dishes)
         confidences[sv.venue["id"]] = conf
 
     # 6. Compose cards
@@ -260,7 +258,7 @@ async def run_recommendation(
         except Exception:
             dishes = []
         options = generate_menu_options(
-            dishes, restrictions, user.get("budget_max", 2000), card.matched_dishes,
+            dishes, existing_restrictions, user.get("budget_max", 2000), card.matched_dishes,
         )
         card.menu_options = [
             {
