@@ -25,6 +25,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const [cuisines, setCuisines] = useState<string[]>([])
   const [restrictions, setRestrictions] = useState<string[]>([])
@@ -54,18 +55,21 @@ export default function Profile() {
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
+    setSaveError('')
     try {
       await updateProfile({
         preferred_cuisines: cuisines,
         restrictions,
-        budget_max: budget || undefined,
+        budget_max: budget !== null ? budget : undefined,
         home_address: homeAddress || undefined,
         work_address: workAddress || undefined,
         profile_notes: notes || undefined,
       })
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
-    } catch { /* ignore */ }
+    } catch {
+      setSaveError('Не удалось сохранить. Попробуй ещё раз.')
+    }
     setSaving(false)
   }
 
@@ -148,6 +152,7 @@ export default function Profile() {
         className="w-full bg-[var(--terracotta)] text-white py-3 rounded-lg font-medium disabled:opacity-50">
         {saving ? 'Сохраняю...' : saved ? 'Сохранено!' : 'Сохранить'}
       </button>
+      {saveError && <p className="text-red-500 text-sm mt-2 text-center">{saveError}</p>}
     </div>
   )
 }

@@ -47,7 +47,8 @@ export default function Onboarding({ onComplete }: Props) {
     const tg = getTgWebApp()
     if (tg?.requestContact) {
       setPhoneLoading(true)
-      tg.onEvent('contactRequested', async (data: any) => {
+      const handler = async (data: any) => {
+        tg.offEvent('contactRequested', handler)
         setPhoneLoading(false)
         if (data?.status === 'sent') {
           const phone = data?.response?.contact?.phone_number
@@ -67,7 +68,8 @@ export default function Onboarding({ onComplete }: Props) {
           setPhoneError('Телефон не передан. Введи вручную.')
           setShowManual(true)
         }
-      })
+      }
+      tg.onEvent('contactRequested', handler)
       tg.requestContact()
     } else {
       setShowManual(true)
