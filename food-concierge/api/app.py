@@ -307,6 +307,8 @@ async def update_profile_endpoint(request: Request, data: ProfileUpdate):
             updates["home_lon"] = lon
         else:
             updates["home_address"] = data.home_address
+            updates["home_lat"] = None
+            updates["home_lon"] = None
 
     if data.work_address is not None:
         from bot.services.geocoder import geocode_address
