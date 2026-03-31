@@ -39,7 +39,20 @@ async def main():
 
     geocoded = 0
     for vid, name, addr in rows:
-        if not addr or addr in ("Киров", "Киров (доставка)") or "р-н" in addr or "Корзина" in addr:
+        if not addr or "р-н" in addr or "Корзина" in addr:
+            continue
+
+        # Placeholder addresses: skip normal cleaning, try geocoding by venue name instead
+        if addr in ("Киров", "Киров (доставка)"):
+            name_query = f"{name}, Киров"
+            geo = await geocode_address(name_query)
+            if geo:
+                cur.execute("UPDATE venues SET lat=?, lon=? WHERE id=?", (geo[0], geo[1], vid))
+                geocoded += 1
+                print(f"  OK (by name): {name} | '{name_query}' -> {geo[0]:.4f},{geo[1]:.4f}")
+            else:
+                print(f"  FAIL (by name): {name} | '{name_query}'")
+            await asyncio.sleep(1.1)
             continue
 
         clean = clean_addr(addr)

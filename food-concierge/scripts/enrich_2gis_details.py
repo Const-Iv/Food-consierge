@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Scrape individual 2GIS venue pages to enrich: cuisine, phone, avg_check, rating, tags.
+Scrape individual 2GIS venue pages to enrich: cuisine, phone, avg_check, rating, tags, address.
 Only processes venues that have a maps_url (2GIS link) but missing data.
 """
 import asyncio
@@ -13,6 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from bot.services.parser.firecrawl import scrape
+from bot.services.geocoder import geocode_address
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("enrich_2gis")
@@ -38,6 +39,15 @@ _CATEGORY_RE = re.compile(
     r"Пекарня|Суши-бар|Фастфуд|Бистро|Шашлычная|Блинная|Пельменная|Чайхана)\b",
     re.IGNORECASE,
 )
+# Address extraction: 2GIS embeds address as JSON field "addressName"
+_ADDR_JSON_RE = re.compile(r'"addressName"\s*:\s*"([^"]{5,80})"')
+# Fallback: plain text pattern like "Киров, ул. Ленина, 5" or "ул. Ленина, 5, Киров"
+_ADDR_TEXT_RE = re.compile(
+    r'(?:г\.?\s*)?Киров,\s*((?:ул\.|пр\.|пл\.|б-р|пер\.|д\.|[А-Я][а-яё]+\.?)\s*[^"<\n]{3,60})',
+    re.IGNORECASE,
+)
+# Placeholder addresses that should be replaced
+_PLACEHOLDER_ADDRS = {"Киров", "Киров (доставка)"}
 
 
 def parse_2gis_venue_page(md: str) -> dict:
@@ -72,6 +82,19 @@ def parse_2gis_venue_page(md: str) -> dict:
     if cat_m:
         info["category_2gis"] = cat_m.group(1)
 
+    # Address extraction — prefer JSON field, fallback to text pattern
+    addr_m = _ADDR_JSON_RE.search(md)
+    if addr_m:
+        raw_addr = addr_m.group(1).strip()
+        # Normalize: ensure city prefix
+        if "Киров" not in raw_addr:
+            raw_addr = f"Киров, {raw_addr}"
+        info["address"] = raw_addr
+    else:
+        addr_m = _ADDR_TEXT_RE.search(md)
+        if addr_m:
+            info["address"] = f"Киров, {addr_m.group(1).strip()}"
+
     return info
 
 
@@ -80,12 +103,16 @@ async def main():
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
 
-    # Get venues with 2GIS URL and missing cuisine OR missing phone OR missing avg_check
+    # Get venues with 2GIS URL and missing cuisine OR phone OR avg_check OR placeholder address
     cur.execute("""
-        SELECT id, name, maps_url, cuisine, phone, avg_check, tags_json, rating_2gis
+        SELECT id, name, maps_url, cuisine, phone, avg_check, tags_json, rating_2gis, address, lat, lon
         FROM venues
         WHERE maps_url IS NOT NULL AND maps_url LIKE '%2gis%'
-        AND (cuisine IS NULL OR phone IS NULL OR avg_check IS NULL OR rating_2gis IS NULL)
+        AND (
+            cuisine IS NULL OR phone IS NULL OR avg_check IS NULL OR rating_2gis IS NULL
+            OR address IS NULL OR address IN ('Киров', 'Киров (доставка)')
+            OR lat IS NULL
+        )
         ORDER BY id
     """)
     venues = cur.fetchall()
@@ -121,6 +148,19 @@ async def main():
             updates.append("rating_2gis = ?")
             params.append(info["rating_2gis"])
 
+        # Update address if current one is a placeholder or NULL
+        new_address = info.get("address")
+        current_addr = v["address"]
+        needs_addr_update = (
+            new_address
+            and new_address not in _PLACEHOLDER_ADDRS
+            and (current_addr is None or current_addr in _PLACEHOLDER_ADDRS)
+        )
+        if needs_addr_update:
+            updates.append("address = ?")
+            params.append(new_address)
+            logger.info("  %s: address -> %s", v["name"], new_address)
+
         # Update tags
         try:
             tags = json.loads(v["tags_json"]) if v["tags_json"] else {}
@@ -146,6 +186,19 @@ async def main():
             enriched += 1
             logger.info("  %s: %s", v["name"], {k: v for k, v in info.items() if v})
 
+        # Geocode if we have/got a real address but still missing coordinates
+        addr_for_geo = new_address if needs_addr_update else current_addr
+        if addr_for_geo and addr_for_geo not in _PLACEHOLDER_ADDRS and not v["lat"]:
+            conn.commit()  # flush address write first
+            await asyncio.sleep(1.1)  # Nominatim rate-limit
+            geo = await geocode_address(addr_for_geo)
+            if geo:
+                cur.execute("UPDATE venues SET lat=?, lon=? WHERE id=?", (geo[0], geo[1], v["id"]))
+                conn.commit()
+                logger.info("  %s: geocoded -> %.4f,%.4f", v["name"], geo[0], geo[1])
+            else:
+                logger.warning("  %s: geocode FAILED for '%s'", v["name"], addr_for_geo)
+
         # Commit every 10 venues
         if enriched % 10 == 0 and enriched > 0:
             conn.commit()
@@ -163,6 +216,11 @@ async def main():
     no_check = cur.fetchone()[0]
     cur.execute("SELECT COUNT(*) FROM venues WHERE rating_2gis IS NOT NULL")
     with_rating = cur.fetchone()[0]
+
+    cur.execute("SELECT COUNT(*) FROM venues WHERE lat IS NULL")
+    no_coords = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM venues WHERE address IN ('Киров', 'Киров (доставка)') OR address IS NULL")
+    placeholder_addrs = cur.fetchone()[0]
     conn.close()
 
     logger.info("=== DONE ===")
@@ -171,6 +229,8 @@ async def main():
     logger.info("Still no phone: %d", no_phone)
     logger.info("Still no avg_check: %d", no_check)
     logger.info("With 2GIS rating: %d", with_rating)
+    logger.info("Still no coordinates: %d", no_coords)
+    logger.info("Still placeholder address: %d", placeholder_addrs)
 
 
 if __name__ == "__main__":

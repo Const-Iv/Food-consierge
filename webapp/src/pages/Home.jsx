@@ -1,72 +1,214 @@
 import { useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import BottomNav from '../components/BottomNav'
-import Chip from '../components/Chip'
 import Icon from '../components/Icon'
+import { getRecommendations } from '../api'
 import { quickScenarios } from '../data/mock'
+
+const BADGE_BY_RELATIONSHIP = {
+  familiar:  { icon: 'verified',     color: 'bg-secondary-container text-on-secondary-container' },
+  regular:   { icon: 'favorite',     color: 'bg-secondary-container text-on-secondary-container' },
+  new:       { icon: 'query_stats',  color: 'bg-tertiary-fixed text-on-tertiary-fixed-variant' },
+  discovery: { icon: 'explore',      color: 'bg-primary-fixed text-on-primary-fixed-variant' },
+}
+
+function confidenceLabel(level) {
+  return { high: '↑ Высокая', medium: '~ Средняя', low: '↓ Низкая' }[level] || ''
+}
 
 export default function Home() {
   const navigate = useNavigate()
-  const [selected, setSelected] = useState(new Set())
-
-  const toggle = (label) => {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      next.has(label) ? next.delete(label) : next.add(label)
-      return next
-    })
-  }
+  const [cards, setCards] = useState([])
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    getRecommendations({ query: 'поесть', lat: 58.6035, lon: 49.6668 })
+      .then((data) => setCards(data.cards || []))
+      .catch(() => setCards([]))
+      .finally(() => setLoading(false))
+  }, [])
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Header */}
-      <header className="bg-surface/85 backdrop-blur-xl sticky top-0 z-40 flex justify-between items-center w-full px-6 py-4 shadow-ambient">
-        <div className="flex items-center gap-2 text-primary">
-          <Icon name="location_on" className="text-xl" />
-          <span className="text-sm font-semibold tracking-tight">Киров, центр · 13:00</span>
+    <div className="min-h-screen bg-surface pb-36">
+      {/* TopAppBar */}
+      <header className="bg-surface flex justify-between items-center w-full px-6 py-4 sticky top-0 z-50 shadow-[0_2px_8px_rgba(29,29,3,0.04)]">
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-primary text-xl">location_on</span>
+          <span className="text-on-surface-variant font-medium text-sm">Киров · сейчас</span>
         </div>
-        <h1 className="text-xl font-bold font-headline text-primary">Food Concierge</h1>
+        <h1 className="font-headline font-bold text-2xl tracking-tight text-primary">Тур-де-Кафе</h1>
+        <button
+          onClick={() => navigate('/clarifier')}
+          className="text-primary hover:opacity-80 transition-opacity active:scale-95"
+        >
+          <span className="material-symbols-outlined">tune</span>
+        </button>
       </header>
 
-      <main className="flex-1 px-6 pt-12 pb-32">
+      <main className="px-6 pt-4 max-w-md mx-auto">
         {/* Hero */}
-        <section className="mb-10">
-          <h2 className="text-5xl font-bold font-headline leading-tight tracking-tighter mb-3">
-            Где сегодня поесть?
-          </h2>
-          <p className="text-lg text-on-surface-variant leading-relaxed max-w-[85%]">
-            Подберём место и блюда под ваш запрос
+        <section className="mb-8">
+          <h2 className="text-4xl font-bold text-on-background mb-2">Где мне поесть сейчас?</h2>
+          <p className="text-on-surface-variant text-lg leading-relaxed">
+            Персональные рекомендации блюд, подобранные под ваш запрос.
           </p>
         </section>
 
-        {/* Chips */}
-        <section className="mb-10">
-          <div className="flex flex-wrap gap-2">
+        {/* Quick chips */}
+        {quickScenarios?.length > 0 && (
+          <section className="mb-6 flex flex-wrap gap-2">
             {quickScenarios.map((label) => (
-              <Chip
+              <button
                 key={label}
-                label={label}
-                selected={selected.has(label)}
-                onClick={() => toggle(label)}
-              />
+                onClick={() => navigate('/results', { state: { query: label, lat: 58.6035, lon: 49.6668 } })}
+                className="px-4 py-2 rounded-full text-sm font-medium transition-all active:scale-95 bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
+              >
+                {label}
+              </button>
+            ))}
+          </section>
+        )}
+
+        {/* Loading skeletons */}
+        {loading && (
+          <div className="space-y-11">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-surface-container-low rounded-[1rem] overflow-hidden shadow-[0_8px_32px_rgba(29,29,3,0.04)]">
+                <div className="h-48 bg-surface-container-highest animate-pulse" />
+                <div className="p-6 space-y-3">
+                  <div className="h-6 bg-surface-container-highest rounded animate-pulse w-1/2" />
+                  <div className="h-4 bg-surface-container rounded animate-pulse w-3/4" />
+                  <div className="h-16 bg-surface-container rounded-[1rem] animate-pulse" />
+                  <div className="h-12 bg-surface-container-highest rounded-full animate-pulse" />
+                </div>
+              </div>
             ))}
           </div>
-        </section>
+        )}
 
-        {/* Context + CTA */}
-        <section className="space-y-6">
-          <p className="text-xs uppercase tracking-widest font-semibold text-on-surface-variant/60 text-center">
-            35 минут · рядом с офисом · без молочки
-          </p>
+        {/* Cards */}
+        {!loading && (
+          <div className="space-y-11">
+            {cards.map((card) => {
+              const rel = card.relationship_type || 'new'
+              const badge = BADGE_BY_RELATIONSHIP[rel] || BADGE_BY_RELATIONSHIP.new
+              const etaText = card.eta_minutes ? `${card.eta_minutes} мин пешком` : ''
+              const priceText = card.avg_check ? `~${card.avg_check} ₽` : ''
 
-          <button
-            onClick={() => navigate('/clarifier')}
-            className="w-full h-16 bg-gradient-to-br from-primary-container to-primary text-on-primary rounded-2xl text-lg font-bold shadow-lg flex items-center justify-center gap-3 active:scale-95 transition-transform"
-          >
-            Подобрать место
-            <Icon name="restaurant" />
-          </button>
-        </section>
+              return (
+                <article
+                  key={card.venue_id ?? card.name}
+                  className="bg-surface-container-low rounded-[1rem] overflow-hidden flex flex-col shadow-[0_8px_32px_rgba(29,29,3,0.04)]"
+                >
+                  {/* Photo / placeholder */}
+                  <div className="relative h-48 bg-gradient-to-br from-primary-fixed to-secondary-fixed overflow-hidden">
+                    {card.photo
+                      ? <img src={card.photo} alt={card.name} className="w-full h-full object-cover" />
+                      : <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-8xl text-primary/20">restaurant</span>
+                        </div>
+                    }
+                    <div className="absolute top-4 left-4">
+                      <span className={`${badge.color} text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full flex items-center gap-1`}>
+                        <span className="material-symbols-outlined text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>{badge.icon}</span>
+                        {card.relationship_label || 'Место'}
+                      </span>
+                    </div>
+                    {card.confidence_level === 'high' && (
+                      <div className="absolute top-4 right-4">
+                        <span className="bg-secondary-container text-on-secondary-container text-[10px] font-bold px-2 py-1 rounded-full">
+                          {confidenceLabel(card.confidence_level)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-6">
+                    <div className="mb-3">
+                      <h3 className="text-2xl font-bold text-on-surface">{card.name}</h3>
+                      <p className="text-secondary font-semibold text-sm">
+                        {[card.cuisine, etaText, priceText].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+
+                    {card.fit_explanation && (
+                      <div className="bg-surface-container-highest/40 p-4 rounded-[1rem] mb-4 italic text-on-surface-variant text-sm leading-relaxed">
+                        "{card.fit_explanation}"
+                      </div>
+                    )}
+
+                    {/* Menu options */}
+                    {card.menu_options?.length > 0 && (
+                      <div className="space-y-3 mb-5">
+                        {card.menu_options.slice(0, 2).map((opt, i) => (
+                          <div key={i} className="bg-surface-container-low rounded-[1rem] p-3">
+                            <div className="flex justify-between items-start">
+                              <span className="font-medium text-on-surface text-sm">{opt.role_label}</span>
+                              <span className="font-bold text-primary text-sm">{opt.total_price} ₽</span>
+                            </div>
+                            <div className="text-xs text-on-surface-variant mt-1">
+                              {opt.items?.slice(0, 2).map(item => item.name).join(', ')}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {card.risk_note && (
+                      <div className="bg-error-container/40 px-3 py-2 rounded-full text-xs text-on-error-container mb-4 flex items-center gap-1">
+                        <span className="material-symbols-outlined text-xs">warning</span>
+                        {card.risk_note}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        onClick={() => navigate(`/venue/${card.venue_id}`, { state: { card } })}
+                        className="py-4 bg-primary text-on-primary font-bold rounded-full text-center hover:opacity-90 active:scale-95 transition-all text-sm"
+                      >
+                        Подробнее
+                      </button>
+                      {(card.url_2gis || card.maps_url) && (
+                        <a
+                          href={card.url_2gis || card.maps_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-4 border-2 border-primary text-primary font-bold rounded-full text-center active:scale-95 text-sm flex items-center justify-center gap-1"
+                        >
+                          <span className="material-symbols-outlined text-sm">map</span>
+                          Маршрут
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+
+            {cards.length === 0 && (
+              <div className="text-center py-12">
+                <span className="material-symbols-outlined text-5xl text-on-surface-variant/40 block mb-4">search_off</span>
+                <p className="text-on-surface-variant text-lg">Нет подходящих мест</p>
+                <button
+                  onClick={() => navigate('/clarifier')}
+                  className="mt-4 px-8 py-4 bg-primary text-on-primary rounded-full font-bold"
+                >
+                  Настроить запрос
+                </button>
+              </div>
+            )}
+
+            {/* Personalize CTA */}
+            <div className="pb-4">
+              <button
+                onClick={() => navigate('/clarifier')}
+                className="w-full py-5 bg-gradient-to-r from-primary to-primary-container text-on-primary font-bold rounded-[1.5rem] shadow-[0_8px_32px_rgba(159,64,45,0.3)] active:scale-95 transition-transform flex items-center justify-center gap-3 text-lg"
+              >
+                <span>Персональный подбор</span>
+                <span className="material-symbols-outlined">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
       <BottomNav />

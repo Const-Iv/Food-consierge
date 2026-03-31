@@ -73,24 +73,56 @@ def _extract_instagram_from_text(text: str) -> str | None:
 # ── VK Public API ──────────────────────────────────────────────
 
 async def vk_group_info(client: httpx.AsyncClient, screen_name: str) -> dict:
-    """Get VK group info via API. Returns dict with site, description, links."""
-    params = {
-        "group_id": screen_name,
-        "fields": "description,site,links,contacts",
-        "v": VK_API_VERSION,
-    }
+    """Get VK group info via API (requires token) or HTML scrape fallback."""
+    # Method A: VK API with token
     if VK_TOKEN:
-        params["access_token"] = VK_TOKEN
+        params = {
+            "group_id": screen_name,
+            "fields": "description,site,links,contacts",
+            "v": VK_API_VERSION,
+            "access_token": VK_TOKEN,
+        }
+        try:
+            resp = await client.get("https://api.vk.com/method/groups.getById",
+                                    params=params, timeout=10)
+            data = resp.json()
+            if "error" not in data:
+                groups = data.get("response", {}).get("groups", [])
+                if groups:
+                    return groups[0]
+        except Exception as e:
+            logger.debug("VK API error for %s: %s", screen_name, e)
+
+    # Method B: parse public VK HTML page (no token needed)
+    return await vk_group_from_html(client, screen_name)
+
+
+async def vk_group_from_html(client: httpx.AsyncClient, screen_name: str) -> dict:
+    """Extract group site/description from VK public HTML page."""
     try:
-        resp = await client.get("https://api.vk.com/method/groups.getById",
-                                params=params, timeout=10)
-        data = resp.json()
-        if "error" in data:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        resp = await client.get(f"https://vk.com/{screen_name}",
+                                headers=headers, timeout=15, follow_redirects=True)
+        if resp.status_code != 200:
             return {}
-        groups = data.get("response", {}).get("groups", [])
-        return groups[0] if groups else {}
+        html = resp.text
+
+        result = {}
+
+        # site field embedded as JSON in page
+        site_m = re.search(r'"site":"([^"]{4,200})"', html)
+        if site_m:
+            raw = site_m.group(1).replace("\\/", "/").strip()
+            result["site"] = raw
+
+        # description
+        desc_m = re.search(r'"description":"([^"]{5,1000})"', html)
+        if desc_m:
+            result["description"] = desc_m.group(1).replace("\\n", "\n")
+
+        return result
     except Exception as e:
-        logger.debug("VK API error for %s: %s", screen_name, e)
+        logger.debug("VK HTML parse error for %s: %s", screen_name, e)
         return {}
 
 

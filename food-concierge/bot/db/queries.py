@@ -2,6 +2,7 @@
 # Callers (pipeline, handlers) are responsible for handling aiosqlite errors.
 
 import aiosqlite
+from datetime import datetime, timezone
 from bot.db.database import get_db_path
 
 
@@ -128,11 +129,16 @@ async def upsert_venue(
     maps_url: str,
     dishes_json: str,
 ) -> int:
+    # Set menu_updated_at when we have actual dishes data
+    menu_updated_at = None
+    if dishes_json and dishes_json not in ("[]", "null", ""):
+        menu_updated_at = datetime.now(timezone.utc).isoformat()
+
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute(
             """
-            INSERT INTO venues (name, address, lat, lon, cuisine, avg_check, phone, maps_url, dishes_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO venues (name, address, lat, lon, cuisine, avg_check, phone, maps_url, dishes_json, menu_updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(name, address) DO UPDATE SET
                 lat=excluded.lat,
                 lon=excluded.lon,
@@ -140,9 +146,13 @@ async def upsert_venue(
                 avg_check=excluded.avg_check,
                 phone=excluded.phone,
                 maps_url=excluded.maps_url,
-                dishes_json=excluded.dishes_json
+                dishes_json=excluded.dishes_json,
+                menu_updated_at=CASE
+                    WHEN excluded.menu_updated_at IS NOT NULL THEN excluded.menu_updated_at
+                    ELSE menu_updated_at
+                END
             """,
-            (name, address, lat, lon, cuisine, avg_check, phone, maps_url, dishes_json),
+            (name, address, lat, lon, cuisine, avg_check, phone, maps_url, dishes_json, menu_updated_at),
         )
         await db.commit()
         async with db.execute(
