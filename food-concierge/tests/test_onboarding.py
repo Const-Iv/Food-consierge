@@ -6,6 +6,21 @@ from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
+@pytest.fixture
+def tmp_db(tmp_path, monkeypatch):
+    db_path = str(tmp_path / "test.db")
+    monkeypatch.setenv("DB_PATH", db_path)
+    monkeypatch.setenv("TELEGRAM_TOKEN", "dummy")
+    monkeypatch.setenv("CLAUDE_PROXY_API_KEY", "dummy")
+    sys.modules.pop("config", None)
+    import config
+    monkeypatch.setattr(config, "DB_PATH", db_path)
+    import bot.db.database as db_module
+    monkeypatch.setattr(db_module, "config", config)
+    db_module._db_path = None
+    return db_path
+
+
 def make_update(text=None, contact=None, location=None, user_id=12345, username="testuser"):
     update = MagicMock()
     update.effective_user.id = user_id
@@ -115,3 +130,35 @@ async def test_profile_confirm_all_correct_saves_profile():
             result = await step_profile_confirm(update, ctx)
 
     assert result == ConversationHandler.END
+
+
+@pytest.mark.asyncio
+async def test_profile_notes_saved_on_confirm(tmp_db):
+    """profile_notes must contain the raw free-text entered by the user."""
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from bot.db.database import init_db
+    from bot.db.queries import get_or_create_user_by_platform, get_user_by_id
+
+    await init_db()
+    user = await get_or_create_user_by_platform("telegram", "42", "tester")
+
+    update = MagicMock()
+    update.message.text = "Всё верно ✓"
+    update.message.reply_text = AsyncMock()
+    context = MagicMock()
+    context.user_data = {
+        "user_id": user["id"],
+        "raw_profile_text": "Не ем молочку и морепродукты, работаю у Адмиралтейства",
+        "parsed_profile": None,
+    }
+
+    from bot.handlers.onboarding import step_profile_confirm
+    with patch("bot.handlers.onboarding.set_user_guest_flag", new_callable=AsyncMock):
+        with patch("bot.handlers.onboarding.update_user_profile", new_callable=AsyncMock) as mock_upd:
+            await step_profile_confirm(update, context)
+
+    # Check profile_notes was passed
+    calls_kwargs = [call.kwargs for call in mock_upd.call_args_list]
+    calls_flat = {k: v for d in calls_kwargs for k, v in d.items()}
+    assert "profile_notes" in calls_flat
+    assert calls_flat["profile_notes"] == "Не ем молочку и морепродукты, работаю у Адмиралтейства"

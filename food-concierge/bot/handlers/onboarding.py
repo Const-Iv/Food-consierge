@@ -305,6 +305,7 @@ async def reg_profile_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     parsed = await parse_profile_text(text)
     context.user_data["parsed_profile"] = parsed
+    context.user_data["raw_profile_text"] = text          # ← save raw text
 
     confirmation_text = format_profile_for_confirmation(parsed)
     await update.message.reply_text(
@@ -334,6 +335,7 @@ async def step_profile_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
             restrictions=json.dumps(parsed.restrictions, ensure_ascii=False),
             preferred_cuisines=json.dumps(parsed.cuisines, ensure_ascii=False),
             onboarding_done=1,
+            profile_notes=context.user_data.get("raw_profile_text", ""),  # ← save raw text
         )
         if parsed.work_address:
             result = await geocode_address(parsed.work_address)
@@ -351,7 +353,11 @@ async def step_profile_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
                     home_address=display,
                 )
     else:
-        await update_user_profile(user_id, onboarding_done=1)
+        await update_user_profile(
+            user_id,
+            onboarding_done=1,
+            profile_notes=context.user_data.get("raw_profile_text", ""),  # ← save raw text
+        )
 
     await set_user_guest_flag(user_id, is_guest=0)
 
