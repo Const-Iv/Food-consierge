@@ -26,6 +26,7 @@ from api.schemas import (
     FeedbackRequest,
     AuthPhoneRequest, ProfileResponse, ProfileUpdate,
     ParseProfileRequest, ParseProfileResponse,
+    EventRequest,
 )
 from api.recommend import run_recommendation
 
@@ -166,6 +167,46 @@ async def submit_feedback(req: FeedbackRequest):
 
     logger.info(f"Feedback: venue={req.venue_id} overall={req.overall} accuracy={req.accuracy}")
     return {"status": "ok"}
+
+
+# ---------- Events ----------
+
+@app.post("/api/events", status_code=204)
+async def track_event(body: EventRequest, request: Request):
+    """Track client-side user interaction events."""
+    from bot.db.events import log_event
+
+    user = await _get_user_by_tg_header(request)
+    user_id = user["id"] if user else None
+
+    await log_event(
+        body.event_name,
+        user_id=user_id,
+        venue_id=body.venue_id,
+        request_id=body.request_id,
+        platform="webapp",
+        payload=body.payload,
+    )
+
+    # Safety trigger: negative feedback → review queue
+    if (
+        body.event_name == "meal_feedback_submitted"
+        and body.payload
+        and body.payload.get("has_safety_signal")
+    ):
+        try:
+            import aiosqlite
+            from bot.db.database import get_db_path
+            async with aiosqlite.connect(get_db_path()) as db:
+                await db.execute(
+                    """INSERT INTO review_queue
+                       (entity_type, entity_id, severity, issue_type, status)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    ("feedback", body.venue_id or 0, "critical", "safety_complaint", "pending"),
+                )
+                await db.commit()
+        except Exception as e:
+            logger.error(f"Failed to create review queue item: {e}")
 
 
 # ---------- User profile ----------
@@ -322,6 +363,68 @@ async def update_profile_endpoint(request: Request, data: ProfileUpdate):
     if updates:
         await update_user_profile(user["id"], **updates)
 
+    return {"status": "ok"}
+
+
+@app.post("/api/geocode")
+async def geocode_endpoint(request: Request):
+    """Geocode a text address to lat/lon via Nominatim."""
+    body = await request.json()
+    address = (body.get("address") or "").strip()
+    if not address:
+        raise HTTPException(status_code=400, detail="address required")
+    from bot.services.geocoder import geocode_address
+    result = await geocode_address(address)
+    if not result:
+        raise HTTPException(status_code=404, detail="Address not found")
+    lat, lon, display = result
+    return {"lat": lat, "lon": lon, "display": display}
+
+
+# ---------- Visit Survey ----------
+
+@app.post("/api/survey/submit")
+async def submit_survey(request: Request):
+    """Record visit survey result from webapp."""
+    import aiosqlite
+    from bot.db.queries import get_db_path
+    body = await request.json()
+
+    venue_id = body.get("venue_id")
+    venue_name = body.get("venue_name", "")
+    visited = body.get("visited", False)
+    rating = body.get("rating")          # 1-5 or None
+    tags = body.get("tags", [])          # list of strings
+    will_return = body.get("will_return") # True/False/None
+    comment = body.get("comment", "")
+    user_id = body.get("user_id")        # optional
+
+    tags_json = json.dumps(tags, ensure_ascii=False)
+
+    async with aiosqlite.connect(get_db_path()) as db:
+        # Write intent record
+        await db.execute(
+            """INSERT INTO venue_intents
+               (user_id, venue_id, venue_name, survey_result, rating, tags_json, will_return, comment, surveyed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))""",
+            (user_id, venue_id, venue_name,
+             "visited" if visited else "not_visited",
+             rating, tags_json,
+             1 if will_return else (0 if will_return is False else None),
+             comment or None),
+        )
+        # If visited + user_id → write to visits table
+        if visited and user_id and rating:
+            try:
+                await db.execute(
+                    "INSERT INTO visits (user_id, venue_id, visited_at, rating, comment, created_at) VALUES (?, ?, datetime('now'), ?, ?, datetime('now'))",
+                    (user_id, venue_id, rating, comment or None),
+                )
+            except Exception:
+                pass  # user_id may not exist in users table
+        await db.commit()
+
+    logger.info(f"Survey: venue={venue_id} visited={visited} rating={rating} tags={tags}")
     return {"status": "ok"}
 
 
