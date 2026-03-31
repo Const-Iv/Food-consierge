@@ -11,20 +11,49 @@ interface HomeProps {
   onSearch: (query: string, lat: number, lon: number) => void
 }
 
+function getTgLocationManager(): any {
+  try { return (window as any).Telegram?.WebApp?.LocationManager } catch { return null }
+}
+
 export default function Home({ onSearch }: HomeProps) {
   const [query, setQuery] = useState('')
   const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [geoError, setGeoError] = useState('')
 
   useEffect(() => {
     getProfile().then(setProfile).catch(() => {})
   }, [])
 
   const requestGeoAndSearch = (q: string) => {
-    if (navigator.geolocation) {
+    setGeoError('')
+    const lm = getTgLocationManager()
+
+    if (lm) {
+      // Telegram LocationManager API (Bot API 8.0+)
+      const tryGetLocation = () => {
+        lm.getLocation((loc: any) => {
+          if (loc) {
+            onSearch(q, loc.latitude, loc.longitude)
+          } else {
+            setGeoError('Разреши доступ к геолокации в настройках Telegram')
+          }
+        })
+      }
+
+      if (lm.isInited) {
+        tryGetLocation()
+      } else {
+        lm.init(() => tryGetLocation())
+      }
+    } else if (navigator.geolocation) {
+      // Fallback: standard browser geolocation
       navigator.geolocation.getCurrentPosition(
         pos => onSearch(q, pos.coords.latitude, pos.coords.longitude),
-        () => alert('Не удалось определить геолокацию'),
+        () => setGeoError('Не удалось определить геолокацию. Разреши доступ к местоположению.'),
+        { timeout: 10000 },
       )
+    } else {
+      setGeoError('Геолокация недоступна')
     }
   }
 
@@ -60,6 +89,10 @@ export default function Home({ onSearch }: HomeProps) {
       >
         Подобрать
       </button>
+
+      {geoError && (
+        <p className="text-red-500 text-sm mb-3 text-center">{geoError}</p>
+      )}
 
       {(hasHome || hasWork) && (
         <div className="flex gap-2 mb-4">
