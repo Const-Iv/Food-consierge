@@ -21,16 +21,22 @@ class FeedbackRequest(BaseModel):
     choice: str  # option_1, option_2, other, did_not_go
 
 
+class MatchedDishOut(BaseModel):
+    name: str
+    price: int | None = None
+    category: str | None = None
+
+
 class MenuOptionItemOut(BaseModel):
     name: str
-    price: float
+    price: float | None = None
 
 
 class MenuOptionOut(BaseModel):
     role: str
     role_label: str
     items: list[MenuOptionItemOut]
-    total_price: float
+    total_price: float | None = None
 
 
 class VenueCardOut(BaseModel):
@@ -48,6 +54,8 @@ class VenueCardOut(BaseModel):
     total_score: float = 0.0
     fit_explanation: str = ""
     fit_bullets: list[str] = []
+    matched_dishes: list[MatchedDishOut] = []
+    avg_price_by_category: int | None = None
     menu_options: list[MenuOptionOut] = []
     risk_note: str | None = None
     confidence_level: str = "medium"
