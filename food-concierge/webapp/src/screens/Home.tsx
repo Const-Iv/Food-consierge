@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { getProfile } from '../api/client'
+import type { UserProfile } from '../api/client'
 
 const CHIPS = [
   'Быстро поесть', 'До 1000₽', 'Для встречи',
@@ -11,36 +13,84 @@ interface HomeProps {
 
 export default function Home({ onSearch }: HomeProps) {
   const [query, setQuery] = useState('')
+  const [profile, setProfile] = useState<UserProfile | null>(null)
 
-  const requestLocation = (q: string) => {
+  useEffect(() => {
+    getProfile().then(setProfile).catch(() => {})
+  }, [])
+
+  const requestGeoAndSearch = (q: string) => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (pos) => onSearch(q, pos.coords.latitude, pos.coords.longitude),
+        pos => onSearch(q, pos.coords.latitude, pos.coords.longitude),
         () => alert('Не удалось определить геолокацию'),
       )
     }
   }
 
+  const searchFromSaved = (lat: number | null, lon: number | null, address: string | null, q: string) => {
+    if (lat != null && lon != null) {
+      onSearch(q, lat, lon)
+    } else if (address) {
+      requestGeoAndSearch(`${q} рядом с ${address}`)
+    } else {
+      requestGeoAndSearch(q)
+    }
+  }
+
+  const hasHome = !!profile?.home_address
+  const hasWork = !!profile?.work_address
+
   return (
     <div className="p-4">
       <h1 className="text-2xl font-bold text-[#9f402d] mb-2">Food Concierge</h1>
       <p className="text-gray-600 mb-6">Где сегодня поесть?</p>
+
       <input
         type="text"
         placeholder="Хочу бургер рядом..."
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={e => setQuery(e.target.value)}
         className="w-full p-3 rounded-lg border border-gray-300 mb-4"
       />
+
       <button
-        onClick={() => requestLocation(query || 'посоветуй что поесть')}
-        className="w-full bg-[#9f402d] text-white p-3 rounded-lg font-bold mb-6"
+        onClick={() => requestGeoAndSearch(query || 'посоветуй что поесть')}
+        className="w-full bg-[#9f402d] text-white p-3 rounded-lg font-bold mb-4"
       >
         Подобрать
       </button>
+
+      {(hasHome || hasWork) && (
+        <div className="flex gap-2 mb-4">
+          {hasHome && (
+            <button
+              onClick={() => searchFromSaved(
+                profile!.home_lat, profile!.home_lon, profile!.home_address,
+                query || 'посоветуй что поесть',
+              )}
+              className="flex-1 flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-gray-300 text-sm text-gray-700 bg-white"
+            >
+              🏠 Дом
+            </button>
+          )}
+          {hasWork && (
+            <button
+              onClick={() => searchFromSaved(
+                profile!.work_lat, profile!.work_lon, profile!.work_address,
+                query || 'посоветуй что поесть',
+              )}
+              className="flex-1 flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-gray-300 text-sm text-gray-700 bg-white"
+            >
+              💼 Работа
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
-        {CHIPS.map((chip) => (
-          <button key={chip} onClick={() => requestLocation(chip)}
+        {CHIPS.map(chip => (
+          <button key={chip} onClick={() => requestGeoAndSearch(chip)}
             className="px-3 py-2 rounded-full bg-[#fefccf] border border-[#795900] text-sm">
             {chip}
           </button>
