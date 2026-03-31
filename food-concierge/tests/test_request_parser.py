@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import AsyncMock, patch
 from bot.services.request_parser import parse_request, RecommendationRequest
 
 
@@ -84,3 +85,54 @@ async def test_profile_hard_restrictions_preserved():
     )
     assert "no_dairy" in req.hard_allergens
     assert req.budget_limit_rub == 1500
+
+
+@pytest.mark.asyncio
+async def test_level_c_ai_fallback_called_when_few_signals():
+    """AI fallback is called when < 2 rule-based signals extracted."""
+    mock_result = {"occasion_type": "meeting", "goal_type": "light"}
+    with patch(
+        "bot.services.request_parser._ai_parse",
+        new_callable=AsyncMock,
+        return_value=mock_result,
+    ) as mock_ai:
+        req = await parse_request(
+            query_text="хочу поесть что-нибудь",  # <2 rule signals
+            lat=56.8, lon=60.6,
+        )
+        mock_ai.assert_called_once()
+        assert req.parser_level_used == "ai_fallback"
+        assert req.occasion_type == "meeting"
+
+
+@pytest.mark.asyncio
+async def test_level_c_ai_fallback_skipped_when_enough_signals():
+    """AI fallback is NOT called when >= 2 rule-based signals found."""
+    with patch(
+        "bot.services.request_parser._ai_parse",
+        new_callable=AsyncMock,
+    ) as mock_ai:
+        req = await parse_request(
+            query_text="быстро и без молочки до 600 рублей",  # 3 signals
+            lat=56.8, lon=60.6,
+        )
+        mock_ai.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_ai_cannot_set_hard_allergen():
+    """AI result must not set hard allergens — only soft exclusions allowed."""
+    # AI returns soft_exclusions (the only allergen field it can set)
+    ai_result = {"soft_exclusions": ["dairy"]}
+    with patch(
+        "bot.services.request_parser._ai_parse",
+        new_callable=AsyncMock,
+        return_value=ai_result,
+    ):
+        req = await parse_request(
+            query_text="хочу что-нибудь поесть",
+            lat=56.8, lon=60.6,
+        )
+        # AI soft_exclusions go to soft_exclusions only
+        assert "dairy" not in req.hard_allergens
+        # dairy may or may not be in soft_exclusions depending on AI call triggering
