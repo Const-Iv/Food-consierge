@@ -99,8 +99,8 @@ export default function Onboarding({ onComplete }: Props) {
         consent_food_prefs: consentFood ? 1 : 0,
         consent_marketing: consentMarketing ? 1 : 0,
       })
-      setStep('profile')
-    } catch { /* proceed anyway */ }
+    } catch { /* best-effort, proceed anyway */ }
+    setStep('profile')
     setConsentSaving(false)
   }
 
