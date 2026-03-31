@@ -713,3 +713,41 @@ async def set_user_guest_flag(user_id: int, is_guest: int):
             (is_guest, user_id),
         )
         await db.commit()
+
+
+async def get_user_by_phone(phone: str) -> dict | None:
+    """Get user by phone number. Returns None if not found."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM users WHERE phone = ?", (phone,)
+        ) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+
+async def create_user_with_phone(phone: str, telegram_id: str) -> int:
+    """Create user with phone as primary identifier + telegram platform link. Returns user_id."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            "INSERT INTO users (phone, is_guest) VALUES (?, 1)",
+            (phone,),
+        )
+        user_id = cursor.lastrowid
+        await db.execute(
+            "INSERT OR IGNORE INTO user_platforms (user_id, platform, platform_id) VALUES (?, 'telegram', ?)",
+            (user_id, str(telegram_id)),
+        )
+        await db.commit()
+        return user_id
+
+
+async def ensure_platform_link(user_id: int, platform: str, platform_id: str) -> None:
+    """Create platform→user link if it doesn't exist yet. Idempotent."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO user_platforms (user_id, platform, platform_id) VALUES (?, ?, ?)",
+            (user_id, platform, str(platform_id)),
+        )
+        await db.commit()

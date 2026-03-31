@@ -241,4 +241,5 @@ MIGRATIONS_SQL = [
     "ALTER TABLE users ADD COLUMN consent_food_prefs INTEGER DEFAULT 0",
     "ALTER TABLE users ADD COLUMN consent_marketing INTEGER DEFAULT 0",
     "ALTER TABLE users ADD COLUMN is_guest INTEGER DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN profile_notes TEXT",
 ]
