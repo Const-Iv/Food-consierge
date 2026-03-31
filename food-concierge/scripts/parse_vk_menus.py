@@ -47,7 +47,7 @@ MAX_WALL_PHOTOS = 20
 MIN_DISHES_FROM_ALBUMS = 3
 
 _VK_SCREEN_NAME_RE = re.compile(r'vk\.com/([a-zA-Z0-9_.]+?)$')
-_MENU_ALBUM_RE = re.compile(r'меню|прайс|цены|блюда|food|price', re.IGNORECASE)
+_MENU_ALBUM_RE = re.compile(r'меню|прайс|цены|блюда|еда|food|price', re.IGNORECASE)
 _MENU_WALL_RE = re.compile(r'меню|прайс|цены|блюда|новое меню|обновили меню', re.IGNORECASE)
 
 
@@ -330,6 +330,10 @@ async def process_venue(
     now_iso = datetime.now(timezone.utc).isoformat()
     async with aiosqlite.connect(DB_PATH, timeout=30) as db:
         await db.execute("PRAGMA busy_timeout = 10000")
+        try:
+            await db.execute("ALTER TABLE venues ADD COLUMN menu_updated_at TEXT")
+        except Exception:
+            pass
         await db.execute(
             "UPDATE venues SET dishes_json=?, menu_source_url=?, menu_updated_at=? WHERE id=?",
             (json.dumps(all_dishes, ensure_ascii=False), vk_url, now_iso, venue_id),
