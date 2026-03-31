@@ -21,7 +21,7 @@ from bot.services.menu_options import generate_menu_options
 from bot.services.scenario import get_scenario_weights
 from bot.services.venue_filter import detect_dog_request
 from api.schemas import (
-    VenueCardOut, MenuOptionOut, MenuOptionItemOut, RecommendResponse,
+    VenueCardOut, MenuOptionOut, MenuOptionItemOut, MatchedDishOut, RecommendResponse,
 )
 import config
 
@@ -35,7 +35,10 @@ def _first_photo(menu_photos_json: str | None) -> str | None:
     try:
         photos = json.loads(menu_photos_json)
         if isinstance(photos, list) and photos:
-            return photos[0]
+            first = photos[0]
+            if isinstance(first, dict):
+                return first.get('url') or first.get('link')
+            return first
     except (json.JSONDecodeError, TypeError):
         pass
     return None
@@ -54,26 +57,63 @@ def _parse_cuisine(venue: dict) -> str | None:
     return ", ".join(cuisines[:2]) if cuisines else None
 
 
+def _avg_price_from_dishes(dishes: list[dict]) -> int | None:
+    """Compute median price from a list of dish dicts. Returns None if no prices."""
+    prices = [d["price"] for d in dishes if d.get("price") and d["price"] > 0]
+    if not prices:
+        return None
+    prices.sort()
+    mid = len(prices) // 2
+    if len(prices) % 2 == 0:
+        return round((prices[mid - 1] + prices[mid]) / 2)
+    return prices[mid]
+
+
 def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
     """Convert internal RecommendationCard to API response schema."""
     venue = card.venue
 
-    # Menu options
+    # Menu options — pass None for price=0 (unknown)
     menu_options = []
     for opt in card.menu_options:
-        items = [
-            MenuOptionItemOut(
-                name=item["name"],
-                price=float(item.get("price", 0)),
-            )
-            for item in opt.get("items", [])
-        ]
+        raw_items = opt.get("items", [])
+        items = []
+        all_prices_known = True
+        total = 0.0
+        for item in raw_items:
+            raw_price = item.get("price") or 0
+            price = float(raw_price) if raw_price > 0 else None
+            if price is None:
+                all_prices_known = False
+            else:
+                total += price
+            items.append(MenuOptionItemOut(name=item["name"], price=price))
         menu_options.append(MenuOptionOut(
             role=opt.get("role", ""),
             role_label=opt.get("role_label", opt.get("role", "")),
             items=items,
-            total_price=float(opt.get("total_price", 0)),
+            total_price=round(total, 2) if all_prices_known and items else None,
         ))
+
+    # Matched dishes — top 3 from card.matched_dishes
+    matched_dishes = []
+    for dish in (card.matched_dishes or [])[:3]:
+        raw_price = dish.get("price") or 0
+        matched_dishes.append(MatchedDishOut(
+            name=dish.get("name", ""),
+            price=int(raw_price) if raw_price > 0 else None,
+            category=dish.get("category"),
+        ))
+
+    # Fallback: avg_price_by_category when no matched dishes
+    avg_price_by_category = None
+    if not matched_dishes:
+        try:
+            all_dishes = json.loads(venue.get("dishes_json") or "[]")
+        except Exception:
+            all_dishes = []
+        if all_dishes:
+            avg_price_by_category = _avg_price_from_dishes(all_dishes)
 
     return VenueCardOut(
         venue_id=venue.get("id"),
@@ -90,6 +130,8 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
         total_score=round(card.total_score, 4),
         fit_explanation=card.fit_explanation or "",
         fit_bullets=card.fit_bullets or [],
+        matched_dishes=matched_dishes,
+        avg_price_by_category=avg_price_by_category,
         menu_options=menu_options,
         risk_note=card.risk_note,
         confidence_level=card.confidence_level,
