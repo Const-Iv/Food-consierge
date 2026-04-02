@@ -275,7 +275,7 @@ function CardComponent({
               onClick={(e) => {
                 e.preventDefault()
                 trackEvent('phone_clicked', { venue_id: card.venue_id, venue_name: card.name, rank })
-                window.open(`tel:${card.phone.replace(/[^\d+]/g, '')}`, '_self')
+                window.open(`tel:${card.phone!.replace(/[^\d+]/g, '')}`, '_self')
               }}
               className="w-11 h-11 bg-[#832b1b] text-[#ffb4a5] flex items-center justify-center rounded-lg hover:bg-[#ffb4a5] hover:text-[#611205] transition-colors"
             >
