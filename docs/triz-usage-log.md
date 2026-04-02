@@ -17,6 +17,22 @@ TRIZ здесь ведётся вручную как shared artifact и не з�
 ## Entries
 
 - 2026-04-02
+  - Task ID or task title: интеграция publish-flow с GitHub Actions auto-deploy
+  - Why TRIZ was required: нетривиальная orchestration-задача между локальным publish helper, удалённым GitHub Actions workflow и post-merge проверками
+  - Contradiction: нужно автоматически выкатывать runtime-изменения после publish в `main`, но нельзя запускать deploy на docs/tooling-изменениях и нельзя пропустить runtime-зону вроде `dashboard/`
+  - Principles or approach: сужение deploy-trigger до реальных runtime-путей, явное ожидание post-merge checks только когда они ожидаются, разделение branch-check и main-deploy стадий
+  - What was resolved: publish helper и auto-deploy workflow теперь описывают один и тот же процесс без лишних запусков и без пропуска `dashboard/`
+  - Fallback or debt: server-side `/root/food-concierge/deploy.sh` остаётся вне репозитория и должен поддерживать тот же sync-contract вручную
+
+- 2026-04-02
+  - Task ID or task title: автоматизация publish-flow для команды `коммит` с `Ver`-нумерацией
+  - Why TRIZ was required: нетривиальная process/tooling-задача с переписыванием commit history, PR automation и конфликтом между скоростью публикации и безопасностью ветки
+  - Contradiction: нужно публиковать задачу одной командой и без ручной рутины, но при этом нельзя терять QA-gate, версионную последовательность `Ver`, PR-прозрачность и защиту от грязного/mixed diff
+  - Principles or approach: выделение отдельного repo-local helper, стадийность publish-flow, перенумерация от `origin/main`, rebase+fast-forward вместо merge commit, секретные и mixed-diff guardrails
+  - What was resolved: в репозитории появился единый helper и shared contract для `коммит` -> push -> PR -> verify -> merge; `Ver` стал формальным publish-идентификатором
+  - Fallback or debt: remote PR/check automation зависит от GitHub token; heuristics mixed-diff и auto-conflict resolution остаются консервативными и могут требовать явного override или ручного вмешательства
+
+- 2026-04-02
   - Task ID or task title: унификация governance-слоя для Codex и Claude
   - Why TRIZ was required: нетривиальная архитектурная задача с долгосрочным process impact
   - Contradiction: нужны общие обязательные правила для нескольких инструментов, но сами tool-specific файлы не должны становиться независимыми источниками правил и расходиться между собой

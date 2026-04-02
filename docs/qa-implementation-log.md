@@ -1,5 +1,117 @@
 # QA implementation log
 
+## 2026-04-02 16:45 — Publish flow integration: GitHub Actions auto-deploy without duplicated triggers
+
+- Plan: `chat-approved implementation`
+- Commit: `pending`
+- Scope:
+  - `.github/workflows/deploy.yml`
+  - `scripts/commit_publish.py`
+  - `food-concierge/tests/test_commit_publish.py`
+  - `.memory-bank/code-rules.md`
+  - `docs/task-conveyor-user-guide.md`
+  - `DEPLOY.md`
+  - `docs/qa-implementation-log.md`
+  - `docs/triz-usage-log.md`
+  - `docs/change-ledger.md`
+
+### Intent
+
+- встроить уже существующий GitHub Actions auto-deploy в repo-local publish flow;
+- убрать лишние deploy-trigger’ы для docs/governance/tooling изменений;
+- закрыть пробел с `dashboard/`, чтобы runtime surfaces были полными;
+- заставить publish helper ждать post-merge deploy/checks на `main`, когда они реально ожидаются.
+
+### Stage history
+
+1. Stage: remote audit
+- Result: `PASS`
+- Notes:
+  - fetched `origin/main` and inspected commits `54d69e9..e0847f1`;
+  - confirmed that CI/CD was added remotely in `.github/workflows/deploy.yml`.
+
+2. Stage: contract reconciliation
+- Result: `PASS`
+- Notes:
+  - detected mismatch: deploy workflow was broad enough to trigger on tooling changes but did not cover `food-concierge/dashboard/`;
+  - aligned runtime deploy scope with actual repository surfaces.
+
+3. Stage: helper integration
+- Result: `PASS`
+- Notes:
+  - helper now decides whether post-merge checks are expected from publish scope;
+  - branch cleanup happens only after final `main` checks/deploy pass.
+
+### QA
+
+- Deterministic checks run:
+  - `python3 -m py_compile scripts/commit_publish.py`
+  - `python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'`
+  - `npm run task:commit:dry-run`
+- Structural verification required:
+  - `.github/workflows/deploy.yml` triggers only on runtime surfaces plus manual dispatch;
+  - runtime deploy scope includes `dashboard/` and does not include docs-only/tooling-only paths;
+  - publish helper and deploy contract describe the same post-merge wait behavior.
+
+## 2026-04-02 16:20 — Commit publish flow: `Ver` numbering + auto push/PR/merge helper
+
+- Plan: `chat-approved implementation`
+- Commit: `pending`
+- Scope:
+  - `package.json`
+  - `scripts/commit_publish.py`
+  - `food-concierge/tests/test_commit_publish.py`
+  - `.memory-bank/code-rules.md`
+  - `.memory-bank/project-context.md`
+  - `docs/task-conveyor-user-guide.md`
+  - `docs/triz-usage-log.md`
+  - `docs/change-ledger.md`
+
+### Intent
+
+- превратить команду `коммит` в repo-local publish flow, а не только в `git commit`;
+- закрепить обязательный формат `Ver NN.NN <type>: <english summary>`;
+- автоматизировать push, PR, remote-check ожидание, rebase, перенумерацию и fast-forward publish в `main`;
+- оставить shared source of truth в `.memory-bank/*`, а реализацию положить в repo-local helper.
+
+### Stage history
+
+1. Stage: workflow audit
+- Result: `PASS`
+- Notes:
+  - confirmed that repository had no automated publish helper and no local `.github/workflows`;
+  - confirmed that `gh` CLI is absent in the environment, so PR automation must rely on GitHub API or connector logic.
+
+2. Stage: helper implementation
+- Result: `PASS`
+- Notes:
+  - added `scripts/commit_publish.py` with `Ver` subject generation, QA gating, push, PR sync, rebase, renumber, remote check wait, and fast-forward publish logic;
+  - exposed helper via `npm run task:commit` and `npm run task:commit:dry-run`.
+
+3. Stage: governance sync
+- Result: `PASS`
+- Notes:
+  - recorded commit/publish contract in `.memory-bank/code-rules.md`;
+  - documented usage and prerequisites in `.memory-bank/project-context.md` and `docs/task-conveyor-user-guide.md`.
+
+4. Stage: deterministic verification
+- Result: `PASS`
+- Notes:
+  - added targeted unit coverage for version parsing, subject formatting helpers, repo parsing, summary inference, and QA command selection;
+  - ran focused compile, unit, and dry-run checks for the new helper.
+
+### QA
+
+- Deterministic checks run:
+  - `python3 -m py_compile scripts/commit_publish.py`
+  - `python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'`
+  - `python3 scripts/commit_publish.py --dry-run`
+- Product runtime gates were not required because the scope is repo-local tooling and governance, not bot/API/dashboard/WebApp behavior.
+- Structural verification required:
+  - `Commit And Publish Policy` lives in `.memory-bank/*`;
+  - tool-specific wrappers still do not own unique mandatory shared rules;
+  - task conveyor guide documents the same `Ver` and publish contract as the helper implementation.
+
 ## 2026-04-02 00:30 — Governance unification: общий source of truth для Codex и Claude
 
 - Plan: `chat-approved implementation`

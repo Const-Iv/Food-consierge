@@ -112,8 +112,33 @@ cd food-concierge/webapp && npm run lint && npm run build
 cd webapp && npm run lint && npm run build
 ```
 
+## GitHub Actions Auto-Deploy
+
+В репозитории теперь есть workflow:
+
+- `.github/workflows/deploy.yml`
+
+Текущий contract:
+
+- trigger на `push` в `main` только для runtime-изменений в:
+  - `food-concierge/api/`
+  - `food-concierge/bot/`
+  - `food-concierge/dashboard/`
+  - `food-concierge/config.py`
+  - `food-concierge/requirements.txt`
+  - `food-concierge/webapp/`
+- доступен `workflow_dispatch` для ручного запуска;
+- workflow собирает `food-concierge/webapp/dist`;
+- workflow синхронизирует `api/`, `bot/`, `dashboard/`, `config.py`, `requirements.txt` и собранный фронтенд на сервер;
+- на сервере вызывается `/root/food-concierge/deploy.sh`, который должен оставаться совместимым с этим входным контрактом.
+
+Важно:
+
+- если server-side `deploy.sh` не синхронизирует `dashboard/`, Admin будет расходиться с кодом из репозитория; это нужно держать в sync с workflow contract;
+- repo-local publish helper `npm run task:commit` должен ждать post-merge deploy/checks на `main`, если scope затронул перечисленные runtime-пути;
+- docs-only, governance-only и repo-tooling изменения не должны запускать deploy.
+
 ## Замечания
 
-- В репозитории пока нет автоматизированного deploy-конвейера.
 - Нет отдельного health endpoint, поэтому smoke после deploy должен использовать реальный маршрут и успешный старт процесса.
 - Секреты и production-specific значения не должны попадать в git.
