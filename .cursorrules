@@ -1,0 +1,14 @@
+# Cursor Compatibility Mirror
+
+Этот файл существует только для совместимости с Cursor.
+
+## Source Of Truth
+
+Обязательные общие правила живут только в `.memory-bank/*`.
+Если этот файл конфликтует с `.memory-bank/*`, приоритет у `.memory-bank/*`.
+
+## Minimal Rules
+
+- Сначала читать `.memory-bank/index.md`.
+- Не добавлять сюда уникальные обязательные правила.
+- `AGENTS.md` и `CLAUDE.md` являются тонкими entrypoint-файлами, а не отдельными source-of-truth слоями.

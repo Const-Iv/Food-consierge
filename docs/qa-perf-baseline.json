@@ -1,0 +1,4 @@
+{
+  "status": "not_configured",
+  "notes": "Performance baseline tracking is not set up yet for Food Concierge. Add per-surface baselines when explicit perf gates are introduced."
+}
