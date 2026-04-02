@@ -56,41 +56,4 @@ jobs:
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           command_timeout: 5m
-          script: |
-            set -e
-            DEPLOY=/tmp/food-deploy
-            TARGET=/root/food-concierge
-
-            echo "=== Syncing backend ==="
-            rsync -a --delete $DEPLOY/api/ $TARGET/api/
-            rsync -a --delete $DEPLOY/bot/ $TARGET/bot/
-            cp -f $DEPLOY/config.py $TARGET/config.py
-
-            echo "=== Syncing webapp ==="
-            rsync -a --delete /tmp/food-deploy-webapp/dist/ $TARGET/webapp-dist/dist/
-
-            # Install deps if changed
-            if ! diff -q $DEPLOY/requirements.txt $TARGET/requirements.txt > /dev/null 2>&1; then
-              echo "=== Installing new deps ==="
-              cp -f $DEPLOY/requirements.txt $TARGET/requirements.txt
-              cd $TARGET && ./venv/bin/pip install -r requirements.txt -q
-            fi
-
-            echo "=== Restarting services ==="
-            # API (manual uvicorn on 8766)
-            pgrep -f 'uvicorn api.app:app.*8766' | xargs -r kill || true
-            sleep 2
-            cd $TARGET
-            set -a; source .env; set +a
-            export DB_PATH=$TARGET/data/food_concierge.db
-            export WEBAPP_URL=https://wave-kirov.store/tdc/
-            nohup ./venv/bin/uvicorn api.app:app --host 127.0.0.1 --port 8766 >> $TARGET/api.log 2>&1 &
-            echo "API restarted PID: $!"
-
-            # Admin + Bot (PM2)
-            pm2 restart food-concierge-api food-concierge-bot || true
-
-            # Cleanup
-            rm -rf $DEPLOY /tmp/food-deploy-webapp
-
-            echo "=== Deploy complete ==="
+          script: bash /root/food-concierge/deploy.sh
