@@ -1,13 +1,16 @@
 name: Deploy to Server
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore:
-      - '*.md'
-      - '.gitignore'
-      - 'check_*.py'
-      - 'test_*.py'
+    paths:
+      - "food-concierge/api/**"
+      - "food-concierge/bot/**"
+      - "food-concierge/dashboard/**"
+      - "food-concierge/config.py"
+      - "food-concierge/requirements.txt"
+      - "food-concierge/webapp/**"
 
 jobs:
   deploy:
@@ -33,7 +36,7 @@ jobs:
           host: 141.105.69.250
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "food-concierge/api/,food-concierge/bot/,food-concierge/config.py,food-concierge/requirements.txt"
+          source: "food-concierge/api/,food-concierge/bot/,food-concierge/dashboard/,food-concierge/config.py,food-concierge/requirements.txt"
           target: /tmp/food-deploy
           overwrite: true
           strip_components: 1
