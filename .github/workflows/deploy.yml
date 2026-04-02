@@ -78,11 +78,8 @@ jobs:
 
             echo "=== Restarting services ==="
             # API (manual uvicorn on 8766)
-            PID=$(pgrep -f 'uvicorn api.app:app.*8766' || true)
-            if [ -n "$PID" ]; then
-              kill "$PID"
-              sleep 2
-            fi
+            pgrep -f 'uvicorn api.app:app.*8766' | xargs -r kill || true
+            sleep 2
             cd $TARGET
             set -a; source .env; set +a
             export DB_PATH=$TARGET/data/food_concierge.db
