@@ -1,0 +1,26 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "API (FastAPI)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
+      "port": 8000,
+      "cwd": "food-concierge"
+    },
+    {
+      "name": "Dashboard (FastAPI)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "dashboard.app:app", "--host", "0.0.0.0", "--port", "8080", "--reload"],
+      "port": 8080,
+      "cwd": "food-concierge"
+    },
+    {
+      "name": "Main WebApp (Vite)",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5173,
+      "cwd": "food-concierge/webapp"
+    }
+  ]
+}
