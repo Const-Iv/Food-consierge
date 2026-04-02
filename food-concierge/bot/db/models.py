@@ -245,6 +245,8 @@ MIGRATIONS_SQL = [
     "CREATE TABLE IF NOT EXISTS venue_intents (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, venue_id INTEGER NOT NULL, venue_name TEXT, source TEXT DEFAULT 'route', survey_result TEXT, rating INTEGER, tags_json TEXT, will_return INTEGER, comment TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, surveyed_at DATETIME)",
     # Menu freshness tracking
     "ALTER TABLE venues ADD COLUMN menu_updated_at TEXT",
+    # Delivery prices stored separately (often higher than dine-in prices)
+    "ALTER TABLE venues ADD COLUMN delivery_dishes_json TEXT",
     # Config table for runtime-adjustable thresholds and feature flags
     """CREATE TABLE IF NOT EXISTS config (
         key        TEXT PRIMARY KEY,

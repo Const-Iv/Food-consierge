@@ -39,12 +39,16 @@ VK_API_BASE = "https://api.vk.com/method"
 CLAUDE_URL = os.environ.get("CLAUDE_PROXY_BASE_URL", "https://console.kubn8n.store/api/v1/claude")
 CLAUDE_KEY = os.environ.get("CLAUDE_PROXY_API_KEY", "")
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
+# Vision model: Haiku is ~5x cheaper, uses OAuth in management console
+# If OAuth expires → falls back to Sonnet via CLI. Override with CLAUDE_VISION_MODEL env var.
+CLAUDE_VISION_MODEL = os.environ.get("CLAUDE_VISION_MODEL", "claude-haiku-4-5-20251001")
 DB_PATH = os.environ.get("DB_PATH", "food_concierge.db")
 
 SKIP_IF_HAS_DISHES = True
-MAX_ALBUM_PHOTOS = 20
-MAX_WALL_PHOTOS = 20
+MAX_ALBUM_PHOTOS = 15
+MAX_WALL_PHOTOS = 8
 MIN_DISHES_FROM_ALBUMS = 3
+MAX_CONSECUTIVE_EMPTY = 4  # Stop section early if this many photos in a row yield 0 dishes
 
 _VK_SCREEN_NAME_RE = re.compile(r'vk\.com/([a-zA-Z0-9_.]+?)$')
 _MENU_ALBUM_RE = re.compile(r'меню|прайс|цены|блюда|еда|food|price', re.IGNORECASE)
@@ -229,7 +233,7 @@ async def extract_dishes_from_photo(venue_name: str, img_b64: str) -> list[dict]
                     json={
                         "prompt": prompt,
                         "images": [{"data": img_b64, "media_type": "image/jpeg"}],
-                        "model": CLAUDE_MODEL,
+                        "model": CLAUDE_VISION_MODEL,
                         "max_tokens": 4000,
                     },
                 )
@@ -349,19 +353,34 @@ async def process_venue(
 
         all_dishes: list[dict] = []
 
+        async def _scan_photos(label: str, urls: list[str]) -> list[dict]:
+            """Process photo URLs, stop early if MAX_CONSECUTIVE_EMPTY blanks in a row."""
+            found: list[dict] = []
+            consecutive_empty = 0
+            for i, url in enumerate(urls):
+                print(f"  {label} {i+1}/{len(urls)}: {url.split('/')[-1][:60]}")
+                img_b64 = await download_image_b64(client, url)
+                if not img_b64:
+                    consecutive_empty += 1
+                else:
+                    dishes = await extract_dishes_from_photo(venue_name, img_b64)
+                    print(f"    → {len(dishes)} items")
+                    found.extend(dishes)
+                    if dishes:
+                        consecutive_empty = 0
+                    else:
+                        consecutive_empty += 1
+                await asyncio.sleep(1)
+                if consecutive_empty >= MAX_CONSECUTIVE_EMPTY and i >= MAX_CONSECUTIVE_EMPTY - 1:
+                    print(f"  Early stop: {consecutive_empty} photos in a row with 0 dishes")
+                    break
+            return found
+
         # Step 0: use pre-discovered album IDs (from agent recon)
         if known_album_ids:
             album_urls = await get_known_album_photos(client, group_id, known_album_ids)
             print(f"  Known album(s): {len(album_urls)} photos")
-            for i, url in enumerate(album_urls):
-                print(f"  Known album photo {i+1}/{len(album_urls)}: {url.split('/')[-1][:60]}")
-                img_b64 = await download_image_b64(client, url)
-                if not img_b64:
-                    continue
-                dishes = await extract_dishes_from_photo(venue_name, img_b64)
-                print(f"    → {len(dishes)} items")
-                all_dishes.extend(dishes)
-                await asyncio.sleep(1)
+            all_dishes = await _scan_photos("Known album photo", album_urls)
 
             all_dishes = dedup_dishes(all_dishes)
             print(f"  Total unique dishes: {len(all_dishes)}")
@@ -379,29 +398,14 @@ async def process_venue(
         print(f"  Albums: {len(album_urls)} menu photos")
 
         all_dishes: list[dict] = []
-        for i, url in enumerate(album_urls):
-            print(f"  Album photo {i+1}/{len(album_urls)}: {url.split('/')[-1]}")
-            img_b64 = await download_image_b64(client, url)
-            if not img_b64:
-                continue
-            dishes = await extract_dishes_from_photo(venue_name, img_b64)
-            print(f"    → {len(dishes)} items")
-            all_dishes.extend(dishes)
-            await asyncio.sleep(1)
+        all_dishes = await _scan_photos("Album photo", album_urls)
 
         # Step B: wall posts (fallback if albums yielded too few dishes)
         if len(all_dishes) < MIN_DISHES_FROM_ALBUMS:
             wall_urls = await get_wall_photo_urls(client, group_id)
             print(f"  Wall: {len(wall_urls)} photo(s) to try")
-            for i, url in enumerate(wall_urls):
-                print(f"  Wall photo {i+1}/{len(wall_urls)}: {url.split('/')[-1]}")
-                img_b64 = await download_image_b64(client, url)
-                if not img_b64:
-                    continue
-                dishes = await extract_dishes_from_photo(venue_name, img_b64)
-                print(f"    → {len(dishes)} items")
-                all_dishes.extend(dishes)
-                await asyncio.sleep(1)
+            wall_dishes = await _scan_photos("Wall photo", wall_urls)
+            all_dishes.extend(wall_dishes)
 
     all_dishes = dedup_dishes(all_dishes)
     print(f"  Total unique dishes: {len(all_dishes)}")

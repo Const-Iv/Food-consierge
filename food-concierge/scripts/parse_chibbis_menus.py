@@ -297,12 +297,13 @@ async def main():
             tags["takeaway"] = True  # all Chibbis have takeaway option
 
             now_iso = datetime.now(timezone.utc).isoformat()
+            # Delivery prices go to delivery_dishes_json, NOT dishes_json
+            # dishes_json is reserved for physical menu sources (2GIS photos, VK)
             cur.execute(
-                "UPDATE venues SET dishes_json = ?, tags_json = ?, menu_source_url = ?, menu_updated_at = ? WHERE id = ?",
+                "UPDATE venues SET delivery_dishes_json = ?, tags_json = ?, menu_updated_at = ? WHERE id = ?",
                 (
                     dishes_json,
                     json.dumps(tags, ensure_ascii=False),
-                    chibbis_url,
                     now_iso,
                     venue["id"],
                 ),
