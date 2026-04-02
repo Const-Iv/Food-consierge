@@ -296,7 +296,7 @@ def reliability_score(venue: dict) -> float:
 
     # Has dishes
     try:
-        dishes = json.loads(venue.get("dishes_json") or "[]")
+        dishes = json.loads(venue.get("dishes_json") or venue.get("delivery_dishes_json") or "[]")
         if dishes:
             score += 0.25
     except Exception:
@@ -533,7 +533,7 @@ def rank_venues(
 
         # Parse venue data
         try:
-            dishes = json.loads(venue.get("dishes_json") or "[]")
+            dishes = json.loads(venue.get("dishes_json") or venue.get("delivery_dishes_json") or "[]")
         except Exception:
             dishes = []
 

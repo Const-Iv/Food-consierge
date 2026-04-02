@@ -301,8 +301,12 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
           ) : null}
           {phone && (
             <a
-              href={`tel:${phone}`}
-              onClick={() => trackEvent('phone_clicked', { venue_id: venueId })}
+              href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+              onClick={(e) => {
+                e.preventDefault()
+                trackEvent('phone_clicked', { venue_id: venueId })
+                window.open(`tel:${phone.replace(/[^\d+]/g, '')}`, '_self')
+              }}
               className="flex-1 bg-[#3b3331] border border-[#4f453c] text-[#d2c4b8] py-4 rounded-xl flex items-center justify-center gap-2 font-bold tracking-wide active:scale-95 transition-transform"
             >
               <span className="material-symbols-outlined">call</span>

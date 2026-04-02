@@ -109,7 +109,7 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
     avg_price_by_category = None
     if not matched_dishes:
         try:
-            all_dishes = json.loads(venue.get("dishes_json") or "[]")
+            all_dishes = json.loads(venue.get("dishes_json") or venue.get("delivery_dishes_json") or "[]")
         except Exception:
             all_dishes = []
         if all_dishes:
