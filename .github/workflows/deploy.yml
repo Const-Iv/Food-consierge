@@ -33,7 +33,7 @@ jobs:
           host: 141.105.69.250
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "food-concierge/api/,food-concierge/bot/,food-concierge/admin/,food-concierge/config.py,food-concierge/requirements.txt"
+          source: "food-concierge/api/,food-concierge/bot/,food-concierge/config.py,food-concierge/requirements.txt"
           target: /tmp/food-deploy
           overwrite: true
           strip_components: 1
@@ -55,7 +55,6 @@ jobs:
           host: 141.105.69.250
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script_stop: true
           command_timeout: 5m
           script: |
             set -e
@@ -65,7 +64,6 @@ jobs:
             echo "=== Syncing backend ==="
             rsync -a --delete $DEPLOY/api/ $TARGET/api/
             rsync -a --delete $DEPLOY/bot/ $TARGET/bot/
-            rsync -a --delete $DEPLOY/admin/ $TARGET/admin/
             cp -f $DEPLOY/config.py $TARGET/config.py
 
             echo "=== Syncing webapp ==="
