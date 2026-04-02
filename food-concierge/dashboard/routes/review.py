@@ -1,5 +1,6 @@
 """Review queue management page."""
 
+from __future__ import annotations
 from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates

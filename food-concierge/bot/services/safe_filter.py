@@ -1,5 +1,6 @@
 """Safe mode filtering — only pass high-confidence venues when user has strict restrictions."""
 
+from __future__ import annotations
 import json
 import logging
 

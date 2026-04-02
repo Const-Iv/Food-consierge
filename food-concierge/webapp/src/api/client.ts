@@ -1,8 +1,10 @@
+import { getTelegramWebApp } from '../telegram'
+
 const BASE = import.meta.env.BASE_URL + 'api'
 
 function getTelegramUserId(): string | null {
   try {
-    const tg = (window as any).Telegram?.WebApp
+    const tg = getTelegramWebApp()
     return tg?.initDataUnsafe?.user?.id?.toString() ?? null
   } catch {
     return null

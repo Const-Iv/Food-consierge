@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import Home from './screens/Home'
-import Results from './screens/Results'
+import Results, { type VenueCard as ResultVenueCard } from './screens/Results'
 import Clarifier from './screens/Clarifier'
 import VenueDetail from './screens/VenueDetail'
 import Feedback from './screens/Feedback'
@@ -18,11 +18,11 @@ export default function App() {
   const [result, setResult] = useState<{
     responseText: string
     venuesCount: number
-    cards?: any[]
+    cards?: ResultVenueCard[]
     venues?: Array<{ id?: number; name: string }>
   } | null>(null)
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
-  const [selectedVenue, setSelectedVenue] = useState<{ id: number; card?: any } | null>(null)
+  const [selectedVenue, setSelectedVenue] = useState<{ id: number; card?: ResultVenueCard } | null>(null)
   const [feedbackVenue, setFeedbackVenue] = useState<string>('')
   const [authChecked, setAuthChecked] = useState(false)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
@@ -78,7 +78,7 @@ export default function App() {
     if (loc) doSearch(query, loc.lat, loc.lon)
   }
 
-  const handleOpenVenue = (venueId: number, card?: any) => {
+  const handleOpenVenue = (venueId: number, card?: ResultVenueCard) => {
     setSelectedVenue({ id: venueId, card })
     setScreen('venue-detail')
   }

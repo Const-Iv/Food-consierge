@@ -1,6 +1,7 @@
 """
 Review Scanner — scans active venues for quality issues and populates review_queue.
 """
+from __future__ import annotations
 import json
 from datetime import datetime, timezone
 

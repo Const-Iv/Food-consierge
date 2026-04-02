@@ -32,6 +32,7 @@ class RecommendationCard:
     fit_explanation: str                # short "why it fits" text
     fit_bullets: list[str]              # structured reasons
     matched_dishes: list[dict]
+    search_stage: str = "nearby"
     menu_options: list[dict] = field(default_factory=list)  # filled later
     risk_note: str | None = None        # from confidence service
     confidence_level: str = "medium"    # "high"/"medium"/"low"
@@ -193,6 +194,7 @@ def _build_card(
         fit_explanation=fit_explanation,
         fit_bullets=fit_bullets,
         matched_dishes=scored.matched_dishes,
+        search_stage=scored.search_stage,
         risk_note=risk_note,
         confidence_level=confidence_level,
         phone=venue.get("phone"),

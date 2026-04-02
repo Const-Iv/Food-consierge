@@ -3,7 +3,9 @@ Menu option generator: creates 2 curated meal options per venue.
 Each option is a set of 1-3 dishes with a role (lighter/filling/safest).
 """
 
+from __future__ import annotations
 from dataclasses import dataclass, field
+from bot.services.dish_intelligence import QueryIntent, ensure_dish_signals
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -121,10 +123,18 @@ def _safe_name(dish: dict) -> str:
     return (dish.get("name") or "").strip()
 
 
+def _safe_signals(dish: dict) -> dict:
+    return ensure_dish_signals(dish).get("signals", {})
+
+
 def _matches_any(text: str, keywords: list[str]) -> bool:
     """Check if lowercased text contains any of the keywords."""
     text_lower = text.lower()
     return any(kw in text_lower for kw in keywords)
+
+
+def _is_food_like(dish: dict) -> bool:
+    return _safe_signals(dish).get("item_type", "food") == "food"
 
 
 def _dish_violates_restrictions(dish: dict, restrictions: list[str]) -> bool:
@@ -294,6 +304,7 @@ def generate_menu_options(
     user_restrictions: list[str],
     budget_max: int,
     matched_dishes: list[dict] | None = None,
+    query_intent: QueryIntent | None = None,
 ) -> list[MenuOption]:
     """
     Generate exactly 2 MenuOption objects for a venue.
@@ -313,27 +324,30 @@ def generate_menu_options(
     # 1. Filter out dishes violating restrictions
     safe_dishes = _filter_safe_dishes(dishes, user_restrictions)
     has_restrictions = bool(user_restrictions)
+    allow_non_food = bool(query_intent and query_intent.allowed_item_types != ["food"])
+    if not allow_non_food:
+        safe_dishes = [dish for dish in safe_dishes if _is_food_like(dish)]
 
     # Filter matched dishes for safety
     safe_matched: list[dict] = []
     if matched_dishes:
         safe_matched = _filter_safe_dishes(matched_dishes, user_restrictions)
+        if not allow_non_food:
+            safe_matched = [dish for dish in safe_matched if _is_food_like(dish)]
 
     if not safe_dishes:
         safe_dishes = dishes
 
     # 2. Option 1 — show matched query dishes directly (if any), else lighter combo
     if safe_matched:
-        # Show the actual query-matched dishes (up to 3), then optionally a drink
+        # Show the actual query-matched dishes (up to 3); do not inject drinks for food-first queries.
         opt1_dishes = [d for d in safe_matched if _safe_price(d) > 0][:3]
         if not opt1_dishes:
             opt1_dishes = safe_matched[:3]
-        remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
-        opt1_dishes = _try_add_drink(opt1_dishes, safe_dishes, remaining)
         opt1_role = "query_match"
     else:
         opt1_dishes = _select_dishes_for_role(safe_dishes, "lighter", budget_max, count=2)
-        if opt1_dishes:
+        if opt1_dishes and allow_non_food:
             remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
             opt1_dishes = _try_add_drink(opt1_dishes, safe_dishes, remaining)
         opt1_role = "lighter"
@@ -352,10 +366,11 @@ def generate_menu_options(
 
     opt2_dishes = _select_dishes_for_role(remaining_pool, "filling", budget_max, count=2)
     if opt2_dishes:
-        remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
-        opt2_dishes = _try_add_drink(opt2_dishes, remaining_pool, remaining)
-        remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
-        opt2_dishes = _try_add_dessert(opt2_dishes, remaining_pool, remaining)
+        if allow_non_food:
+            remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
+            opt2_dishes = _try_add_drink(opt2_dishes, remaining_pool, remaining)
+            remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
+            opt2_dishes = _try_add_dessert(opt2_dishes, remaining_pool, remaining)
 
     opt2_role = "filling"
     if has_restrictions and opt2_dishes and all(

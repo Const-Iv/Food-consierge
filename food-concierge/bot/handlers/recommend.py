@@ -17,14 +17,14 @@ from bot.db.queries import (
 )
 from bot.services.experiment import get_experiment_variants
 from bot.services.scenario import get_scenario_weights
-from bot.services.venue_filter import detect_dog_request, two_stage_filter, is_venue_valid
-from bot.services.ranking import rank_venues, ScoredVenue
+from bot.services.venue_filter import detect_dog_request, is_venue_valid
 from bot.services.confidence import calculate_confidence
 from bot.services.composer import compose_recommendations, RecommendationCard
 from bot.services.menu_options import generate_menu_options, format_menu_options_text
 from bot.services.prompt_builder import build_structured_system_prompt, build_structured_user_context
 from bot.services.claude_client import get_recommendation
 from bot.services.geocoder import geocode_address
+from bot.services.dish_intelligence import collect_exact_match_candidates, merge_restrictions
 from bot.db.events import log_event
 import config
 
@@ -82,9 +82,7 @@ async def run_recommendation_pipeline(
     food_query = context.user_data.get("food_query", "посоветуй что поесть")
     restrictions = json.loads(user.get("restrictions") or "[]")
 
-    # 2b. Two-stage radius filter: extend from primary to 5 km if not enough valid venues
-    nearby_venues = two_stage_filter(all_venues, lat, lon, primary_km=config.VENUE_RADIUS_KM, extended_km=5.0)
-    valid = [v for v in nearby_venues if is_venue_valid(v)]
+    valid = [v for v in all_venues if is_venue_valid(v)]
 
     if not valid:
         await log_event("empty_response", user_id=user["id"], payload={"query": food_query, "lat": lat, "lon": lon})
@@ -99,8 +97,6 @@ async def run_recommendation_pipeline(
         )
         return ConversationHandler.END
 
-    degraded = len(valid) < 3
-
     # 3. Get user affinities
     affinities_list = await get_user_affinities(user["id"])
     affinities = {a["venue_id"]: a for a in affinities_list}
@@ -111,17 +107,20 @@ async def run_recommendation_pipeline(
     # 3c. Detect scenario and get tuned weights
     scenario_weights, scenario_label = get_scenario_weights(food_query)
 
-    # 4. RANK venues (deterministic scoring)
+    # 4. Strict exact-match search across nearby -> extended -> broader pools
     context_flags = {"dog_friendly": detect_dog_request(food_query), "experiments": experiment_variants}
-    scored = rank_venues(
+    exact_result = collect_exact_match_candidates(
         venues=valid,
-        user_lat=lat, user_lon=lon,
+        user_lat=lat,
+        user_lon=lon,
         user=user,
         query=food_query,
         context_flags=context_flags,
         affinities=affinities,
         weights=scenario_weights,
     )
+    scored = exact_result.scored_venues
+    restrictions = merge_restrictions(restrictions, exact_result.intent)
 
     # 5. CONFIDENCE assessment for top candidates
     confidences = {}
@@ -135,7 +134,9 @@ async def run_recommendation_pipeline(
 
     if not cards:
         await log_event("empty_response", user_id=user["id"], payload={"query": food_query, "lat": lat, "lon": lon})
-        await update.message.reply_text("Не нашёл подходящих заведений \U0001f614 Попробуй другой запрос.")
+        await update.message.reply_text(
+            "Точного совпадения по запросу не нашлось. Попробуй уточнить блюдо или диету."
+        )
         return ConversationHandler.END
 
     # 7. GENERATE menu options for each card
@@ -146,7 +147,11 @@ async def run_recommendation_pipeline(
         except Exception:
             dishes = []
         options = generate_menu_options(
-            dishes, restrictions, user.get("budget_max") or 2000, card.matched_dishes
+            dishes,
+            restrictions,
+            user.get("budget_max") or 2000,
+            card.matched_dishes,
+            exact_result.intent,
         )
         card.menu_options = [
             {
@@ -199,10 +204,12 @@ async def run_recommendation_pipeline(
         "cuisines": json.loads(user.get("preferred_cuisines") or "[]"),
         "restrictions": restrictions,
         "budget_max": user.get("budget_max"),
-        "venue_count": len(nearby_venues),
+        "venue_count": len(all_venues),
         "valid_count": len(valid),
         "scenario": scenario_label,
-        "degraded": degraded,
+        "search_stage": exact_result.search_stage,
+        "query_intent": exact_result.intent.as_dict(),
+        "exact_match_count": exact_result.exact_match_count,
         **context_flags,
     }
     request_id = await save_recommendation_request(
@@ -227,6 +234,8 @@ async def run_recommendation_pipeline(
                 "venue_name": c.venue["name"],
                 "relationship": c.relationship_type,
                 "score": c.total_score,
+                "search_stage": c.search_stage,
+                "matched_dishes": c.matched_dishes[:3],
                 "menu_options": c.menu_options,
             }
             for c in cards
@@ -272,11 +281,15 @@ async def run_recommendation_pipeline(
                 reply_markup=card_keyboard,
             )
 
-    # Degraded-response notice
-    if degraded:
-        await log_event("degraded_response", user_id=user["id"], payload={"valid_count": len(valid), "query": food_query})
+    # Extended-stage notice
+    if exact_result.search_stage in {"extended", "broader_pool"}:
+        await log_event(
+            "degraded_response",
+            user_id=user["id"],
+            payload={"search_stage": exact_result.search_stage, "query": food_query},
+        )
         await update.message.reply_text(
-            f"Нашёл только {len(valid)} подходящих мест. Для большего выбора попробуй другой запрос."
+            "Для точных совпадений пришлось расширить поиск за пределы ближайших мест."
         )
 
     # Soft-conversion for guest users
@@ -391,6 +404,17 @@ def format_cards_response(cards: list[RecommendationCard]) -> tuple[str, list[In
         for b in card.fit_bullets:
             bullet_lines.append(f"\u2022 {b}")
 
+        matched_lines = []
+        for dish in card.matched_dishes[:3]:
+            name = dish.get("name", "?")
+            price = dish.get("price")
+            reasons = ", ".join(dish.get("match_reasons", [])[:2])
+            suffix = f" — {int(price)}р" if price else ""
+            if reasons:
+                matched_lines.append(f"\u2022 {name}{suffix} ({reasons})")
+            else:
+                matched_lines.append(f"\u2022 {name}{suffix}")
+
         # Menu options
         menu_lines = []
         for idx, opt in enumerate(card.menu_options, start=1):
@@ -424,6 +448,9 @@ def format_cards_response(cards: list[RecommendationCard]) -> tuple[str, list[In
         lines = [header, rel_line]
         if bullet_lines:
             lines.extend(bullet_lines)
+        if matched_lines:
+            lines.append("\n🔎 Найдено по запросу:")
+            lines.extend(matched_lines)
         if menu_lines:
             lines.extend(menu_lines)
         if risk_line:

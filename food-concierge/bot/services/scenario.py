@@ -5,6 +5,7 @@ Detects the user's current scenario from query text + time of day,
 then returns adjusted ranking weights to emphasize relevant signals.
 """
 
+from __future__ import annotations
 import re
 from datetime import datetime
 

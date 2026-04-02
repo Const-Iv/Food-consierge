@@ -3,6 +3,7 @@ Confidence scoring and risk flag detection for venue recommendations.
 Assesses data quality and identifies potential risks before showing to user.
 """
 
+from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from enum import Enum

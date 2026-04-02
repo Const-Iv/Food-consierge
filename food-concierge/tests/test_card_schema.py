@@ -7,16 +7,26 @@ from bot.services.composer import RecommendationCard
 
 
 def test_matched_dish_out_with_price():
-    d = MatchedDishOut(name="Бургер BBQ", price=490, category="Бургеры")
+    d = MatchedDishOut(
+        name="Бургер BBQ",
+        price=490,
+        category="Бургеры",
+        match_reasons=["burger"],
+        match_strength=0.91,
+    )
     assert d.name == "Бургер BBQ"
     assert d.price == 490
     assert d.category == "Бургеры"
+    assert d.match_reasons == ["burger"]
+    assert d.match_strength == 0.91
 
 
 def test_matched_dish_out_no_price():
     d = MatchedDishOut(name="Чизбургер")
     assert d.price is None
     assert d.category is None
+    assert d.match_reasons == []
+    assert d.match_strength == 0.0
 
 
 def test_venue_card_out_has_matched_dishes_default():
@@ -66,6 +76,19 @@ def test_card_to_schema_matched_dishes_top3():
     assert len(result.matched_dishes) == 3
     assert result.matched_dishes[0].name == "Бургер 0"
     assert result.matched_dishes[0].price == 400
+
+
+def test_card_to_schema_match_metadata():
+    card = _make_card(matched_dishes=[{
+        "name": "Веган боул",
+        "price": 550,
+        "category": "Боулы",
+        "match_reasons": ["vegan", "lunch"],
+        "match_strength": 0.88,
+    }])
+    result = _card_to_schema(card)
+    assert result.matched_dishes[0].match_reasons == ["vegan", "lunch"]
+    assert result.matched_dishes[0].match_strength == 0.88
 
 
 def test_card_to_schema_matched_dish_no_price():

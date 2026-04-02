@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { authPhone, updateProfile, parseProfileText } from '../api/client'
 import type { ParsedProfile } from '../api/client'
+import { getTelegramWebApp } from '../telegram'
+import type { TelegramContactRequestedEvent, TelegramWebAppLike } from '../telegram'
 
 const AI_SUGGESTION_TAGS = [
   'Вегетарианец', 'Веган', 'Без глютена', 'Без лактозы',
@@ -15,8 +17,8 @@ interface Props {
   skipPhone?: boolean
 }
 
-function getTgWebApp(): any {
-  try { return (window as any).Telegram?.WebApp } catch { return null }
+function getTgWebApp(): TelegramWebAppLike | null {
+  return getTelegramWebApp()
 }
 
 export default function Onboarding({ onComplete, skipPhone = false }: Props) {
@@ -39,10 +41,13 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
   const handleRequestPhone = () => {
     const tg = getTgWebApp()
-    if (tg?.requestContact) {
+    if (tg?.requestContact && tg.onEvent && tg.offEvent) {
+      const onEvent = tg.onEvent
+      const offEvent = tg.offEvent
+      const requestContact = tg.requestContact
       setPhoneLoading(true)
-      const handler = async (data: any) => {
-        tg.offEvent('contactRequested', handler)
+      const handler = async (data: TelegramContactRequestedEvent) => {
+        offEvent('contactRequested', handler)
         setPhoneLoading(false)
         if (data?.status === 'sent') {
           const phone = data?.response?.contact?.phone_number
@@ -63,8 +68,8 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           setShowManual(true)
         }
       }
-      tg.onEvent('contactRequested', handler)
-      tg.requestContact()
+      onEvent('contactRequested', handler)
+      requestContact()
     } else {
       setShowManual(true)
     }

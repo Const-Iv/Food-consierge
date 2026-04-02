@@ -3,14 +3,22 @@ import { getVenue, trackEvent } from '../api/client'
 
 interface MenuItem {
   name: string
-  price: number
+  price: number | null
 }
 
 interface MenuOption {
   role: string
   role_label: string
   items: MenuItem[]
-  total_price: number
+  total_price: number | null
+}
+
+interface MatchedDish {
+  name: string
+  price: number | null
+  category: string | null
+  match_reasons: string[]
+  match_strength: number
 }
 
 interface VenueCard {
@@ -24,6 +32,8 @@ interface VenueCard {
   total_score: number | null
   fit_explanation: string | null
   fit_bullets: string[]
+  search_stage: string | null
+  matched_dishes: MatchedDish[]
   menu_options: MenuOption[]
   risk_note: string | null
   phone: string | null
@@ -90,6 +100,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const ctaUrl = venue?.cta_url || card?.url_2gis || null
   const ctaType = venue?.cta_type || null
   const fitBullets = card?.fit_bullets || []
+  const matchedDishes = card?.matched_dishes || []
   const menuOptions = card?.menu_options || []
   const riskNote = card?.risk_note || venue?.risk_notes || null
   const scoreRaw = card?.total_score
@@ -124,6 +135,31 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
           </button>
         ) : (
           <div className="w-8" />
+        )}
+
+        {matchedDishes.length > 0 && (
+          <section className="px-5 mt-7">
+            <h2 className="font-['Noto_Serif'] text-2xl font-bold text-[#ede0dc] mb-4">Найдено по запросу</h2>
+            <div className="space-y-3">
+              {matchedDishes.slice(0, 3).map((dish, i) => (
+                <div key={i} className="bg-[#251e1c] rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-[15px] leading-relaxed text-[#ede0dc]">{dish.name}</p>
+                    {dish.price != null && <p className="text-sm font-bold text-[#e6c097] shrink-0">{dish.price}₽</p>}
+                  </div>
+                  {dish.match_reasons.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {dish.match_reasons.slice(0, 2).map((reason) => (
+                        <span key={reason} className="text-[10px] uppercase tracking-wider bg-[#3b3331] text-[#d2c4b8] px-2 py-1 rounded">
+                          {reason}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
         )}
       </header>
 

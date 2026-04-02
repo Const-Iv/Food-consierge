@@ -10,6 +10,7 @@ Does NOT replace learning.py — that module handles raw incremental updates.
 This module owns the *formula-based* score recalculation and decay.
 """
 
+from __future__ import annotations
 from datetime import datetime, timezone
 
 import aiosqlite

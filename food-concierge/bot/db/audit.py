@@ -1,5 +1,6 @@
 """Audit logging for admin actions."""
 
+from __future__ import annotations
 import json
 import aiosqlite
 from bot.db.database import get_db_path

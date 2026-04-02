@@ -19,6 +19,8 @@ Env vars:
   CLAUDE_MODEL
   DB_PATH
 """
+from __future__ import annotations
+
 import asyncio
 import base64
 import json

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { getProfile, geocodeAddress } from '../api/client'
 import type { UserProfile } from '../api/client'
+import { getTelegramLocationManager } from '../telegram'
+import type { TelegramLocationManagerLike } from '../telegram'
 
 const TIME_CHIPS = [
   { label: 'Быстро', sub: '15–30 мин', icon: 'timer', value: '15 мин' },
@@ -16,8 +18,8 @@ interface HomeProps {
 
 type LocationMode = 'auto' | 'home' | 'work' | 'manual'
 
-function getTgLocationManager(): any {
-  try { return (window as any).Telegram?.WebApp?.LocationManager } catch { return null }
+function getTgLocationManager(): TelegramLocationManagerLike | null {
+  return getTelegramLocationManager()
 }
 
 export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: HomeProps) {
@@ -51,7 +53,7 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
 
     if (lm) {
       const tryGetLocation = () => {
-        lm.getLocation((loc: any) => {
+        lm.getLocation((loc) => {
           if (loc) {
             setGeoState('granted')
             setGeoCoords({ lat: loc.latitude, lon: loc.longitude })

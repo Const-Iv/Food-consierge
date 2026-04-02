@@ -1,3 +1,4 @@
+from __future__ import annotations
 import re
 from pydantic import BaseModel, field_validator
 
@@ -25,6 +26,8 @@ class MatchedDishOut(BaseModel):
     name: str
     price: int | None = None
     category: str | None = None
+    match_reasons: list[str] = []
+    match_strength: float = 0.0
 
 
 class MenuOptionItemOut(BaseModel):
@@ -54,6 +57,7 @@ class VenueCardOut(BaseModel):
     total_score: float = 0.0
     fit_explanation: str = ""
     fit_bullets: list[str] = []
+    search_stage: str = "nearby"
     matched_dishes: list[MatchedDishOut] = []
     avg_price_by_category: int | None = None
     menu_options: list[MenuOptionOut] = []
@@ -70,6 +74,7 @@ class RecommendResponse(BaseModel):
     cards: list[VenueCardOut]
     response_text: str = ""  # backward compat: formatted text
     venues_count: int = 0
+    search_stage: str = "nearby"
 
 
 class AuthPhoneRequest(BaseModel):

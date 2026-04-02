@@ -1,9 +1,12 @@
+from __future__ import annotations
+import json
 # DB query functions do not catch exceptions.
 # Callers (pipeline, handlers) are responsible for handling aiosqlite errors.
 
 import aiosqlite
 from datetime import datetime, timezone
 from bot.db.database import get_db_path
+from bot.services.dish_intelligence import normalize_dishes_for_storage
 
 
 async def get_or_create_user_by_platform(platform: str, platform_id: str, username: str = None) -> dict:
@@ -129,9 +132,21 @@ async def upsert_venue(
     maps_url: str,
     dishes_json: str,
 ) -> int:
+    normalized_dishes_json = dishes_json
+    if dishes_json and dishes_json not in ("[]", "null", ""):
+        try:
+            parsed_dishes = json.loads(dishes_json)
+            if isinstance(parsed_dishes, list):
+                normalized_dishes_json = json.dumps(
+                    normalize_dishes_for_storage(parsed_dishes),
+                    ensure_ascii=False,
+                )
+        except Exception:
+            normalized_dishes_json = dishes_json
+
     # Set menu_updated_at when we have actual dishes data
     menu_updated_at = None
-    if dishes_json and dishes_json not in ("[]", "null", ""):
+    if normalized_dishes_json and normalized_dishes_json not in ("[]", "null", ""):
         menu_updated_at = datetime.now(timezone.utc).isoformat()
 
     async with aiosqlite.connect(get_db_path()) as db:
@@ -152,7 +167,7 @@ async def upsert_venue(
                     ELSE menu_updated_at
                 END
             """,
-            (name, address, lat, lon, cuisine, avg_check, phone, maps_url, dishes_json, menu_updated_at),
+            (name, address, lat, lon, cuisine, avg_check, phone, maps_url, normalized_dishes_json, menu_updated_at),
         )
         await db.commit()
         async with db.execute(

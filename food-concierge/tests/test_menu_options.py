@@ -1,5 +1,6 @@
 """Tests for bot.services.menu_options module."""
 import pytest
+from bot.services.dish_intelligence import parse_query_intent
 from bot.services.menu_options import (
     generate_menu_options, format_menu_options_text,
     _filter_safe_dishes, _categorize_dishes, _select_dishes_for_role,
@@ -70,6 +71,19 @@ def test_with_matched_dishes():
     matched = [{"name": "Стейк рибай", "price": 890, "category": "Основные блюда", "kcal": 800, "allergens": []}]
     options = generate_menu_options(_dishes(), [], 2000, matched_dishes=matched)
     assert len(options) >= 1
+
+
+def test_query_match_does_not_inject_drinks_for_food_first_intent():
+    matched = [{"name": "Веган боул", "price": 520, "category": "Боулы", "allergens": []}]
+    options = generate_menu_options(
+        _dishes() + [{"name": "Веган боул", "price": 520, "category": "Боулы", "allergens": []}],
+        [],
+        2000,
+        matched_dishes=matched,
+        query_intent=parse_query_intent("веганский обед"),
+    )
+    assert options[0].items[0].dish_name == "Веган боул"
+    assert all(item.category != "напитки" for item in options[0].items)
 
 
 # ---------------------------------------------------------------------------

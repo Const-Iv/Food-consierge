@@ -8,6 +8,7 @@ from typing import Optional
 import aiosqlite
 
 from bot.db.database import get_db_path
+from bot.services.dish_intelligence import normalize_dishes_for_storage
 
 
 def _dishes_checksum(dishes: list[dict]) -> str:
@@ -68,8 +69,9 @@ async def import_menu_version(
 
     Returns the menu_id of the new (or existing unchanged) version.
     """
+    normalized_dishes = normalize_dishes_for_storage(dishes)
     db_path = get_db_path()
-    checksum = _dishes_checksum(dishes)
+    checksum = _dishes_checksum(normalized_dishes)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     freshness = get_freshness_score(datetime.now(timezone.utc))
 
@@ -117,7 +119,7 @@ async def import_menu_version(
             )
 
         # 3. Insert new menu version
-        raw_json = json.dumps(dishes, ensure_ascii=False)
+        raw_json = json.dumps(normalized_dishes, ensure_ascii=False)
         await db.execute(
             """INSERT INTO menus (venue_id, version, source, fetched_at, is_current, raw_json,
                                   freshness_score, dish_count, checksum)
@@ -129,7 +131,7 @@ async def import_menu_version(
                 now,
                 raw_json,
                 freshness,
-                len(dishes),
+                len(normalized_dishes),
                 checksum,
             ),
         )
@@ -137,12 +139,12 @@ async def import_menu_version(
             new_menu_id: int = (await cur.fetchone())[0]
 
         # 4. Insert dishes into dishes table
-        for dish in dishes:
+        for dish in normalized_dishes:
             await db.execute(
                 """INSERT INTO dishes
                    (venue_id, menu_id, name, description, category, price,
-                    kcal, protein_g, fat_g, carbs_g, allergens, tags, is_available, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    kcal, protein_g, fat_g, carbs_g, allergens, tags, signals, is_available, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     venue_id,
                     new_menu_id,
@@ -160,13 +162,14 @@ async def import_menu_version(
                     json.dumps(dish.get("tags", []), ensure_ascii=False)
                     if dish.get("tags") is not None
                     else None,
+                    json.dumps(dish.get("signals", {}), ensure_ascii=False),
                     dish.get("is_available", 1),
                     now,
                 ),
             )
 
         # 5. Generate diff and save to menu_diffs
-        diff = _compute_diff(old_dishes, new_dishes=dishes)
+        diff = _compute_diff(old_dishes, new_dishes=normalized_dishes)
         await db.execute(
             """INSERT INTO menu_diffs
                (venue_id, old_menu_id, new_menu_id, added_json, removed_json, changed_json)

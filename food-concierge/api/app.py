@@ -3,6 +3,7 @@ FastAPI web API for Food Concierge.
 Reuses existing bot services (ranking, composer, confidence, menu_options).
 """
 
+from __future__ import annotations
 import json
 import logging
 from contextlib import asynccontextmanager

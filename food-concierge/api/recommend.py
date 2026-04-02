@@ -3,6 +3,7 @@ Recommendation pipeline for the web API.
 Reuses the same services as the Telegram bot handler.
 """
 
+from __future__ import annotations
 import json
 import logging
 import time
@@ -14,12 +15,12 @@ from bot.db.queries import (
     save_recommendation_response,
     save_recommendation_candidate,
 )
-from bot.services.ranking import rank_venues
 from bot.services.confidence import calculate_confidence
 from bot.services.composer import compose_recommendations, RecommendationCard
 from bot.services.menu_options import generate_menu_options
 from bot.services.scenario import get_scenario_weights
 from bot.services.venue_filter import detect_dog_request
+from bot.services.dish_intelligence import collect_exact_match_candidates, merge_restrictions
 from api.schemas import (
     VenueCardOut, MenuOptionOut, MenuOptionItemOut, MatchedDishOut, RecommendResponse,
 )
@@ -103,6 +104,8 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
             name=dish.get("name", ""),
             price=int(raw_price) if raw_price > 0 else None,
             category=dish.get("category"),
+            match_reasons=dish.get("match_reasons") or [],
+            match_strength=float(dish.get("match_strength") or 0.0),
         ))
 
     # Fallback: avg_price_by_category when no matched dishes
@@ -130,6 +133,7 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
         total_score=round(card.total_score, 4),
         fit_explanation=card.fit_explanation or "",
         fit_bullets=card.fit_bullets or [],
+        search_stage=card.search_stage or "nearby",
         matched_dishes=matched_dishes,
         avg_price_by_category=avg_price_by_category,
         menu_options=menu_options,
@@ -233,27 +237,35 @@ async def run_recommendation(
     import asyncio as _asyncio
     from dataclasses import asdict as _asdict
 
-    # 4. Rank
-    scored = rank_venues(
+    # 4. Strict exact-match search across distance stages
+    exact_result = collect_exact_match_candidates(
         venues=all_venues,
-        user_lat=lat, user_lon=lon,
+        user_lat=lat,
+        user_lon=lon,
         user=user,
         query=query,
         context_flags=context_flags,
         affinities=affinities,
         weights=scenario_weights,
+        budget_max_override=budget_max,
     )
+    scored = exact_result.scored_venues
+    all_scored = scored
+    rejected_by_ranking = []
+    effective_restrictions = merge_restrictions(existing_restrictions, exact_result.intent)
 
-    # Split: passed venues vs rejected (with reasons from ranking)
-    all_scored = scored  # rank_venues returns all, rejected have rejection_reason set
-    passed = [sv for sv in all_scored if sv.rejection_reason is None]
-    rejected_by_ranking = [sv for sv in all_scored if sv.rejection_reason is not None]
-    scored = passed  # use only passed venues going forward
+    if not scored:
+        return RecommendResponse(
+            cards=[],
+            response_text="Точного совпадения по запросу не нашлось. Попробуйте уточнить блюдо или диету.",
+            venues_count=0,
+            search_stage="empty_exact",
+        )
 
     # 5. Confidence
     confidences = {}
     for sv in scored[:10]:
-        conf = calculate_confidence(sv.venue, existing_restrictions, sv.matched_dishes)
+        conf = calculate_confidence(sv.venue, effective_restrictions, sv.matched_dishes)
         confidences[sv.venue["id"]] = conf
 
     # 6. Compose cards
@@ -267,7 +279,11 @@ async def run_recommendation(
         except Exception:
             dishes = []
         options = generate_menu_options(
-            dishes, existing_restrictions, user.get("budget_max", 2000), card.matched_dishes,
+            dishes,
+            effective_restrictions,
+            user.get("budget_max", 2000),
+            card.matched_dishes,
+            exact_result.intent,
         )
         card.menu_options = [
             {
@@ -282,12 +298,24 @@ async def run_recommendation(
     # 8. Save to DB (fire and forget for API)
     try:
         context_flags["parser_level"] = parsed_req.parser_level_used
+        context_flags["query_intent"] = exact_result.intent.as_dict()
+        context_flags["search_stage"] = exact_result.search_stage
+        context_flags["exact_match_count"] = exact_result.exact_match_count
         request_id = await save_recommendation_request(
-            user["id"], query, lat, lon, json.dumps(context_flags),
+            user["id"], query, lat, lon, json.dumps(context_flags, ensure_ascii=False),
         )
         latency_ms = int((time.time() - start) * 1000)
         cards_json = json.dumps(
-            [{"venue_name": c.venue["name"], "score": c.total_score} for c in cards],
+            [
+                {
+                    "venue_name": c.venue["name"],
+                    "score": c.total_score,
+                    "search_stage": c.search_stage,
+                    "matched_dishes": c.matched_dishes[:3],
+                    "menu_options": c.menu_options,
+                }
+                for c in cards
+            ],
             ensure_ascii=False,
         )
         await save_recommendation_response(request_id, cards_json, "api", latency_ms)
@@ -327,6 +355,8 @@ async def run_recommendation(
                         "venue_ids": [c.venue.get("id") for c in cards],
                         "familiar_count": sum(1 for c in cards if c.relationship_type == "familiar"),
                         "new_count": sum(1 for c in cards if c.relationship_type == "new"),
+                        "search_stage": exact_result.search_stage,
+                        "exact_match_count": exact_result.exact_match_count,
                     },
                 )
             except Exception as _e:
@@ -343,4 +373,5 @@ async def run_recommendation(
         cards=venue_cards,
         response_text=_build_response_text(cards),
         venues_count=len(venue_cards),
+        search_stage=exact_result.search_stage,
     )

@@ -1,5 +1,6 @@
 """Dish intelligence module — list, edit, suppress dishes with allergen/nutrition filters."""
 
+from __future__ import annotations
 import json
 from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse

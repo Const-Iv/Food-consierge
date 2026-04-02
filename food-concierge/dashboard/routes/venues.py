@@ -1,5 +1,6 @@
 """Venue catalog CRUD with merge support."""
 
+from __future__ import annotations
 import json
 from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse

@@ -1,5 +1,6 @@
 """Recommendation Inspector — search and drill into individual recommendation requests."""
 
+from __future__ import annotations
 import json
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
@@ -12,6 +13,82 @@ from dashboard.auth import require_role
 
 router = APIRouter(dependencies=[Depends(require_role("admin", "analyst"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+
+
+def _format_trace_value(value) -> str:
+    if value in (None, "", [], {}):
+        return "—"
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value) or "—"
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def _build_inspector_trace(snapshot_context: dict, response_cards: list[dict], candidates: list[dict]) -> list[dict]:
+    intent = snapshot_context.get("query_intent")
+    if not isinstance(intent, dict):
+        intent = {}
+
+    rejection_counts: dict[str, int] = {}
+    for candidate in candidates:
+        reason = candidate.get("rejection_reason")
+        if reason:
+            rejection_counts[reason] = rejection_counts.get(reason, 0) + 1
+
+    selected_venues = []
+    for card in response_cards:
+        matched_dishes = []
+        for dish in (card.get("matched_dishes") or [])[:3]:
+            if not isinstance(dish, dict):
+                continue
+            matched_dishes.append(
+                {
+                    "name": dish.get("name") or "—",
+                    "reasons": _format_trace_value(dish.get("match_reasons") or []),
+                    "strength": dish.get("match_strength") or 0,
+                }
+            )
+
+        selected_venues.append(
+            {
+                "name": card.get("name") or f"venue:{card.get('venue_id')}",
+                "search_stage": card.get("search_stage") or snapshot_context.get("search_stage") or "nearby",
+                "matched_dishes": matched_dishes,
+            }
+        )
+
+    return [
+        {
+            "title": "parsed intent",
+            "items": [
+                {"label": "dietary_flags", "value": _format_trace_value(intent.get("dietary_flags"))},
+                {"label": "meal_slots", "value": _format_trace_value(intent.get("meal_slots"))},
+                {"label": "course_tags", "value": _format_trace_value(intent.get("course_tags"))},
+                {"label": "allowed_item_types", "value": _format_trace_value(intent.get("allowed_item_types"))},
+                {"label": "service_mode", "value": _format_trace_value(snapshot_context.get("service_mode"))},
+                {"label": "time_budget_minutes", "value": _format_trace_value(snapshot_context.get("time_budget_minutes"))},
+            ],
+        },
+        {
+            "title": "dish filters",
+            "items": [
+                {"label": "strict_query", "value": "yes" if intent else "no"},
+                {"label": "search_stage", "value": _format_trace_value(snapshot_context.get("search_stage"))},
+                {"label": "exact_match_count", "value": _format_trace_value(snapshot_context.get("exact_match_count"))},
+                {"label": "dog_friendly", "value": _format_trace_value(snapshot_context.get("dog_friendly"))},
+            ],
+        },
+        {
+            "title": "venue selection",
+            "items": [
+                {"label": "selected_cards", "value": str(len(selected_venues))},
+                {"label": "selected_venues", "value": _format_trace_value([venue["name"] for venue in selected_venues])},
+                {"label": "rejection_reasons", "value": _format_trace_value(rejection_counts)},
+            ],
+            "venues": selected_venues,
+        },
+    ]
 
 
 @router.get("/inspector", response_class=HTMLResponse)
@@ -173,4 +250,9 @@ async def inspector_detail(request: Request, request_id: int):
         "response": response_data,
         "candidates": candidates,
         "feedback": feedback,
+        "trace": _build_inspector_trace(
+            snapshot.get("context") or {},
+            response_data.get("cards") if response_data else [],
+            candidates,
+        ),
     })

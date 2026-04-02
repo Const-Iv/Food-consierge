@@ -9,7 +9,14 @@ import json
 import math
 from dataclasses import dataclass, field, asdict
 
-from bot.services.venue_filter import haversine_km, extract_keywords, _score_dish
+from bot.services.venue_filter import haversine_km
+from bot.services.dish_intelligence import (
+    QueryIntent,
+    match_dishes_for_intent,
+    merge_restrictions,
+    normalize_dishes_for_storage,
+    parse_query_intent,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -37,6 +44,8 @@ class ScoredVenue:
     distance_km: float = 0.0
     eta_minutes: int = 0
     matched_dishes: list = field(default_factory=list)
+    top_match_strength: float = 0.0
+    search_stage: str = "nearby"
     is_familiar: bool = False                       # user has visited before
     rejection_reason: str | None = None             # why filtered out
 
@@ -479,6 +488,7 @@ def rank_venues(
     affinities: dict[int, dict] | None = None,
     weights: dict | None = None,
     budget_max_override: int | None = None,
+    query_intent: QueryIntent | None = None,
 ) -> list[ScoredVenue]:
     """Rank venues deterministically using 9 component scores.
 
@@ -513,7 +523,8 @@ def rank_venues(
     budget_min = user.get("budget_min") or 0
     budget_max = budget_max_override or user.get("budget_max") or 99999
 
-    keywords = extract_keywords(query)
+    intent = query_intent or parse_query_intent(query)
+    effective_restrictions = merge_restrictions(user_restrictions, intent)
     time_budget = (context_flags or {}).get("time_budget_minutes")
 
     results: list[ScoredVenue] = []
@@ -536,21 +547,16 @@ def rank_venues(
             dishes = json.loads(venue.get("dishes_json") or venue.get("delivery_dishes_json") or "[]")
         except Exception:
             dishes = []
+        if dishes:
+            dishes = normalize_dishes_for_storage(dishes)
 
         try:
             venue_tags = json.loads(venue.get("tags") or "[]")
         except Exception:
             venue_tags = []
 
-        # Find matched dishes using venue_filter scoring
-        if keywords:
-            scored_dishes = sorted(
-                ((d, _score_dish(d, keywords, budget_max)) for d in dishes),
-                key=lambda x: -x[1],
-            )
-            matched = [d for d, s in scored_dishes if s > 0][:6]
-        else:
-            matched = []
+        matched = match_dishes_for_intent(dishes, intent, budget_max, top_n=6)
+        top_match_strength = matched[0].get("match_strength", 0.0) if matched else 0.0
 
         # Get affinity record
         venue_id = venue.get("id")
@@ -564,7 +570,7 @@ def rank_venues(
             menu_coverage=menu_coverage_score(matched, len(dishes)),
             restriction_safety=restriction_safety_score(
                 matched if matched else dishes[:10],  # check matched or sample
-                user_restrictions,
+                effective_restrictions,
             ),
             preference_match=preference_match_score(
                 venue.get("cuisine"), venue_tags, user_cuisines,
@@ -579,6 +585,7 @@ def rank_venues(
             getattr(scores, component) * w.get(component, 0.0)
             for component in DEFAULT_WEIGHTS
         )
+        total += min(top_match_strength * 0.2, 0.2)
         total = round(total, 4)
 
         is_familiar = aff is not None and (aff.get("visit_count", 0) > 0)
@@ -608,18 +615,26 @@ def rank_venues(
             distance_km=dist_km,
             eta_minutes=eta,
             matched_dishes=matched,
+            top_match_strength=top_match_strength,
             is_familiar=is_familiar,
         )
 
         # Hard allergen filter
         if scores.restriction_safety < 0.3:
             sv.rejection_reason = "allergen_risk"
+        elif query.strip() and not matched:
+            sv.rejection_reason = "no_exact_match"
 
         results.append(sv)
 
-    # Sort: non-rejected first by total_score DESC, then rejected
+    # Sort: exact-match strength first, then deterministic score.
     results.sort(
-        key=lambda sv: (sv.rejection_reason is None, sv.total_score),
+        key=lambda sv: (
+            sv.rejection_reason is None,
+            sv.top_match_strength,
+            len(sv.matched_dishes),
+            sv.total_score,
+        ),
         reverse=True,
     )
 

@@ -3,17 +3,25 @@ import { trackEvent } from '../api/client'
 
 interface MenuItem {
   name: string
-  price: number
+  price: number | null
 }
 
 interface MenuOption {
   role: string
   role_label: string
   items: MenuItem[]
-  total_price: number
+  total_price: number | null
 }
 
-interface VenueCard {
+interface MatchedDish {
+  name: string
+  price: number | null
+  category: string | null
+  match_reasons: string[]
+  match_strength: number
+}
+
+export interface VenueCard {
   venue_id: number
   name: string
   address: string | null
@@ -28,6 +36,8 @@ interface VenueCard {
   total_score: number | null
   fit_explanation: string | null
   fit_bullets: string[]
+  search_stage: string | null
+  matched_dishes: MatchedDish[]
   menu_options: MenuOption[]
   risk_note: string | null
   confidence_level: string | null
@@ -100,12 +110,10 @@ function CardComponent({
 
   const [menuExpanded, setMenuExpanded] = useState(false)
 
-  // Determine first menu option to show as price preview
+  const matchedDishes = card.matched_dishes?.slice(0, menuExpanded ? 3 : 2) ?? []
+  const hasMoreMatches = (card.matched_dishes?.length ?? 0) > 2
   const firstOption = card.menu_options?.[0]
-  const priceItems = menuExpanded
-    ? (firstOption?.items ?? [])
-    : (firstOption?.items?.slice(0, 2) ?? [])
-  const hasMoreItems = (firstOption?.items?.length ?? 0) > 2
+  const optionItems = firstOption?.items?.slice(0, 3) ?? []
 
   return (
     <article ref={cardRef} className="relative group">
@@ -191,18 +199,39 @@ function CardComponent({
           </div>
         )}
 
-        {/* Price grid */}
-        {priceItems.length > 0 && (
+        {/* Exact matches */}
+        {matchedDishes.length > 0 && (
           <div>
-            <div className="grid grid-cols-2 gap-2">
-              {priceItems.map((item, j) => (
+            <div className="mb-2 flex items-center justify-between">
+              <p className="font-['Inter'] text-[10px] text-[#e6c097] uppercase tracking-[0.24em]">Найдено по запросу</p>
+              {card.search_stage && card.search_stage !== 'nearby' && (
+                <span className="text-[10px] uppercase tracking-wider text-[#9b8f83]">
+                  {card.search_stage === 'extended' ? 'Расширенный поиск' : 'Вся база'}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-2">
+              {matchedDishes.map((dish, j) => (
                 <div key={j} className="bg-[#251e1c] p-3 rounded-lg border-l-2 border-[#e6c097]">
-                  <p className="font-['Inter'] text-[10px] text-[#e6c097] uppercase tracking-wider mb-1 truncate">{item.name}</p>
-                  <p className="text-lg font-bold text-[#ede0dc]">{item.price} ₽</p>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-['Inter'] text-sm font-semibold text-[#ede0dc] leading-snug">{dish.name}</p>
+                    {dish.price != null && (
+                      <p className="text-lg font-bold text-[#ede0dc] shrink-0">{dish.price} ₽</p>
+                    )}
+                  </div>
+                  {dish.match_reasons.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {dish.match_reasons.slice(0, 2).map((reason) => (
+                        <span key={reason} className="text-[10px] uppercase tracking-wider bg-[#3b3331] text-[#d2c4b8] px-2 py-1 rounded">
+                          {reason}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
-            {hasMoreItems && (
+            {hasMoreMatches && (
               <button
                 onClick={() => {
                   const next = !menuExpanded
@@ -221,6 +250,29 @@ function CardComponent({
                 </span>
                 {menuExpanded ? 'Свернуть' : 'Показать ещё'}
               </button>
+            )}
+          </div>
+        )}
+
+        {/* Secondary combo */}
+        {optionItems.length > 0 && (
+          <div className="bg-[#201a18] rounded-lg p-3">
+            <p className="font-['Inter'] text-[10px] text-[#9b8f83] uppercase tracking-[0.24em] mb-2">
+              {firstOption?.role_label || 'Ещё вариант'}
+            </p>
+            <div className="space-y-2">
+              {optionItems.map((item, j) => (
+                <div key={j} className="flex items-center justify-between gap-3">
+                  <p className="text-sm text-[#d2c4b8]">{item.name}</p>
+                  {item.price != null && <p className="text-sm font-semibold text-[#ede0dc] shrink-0">{item.price} ₽</p>}
+                </div>
+              ))}
+            </div>
+            {firstOption?.total_price != null && (
+              <div className="mt-3 pt-3 border-t border-[#4f453c]/30 flex items-center justify-between">
+                <p className="text-xs uppercase tracking-wider text-[#9b8f83]">Итого</p>
+                <p className="text-sm font-bold text-[#e6c097]">{firstOption.total_price} ₽</p>
+              </div>
             )}
           </div>
         )}

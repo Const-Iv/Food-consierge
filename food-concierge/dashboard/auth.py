@@ -4,6 +4,7 @@ Telegram WebApp initData HMAC-SHA256 validation + Dashboard RBAC.
 See: https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
 """
 
+from __future__ import annotations
 import hashlib
 import hmac
 import json

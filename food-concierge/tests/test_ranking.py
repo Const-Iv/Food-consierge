@@ -250,6 +250,18 @@ def test_rank_venues_allergen_rejection():
     assert result[0].rejection_reason == "allergen_risk"
 
 
+def test_rank_venues_exact_food_match_above_non_match():
+    venues = [
+        _make_venue(1, "Drinks", 58.596, 49.660, dishes=[{"name": "Эспрессо", "category": "Напитки", "price": 170}]),
+        _make_venue(2, "Bowls", 58.5965, 49.660, dishes=[{"name": "Веган боул", "category": "Боулы", "price": 520, "allergens": []}]),
+    ]
+    user = _make_user()
+    result = rank_venues(venues, 58.596, 49.660, user, "веганский обед")
+    assert result[0].venue["name"] == "Bowls"
+    assert result[0].matched_dishes
+    assert result[1].rejection_reason == "no_exact_match"
+
+
 def test_rank_venues_empty():
     result = rank_venues([], 58.596, 49.660, _make_user(), "пицца")
     assert result == []

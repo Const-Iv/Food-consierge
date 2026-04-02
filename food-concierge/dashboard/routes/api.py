@@ -4,6 +4,7 @@ WebApp JSON API endpoints for the Telegram Mini App.
 Auth: X-Telegram-User-Id header (MVP simple auth).
 """
 
+from __future__ import annotations
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 

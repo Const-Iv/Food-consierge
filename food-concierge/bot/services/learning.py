@@ -1,3 +1,4 @@
+from __future__ import annotations
 import logging
 from bot.db.queries import increment_venue_affinity, update_dish_affinity, get_venue_by_name
 from bot.services.affinity import recalc_venue_affinity
