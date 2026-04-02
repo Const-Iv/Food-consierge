@@ -76,6 +76,13 @@ Run from `webapp/` only if that prototype is in scope:
 - Lint: `npm run lint`
 - Build: `npm run build`
 
+### Repo-local publish helper
+
+Run from repository root:
+
+- Publish flow dry run: `npm run task:commit:dry-run`
+- Full publish flow: `npm run task:commit`
+
 ## Working Conventions
 
 - Do not develop in `main`; use a dedicated task branch.

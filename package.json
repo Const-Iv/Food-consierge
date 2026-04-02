@@ -7,6 +7,8 @@
     "doc": "docs"
   },
   "scripts": {
+    "task:commit": "python3 scripts/commit_publish.py",
+    "task:commit:dry-run": "python3 scripts/commit_publish.py --dry-run",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

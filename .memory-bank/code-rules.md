@@ -76,6 +76,32 @@
 - Merge into `main` only after the relevant QA gate passes.
 - After merge or abandonment, remove the local `worktree` and delete or close the branch unless there is an explicit reason to keep it.
 
+## Commit And Publish Policy
+
+- The repo-local publish helper is `npm run task:commit`; in chat, the explicit command `коммит` maps to this flow.
+- The helper must run only from a non-default work branch and only when there is a non-empty intended diff.
+- Commit subject format is mandatory: `Ver NN.NN <type>: <english summary>`.
+- Allowed `<type>` values are `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`.
+- `Ver` numbering uses hundredths, not floating point math:
+  - first versioned commit is `Ver 0.00`
+  - every next published commit increments by `0.01`
+  - `0.99` rolls over to `1.00`
+- Official `Ver` numbering is assigned from the latest `Ver` already present in `origin/main`.
+- If the branch has multiple unpublished commits ahead of `origin/main`, all of them must be renumbered sequentially before the final merge.
+- The publish helper must block when:
+  - the current branch is `main` or `master`
+  - merge, rebase, or cherry-pick is already in progress
+  - the scoped diff is empty
+  - the scoped diff contains `.env`, key, certificate, or similar secret-like files
+  - the diff looks mixed enough that one safe logical publish unit cannot be inferred
+- Publish flow contract:
+  - stage only the intended scope
+  - create a provisional `Ver` commit
+  - run impact-based QA before push
+  - push the branch, open or update a ready PR into `main`, sync with the latest `origin/main`, resolve conflicts, renumber commits from the latest `origin/main`, rerun QA, force-push the branch, wait for branch checks when they exist, fast-forward `main`, push the final result to `origin`, then wait for post-merge checks or deploy on `main` when the changed scope should trigger them
+- Use `rebase` plus `fast-forward` publish; do not introduce merge commits for this flow.
+- Delete the local and remote task branch only after the final `main` checks or deploy pass, unless there is an explicit reason to keep it.
+
 ## TRIZ Standard
 
 - TRIZ is mandatory for every non-trivial task.
