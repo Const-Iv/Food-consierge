@@ -1,0 +1,101 @@
+name: Deploy to Server
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '*.md'
+      - '.gitignore'
+      - 'check_*.py'
+      - 'test_*.py'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build WebApp
+        working-directory: food-concierge/webapp
+        run: |
+          npm ci
+          npm run build
+
+      - name: Sync backend to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: 141.105.69.250
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "food-concierge/api/,food-concierge/bot/,food-concierge/admin/,food-concierge/config.py,food-concierge/requirements.txt"
+          target: /tmp/food-deploy
+          overwrite: true
+          strip_components: 1
+
+      - name: Sync webapp build to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: 141.105.69.250
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "food-concierge/webapp/dist/"
+          target: /tmp/food-deploy-webapp
+          overwrite: true
+          strip_components: 2
+
+      - name: Deploy and restart
+        uses: appleboy/ssh-action@v1
+        with:
+          host: 141.105.69.250
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script_stop: true
+          command_timeout: 5m
+          script: |
+            set -e
+            DEPLOY=/tmp/food-deploy
+            TARGET=/root/food-concierge
+
+            echo "=== Syncing backend ==="
+            rsync -a --delete $DEPLOY/api/ $TARGET/api/
+            rsync -a --delete $DEPLOY/bot/ $TARGET/bot/
+            rsync -a --delete $DEPLOY/admin/ $TARGET/admin/
+            cp -f $DEPLOY/config.py $TARGET/config.py
+
+            echo "=== Syncing webapp ==="
+            rsync -a --delete /tmp/food-deploy-webapp/dist/ $TARGET/webapp-dist/dist/
+
+            # Install deps if changed
+            if ! diff -q $DEPLOY/requirements.txt $TARGET/requirements.txt > /dev/null 2>&1; then
+              echo "=== Installing new deps ==="
+              cp -f $DEPLOY/requirements.txt $TARGET/requirements.txt
+              cd $TARGET && ./venv/bin/pip install -r requirements.txt -q
+            fi
+
+            echo "=== Restarting services ==="
+            # API (manual uvicorn on 8766)
+            PID=$(pgrep -f 'uvicorn api.app:app.*8766' || true)
+            if [ -n "$PID" ]; then
+              kill "$PID"
+              sleep 2
+            fi
+            cd $TARGET
+            set -a; source .env; set +a
+            export DB_PATH=$TARGET/data/food_concierge.db
+            export WEBAPP_URL=https://wave-kirov.store/tdc/
+            nohup ./venv/bin/uvicorn api.app:app --host 127.0.0.1 --port 8766 >> $TARGET/api.log 2>&1 &
+            echo "API restarted PID: $!"
+
+            # Admin + Bot (PM2)
+            pm2 restart food-concierge-api food-concierge-bot || true
+
+            # Cleanup
+            rm -rf $DEPLOY /tmp/food-deploy-webapp
+
+            echo "=== Deploy complete ==="
