@@ -1,0 +1,102 @@
+# Code Rules
+
+## Shared Engineering Contract
+
+- Do not use TypeScript `any` in new or modified code; use `unknown` and narrow explicitly.
+- Do not swallow errors with empty `catch` blocks or silent broad `except` paths in new code.
+- Do not change API response contracts without explicit scope and approval.
+- Shared recommendation logic belongs in `food-concierge/bot/services/`; do not fork the same business logic separately across bot, API, and dashboard flows.
+- Main UI source of truth is `food-concierge/webapp/`; do not modify the root `webapp/` prototype unless the task explicitly targets it.
+- When changing request or response payloads, update all affected consumers in the same task:
+  - FastAPI schemas and handlers
+  - WebApp client
+  - related tests
+- For DB schema changes, update `food-concierge/bot/db/models.py`, `food-concierge/bot/db/database.py`, and regression tests together.
+- Do not switch Claude calls away from the proxy configured in `food-concierge/config.py` unless explicitly requested.
+- For import, parser, enrichment, and mapping flows, avoid one-off downstream hacks; normalize and validate the data in shared helpers.
+
+## Systemic Fix Mindset
+
+- For bugfixes, keep the change minimal and avoid unrelated refactors.
+- For bugs and regressions, do not stop at the reported symptom by default:
+  - identify the defect class
+  - define the broken invariant
+  - fix the shared seam when practical
+  - add a reusable guard in the same task
+- Prefer existing abstractions over creating duplicate logic.
+- For repeated or systemic issues, scan `plans/*`, `docs/qa-implementation-log.md`, `docs/change-ledger.md`, `.memory-bank/*`, and `CODEX_MEMORY.md` before finalizing the strategy.
+
+## Assistant UX And Safety Rules
+
+- Prefer the simplest viable implementation; avoid new heavy dependencies unless technically justified.
+- Before mutating files, state briefly what will change and why.
+- Do not output placeholder implementations for completed work.
+- Default to diff-first output; provide full file contents only on explicit request.
+- Never reveal secrets, credentials, or tokens in responses or logs.
+- For security findings, prefix the warning with `WARNING:` and include a safe alternative.
+- Do not implement insecure patterns even on explicit request; refuse the unsafe path briefly and propose a safe one.
+- Treat files with real secrets or credentials as read-only.
+- Do not delete, truncate, or rename-replace an existing file without explicit confirmation and a rollback-ready path.
+- Do not delete user data or existing functionality without explicit instruction.
+- Keep communication in Russian by default; keep code, identifiers, and inline comments in English.
+
+## UI And Data Rules
+
+- Every user-visible form or table must have explicit readable labels.
+- For icon-only controls, provide explicit text label or accessible `aria-label`.
+- Keep Telegram WebApp auth and header propagation intact when changing WebApp API flows.
+- Preserve mobile-first behavior in the main WebApp unless the task explicitly changes layout requirements.
+- When both primary and secondary WebApp surfaces contain similar screens, prefer updating the primary TypeScript WebApp first; mirror to the legacy prototype only when required by scope.
+- Do not introduce data-shape drift between stored SQLite JSON fields and the code that reads them.
+
+## Planning Workflow
+
+- Feature, refactor, and behavior-change tasks require a plan and user agreement before implementation.
+- Bugfix work may use a shorter and faster planning path, but the implementer must still capture:
+  - defect class
+  - invariant
+  - shared seam
+  - `Systemic fix` or `Exception`
+  - adjacent regressions to verify
+- Write all plan files in `plans/` in Russian.
+- Plan files must remain tool-agnostic and use the shared templates in `plans/`.
+- For any code mutation, rerun at least one deterministic check after each logical change batch.
+
+## Branch And Worktree Policy
+
+- Do not work directly in `main`.
+- Create each work branch from the latest `main`.
+- Branch naming must follow `<owner>/<short-task-slug>`, where `owner` is a stable short identifier of the responsible person, not the tool name.
+- One active branch has one active owner.
+- If two people need to work in parallel, split the work into separate branches; do not code concurrently in the same branch.
+- Sequential handoff of a branch is allowed only by explicit agreement, and ownership must become singular again after handoff.
+- Prefer one dedicated `worktree` per active branch.
+- Do not reuse one active `worktree` for multiple active branches.
+- Before merge, the branch owner must sync with the latest `main`, resolve conflicts, and rerun the relevant QA gate on the final branch state.
+- Merge into `main` only after the relevant QA gate passes.
+- After merge or abandonment, remove the local `worktree` and delete or close the branch unless there is an explicit reason to keep it.
+
+## TRIZ Standard
+
+- TRIZ is mandatory for every non-trivial task.
+- Non-trivial means any task that satisfies at least one of the following:
+  - feature, refactor, or behavior-change work
+  - bugfix that is not an obvious local one-line correction
+  - repeated or historically recurring issue
+  - more than one viable implementation path
+  - more than one affected subsystem or seam
+  - architecture or process decision with lasting impact
+- The minimum TRIZ output contract is:
+  - contradiction
+  - chosen principles or approach
+  - what was resolved
+  - fallback or debt
+- Record the TRIZ note in `docs/triz-usage-log.md`.
+- Include a short `TRIZ-вклад` block in the final completion response.
+- If TRIZ is intentionally skipped, explicitly state that the task was trivial and why.
+
+## Code Hygiene
+
+- Keep comments concise and only where needed for non-obvious logic.
+- Preserve existing project patterns unless there is a strong reason to change them.
+- Avoid broad formatting-only changes in feature or bugfix tasks.

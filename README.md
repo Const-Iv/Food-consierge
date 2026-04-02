@@ -1,152 +1,83 @@
 # Food Concierge
 
-Персональная система выбора еды вне дома, которая выдает готовое решение с местом и вариантами заказа.
+Food Concierge — репозиторий продукта для персонализированных рекомендаций по еде вне дома.
 
-## Особенности
+Основные runtime-поверхности:
 
-- Мобильный сайт с теплыми тонами
-- Telegram бот для удобного доступа
-- Персонализированные рекомендации
-- Учет ограничений и предпочтений
-- 3-4 подходящих места с готовыми вариантами заказа
-- Баланс знакомых и новых мест
+- Telegram bot: `food-concierge/bot/`
+- FastAPI API: `food-concierge/api/`
+- Admin dashboard: `food-concierge/dashboard/`
+- Main Telegram WebApp: `food-concierge/webapp/`
 
-## Технологии
+Root `webapp/` — secondary legacy prototype и не считается основным фронтендом по умолчанию.
 
-- **Frontend**: Vite + React
-- **Backend**: Supabase (PostgreSQL, Auth, Edge Functions)
-- **Telegram Bot**: Grammy (Node.js)
-- **Дизайн**: Теплая цветовая палитра (оранжевые, янтарные тона)
+## Быстрый старт
 
-## Установка и запуск
+### Python surfaces
 
-### Веб-приложение
+Из `food-concierge/`:
 
-1. Установите зависимости:
 ```bash
-npm install
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m uvicorn api.app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-2. Создайте файл `.env` на основе `.env.example`:
+Дополнительные команды:
+
 ```bash
-cp .env.example .env
+python -m uvicorn dashboard.app:app --host 0.0.0.0 --port 8080 --reload
+python bot/main.py
+pytest
 ```
 
-3. Заполните переменные окружения в `.env`:
-- `VITE_SUPABASE_URL` - URL вашего Supabase проекта
-- `VITE_SUPABASE_ANON_KEY` - Anon key из настроек Supabase
+### Main WebApp
 
-4. Запустите приложение:
+Из `food-concierge/webapp/`:
+
 ```bash
+npm ci
 npm run dev
 ```
 
-Приложение будет доступно по адресу `http://localhost:3000`
-
-### Telegram бот
-
-1. Перейдите в папку с ботом:
-```bash
-cd telegram-bot
-```
-
-2. Установите зависимости:
-```bash
-npm install
-```
-
-3. Создайте файл `.env`:
-```bash
-cp .env.example .env
-```
-
-4. Заполните переменные окружения:
-- `TELEGRAM_BOT_TOKEN` - токен бота от @BotFather
-- `VITE_SUPABASE_URL` - URL вашего Supabase проекта
-- `VITE_SUPABASE_ANON_KEY` - Anon key из настроек Supabase
-
-5. Запустите бота:
-```bash
-npm start
-```
-
-## База данных
-
-База данных настроена в Supabase и включает:
-
-- `users` - пользователи
-- `user_preference_profiles` - предпочтения пользователей
-- `user_restriction_profiles` - ограничения по питанию
-- `venues` - заведения
-- `recommendation_requests` - история запросов рекомендаций
-
-Миграции применяются автоматически через Supabase.
-
-## Edge Functions
-
-Развернутые функции:
-
-- `get-recommendations` - генерация персонализированных рекомендаций
-
-## Структура проекта
-
-```
-/
-├── src/                    # Исходный код веб-приложения
-│   ├── pages/             # Страницы приложения
-│   ├── lib/               # Утилиты и конфигурация
-│   └── index.css          # Глобальные стили
-├── telegram-bot/          # Telegram бот
-│   ├── bot.js            # Основной файл бота
-│   └── package.json      # Зависимости бота
-├── supabase/             # Supabase конфигурация
-│   └── functions/        # Edge Functions
-└── package.json          # Зависимости веб-приложения
-```
-
-## Дизайн
-
-Приложение использует теплую цветовую палитру:
-
-- Основной цвет: `#FF6B35` (оранжевый)
-- Вторичный: `#F7931E` (янтарный)
-- Акцент: `#FFB84D` (золотистый)
-- Фон: `#FFF8F0` (теплый бежевый)
-
-Дизайн оптимизирован для мобильных устройств с максимальной шириной 480px.
-
-## Функциональность
-
-### Веб-приложение
-
-1. **Регистрация и авторизация** - через Supabase Auth
-2. **Онбординг** - настройка профиля пользователя
-3. **Главная страница** - быстрые сценарии поиска
-4. **Результаты** - 3 персонализированные карточки мест
-5. **Детали места** - подробная информация и действия
-6. **Профиль** - управление настройками
-
-### Telegram бот
-
-1. **Команда /start** - начало работы и онбординг
-2. **Команда /find** - поиск подходящих мест
-3. **Интерактивные кнопки** - удобная навигация
-4. **Быстрые ответы** - через клавиатуру
-
-## Разработка
-
-Для разработки используйте:
+Для quality gate:
 
 ```bash
-npm run dev
-```
-
-Для сборки production версии:
-
-```bash
+npm run lint
 npm run build
 ```
 
-## Лицензия
+### Secondary legacy WebApp
 
-MIT
+Из `webapp/`, только если задача явно затрагивает этот прототип:
+
+```bash
+npm ci
+npm run dev
+npm run lint
+npm run build
+```
+
+## QA
+
+Обязательный impact-based closing gate:
+
+```bash
+cd food-concierge && pytest
+cd food-concierge/webapp && npm run lint && npm run build
+```
+
+Если менялся `webapp/` в корне:
+
+```bash
+cd webapp && npm run lint && npm run build
+```
+
+Для UI и API runtime-изменений добавляйте manual smoke поверх этих проверок.
+
+## Ключевые заметки
+
+- Shared бизнес-логика живёт в `food-concierge/bot/services/` и переиспользуется ботом и API.
+- SQLite-конфиг и runtime env vars описаны в `food-concierge/config.py`.
+- Основной production base path WebApp сейчас `/tdc/`.
