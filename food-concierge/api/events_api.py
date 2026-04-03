@@ -55,7 +55,7 @@ async def list_events(
                    v.lat as venue_lat, v.lon as venue_lon
             FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
             WHERE {where}
-            ORDER BY e.created_at DESC LIMIT ?""",
+            ORDER BY COALESCE(e.event_date, '2099-12-31') DESC, e.event_time ASC LIMIT ?""",
         tuple(params + [limit])
     )
     return _enrich(rows)
