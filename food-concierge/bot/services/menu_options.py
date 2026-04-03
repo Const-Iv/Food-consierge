@@ -188,21 +188,26 @@ def _select_dishes_for_role(
     if not priced:
         return dishes[:count]
 
+    # Exclude drinks from main dish pool — they are added separately via _try_add_drink
+    food_only = [d for d in priced if not _matches_any(_safe_category(d), _DRINK_CATEGORIES)]
+    if not food_only:
+        food_only = priced  # fallback: venue has only drinks in menu
+
     if role in ("lighter", "budget"):
         # Prefer lighter categories, then sort by kcal (if available) or price ASC
-        light = [d for d in priced if _matches_any(_safe_category(d), _LIGHTER_CATEGORIES)]
-        pool = light if light else priced
+        light = [d for d in food_only if _matches_any(_safe_category(d), _LIGHTER_CATEGORIES)]
+        pool = light if light else food_only
         pool = sorted(pool, key=lambda d: (_safe_kcal(d) or _safe_price(d), _safe_price(d)))
     elif role in ("filling", "premium"):
         # Prefer filling categories, then sort by kcal DESC or price DESC
-        heavy = [d for d in priced if _matches_any(_safe_category(d), _FILLING_CATEGORIES)]
-        pool = heavy if heavy else priced
+        heavy = [d for d in food_only if _matches_any(_safe_category(d), _FILLING_CATEGORIES)]
+        pool = heavy if heavy else food_only
         pool = sorted(pool, key=lambda d: (-(_safe_kcal(d) or 0), -_safe_price(d)))
     elif role == "safest":
         # Prefer dishes with most complete allergen data
-        pool = sorted(priced, key=lambda d: -len(_safe_allergens(d)))
+        pool = sorted(food_only, key=lambda d: -len(_safe_allergens(d)))
     else:
-        pool = sorted(priced, key=lambda d: _safe_price(d))
+        pool = sorted(food_only, key=lambda d: _safe_price(d))
 
     # Greedily pick dishes within budget
     selected: list[dict] = []
@@ -325,7 +330,10 @@ def generate_menu_options(
     # 2. Option 1 — show matched query dishes directly (if any), else lighter combo
     if safe_matched:
         # Show the actual query-matched dishes (up to 3), then optionally a drink
-        opt1_dishes = [d for d in safe_matched if _safe_price(d) > 0][:3]
+        # Prefer food over drinks; drinks-only fallback only if nothing else available
+        food_matched = [d for d in safe_matched if _safe_price(d) > 0
+                        and not _matches_any(_safe_category(d), _DRINK_CATEGORIES)]
+        opt1_dishes = food_matched[:3] if food_matched else [d for d in safe_matched if _safe_price(d) > 0][:3]
         if not opt1_dishes:
             opt1_dishes = safe_matched[:3]
         remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
