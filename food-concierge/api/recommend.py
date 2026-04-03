@@ -293,6 +293,35 @@ async def run_recommendation(
             for o in options
         ]
 
+    # 7b. Claude enrichment (personal insights)
+    try:
+        from bot.services.prompt_builder import build_structured_system_prompt, build_structured_user_context
+        from bot.services.claude_client import get_recommendation
+        cards_for_claude = [
+            {
+                "venue_name": c.venue["name"],
+                "score": c.total_score,
+                "fit_bullets": c.fit_bullets,
+                "matched_dishes": [d.get("name", "") for d in (c.matched_dishes or [])[:3]],
+                "menu_options": c.menu_options,
+            }
+            for c in cards
+        ]
+        enrichment = await get_recommendation(
+            system_prompt=build_structured_system_prompt(),
+            user_context=build_structured_user_context(cards_for_claude, user, query),
+        )
+        insights = json.loads(enrichment)
+        if isinstance(insights, list):
+            for card, insight in zip(cards, insights):
+                if isinstance(insight, dict):
+                    if insight.get("why_bullets"):
+                        card.fit_bullets = insight["why_bullets"]
+                    if insight.get("personal_note"):
+                        card.fit_explanation = insight["personal_note"]
+    except Exception as _e:
+        logger.warning(f"Claude enrichment skipped: {_e}")
+
     # 8. Save to DB (fire and forget for API)
     try:
         context_flags["parser_level"] = parsed_req.parser_level_used
