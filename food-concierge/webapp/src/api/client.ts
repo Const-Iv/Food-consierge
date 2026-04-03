@@ -171,6 +171,56 @@ export async function confirmVisit(venue_id: number) {
 
 export class NotFoundError extends Error {}
 
+export interface VenueEvent {
+  id: number
+  venue_id: number | null
+  title: string
+  description: string | null
+  type: 'event' | 'promo' | 'discount' | 'lunch'
+  category: string
+  event_date: string | null
+  event_time: string | null
+  day_of_week: number | null
+  day_of_week_name: string | null
+  is_recurring: number
+  price: string | null
+  source: string | null
+  source_url: string | null
+  image_url: string | null
+  venue_name: string | null
+  venue_address: string | null
+}
+
+export async function getEvents(type?: string, limit = 50): Promise<VenueEvent[]> {
+  const params = new URLSearchParams()
+  if (type) params.set('type', type)
+  params.set('limit', String(limit))
+  const res = await fetch(`${BASE}/events?${params}`, { headers: authHeaders() })
+  if (!res.ok) return []
+  const data = await res.json()
+  return Array.isArray(data) ? data : data.events || []
+}
+
+export async function getEventsToday(): Promise<VenueEvent[]> {
+  const res = await fetch(`${BASE}/events/today`, { headers: authHeaders() })
+  if (!res.ok) return []
+  const data = await res.json()
+  return data.events || data || []
+}
+
+export async function getEventsWeek(): Promise<Record<string, VenueEvent[]>> {
+  const res = await fetch(`${BASE}/events/week`, { headers: authHeaders() })
+  if (!res.ok) return {}
+  return res.json()
+}
+
+export async function getVenueEvents(venueId: number): Promise<VenueEvent[]> {
+  const res = await fetch(`${BASE}/events?venue_id=${venueId}&limit=10`, { headers: authHeaders() })
+  if (!res.ok) return []
+  const data = await res.json()
+  return Array.isArray(data) ? data : data.events || []
+}
+
 export async function trackEvent(
   eventName: string,
   payload?: Record<string, unknown>,

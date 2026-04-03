@@ -7,9 +7,10 @@ import Feedback from './screens/Feedback'
 import Profile from './screens/Profile'
 import History from './screens/History'
 import Onboarding from './screens/Onboarding'
+import Events from './screens/Events'
 import { getProfile, NotFoundError, recommend } from './api/client'
 
-type Tab = 'search' | 'history' | 'profile'
+type Tab = 'search' | 'events' | 'history' | 'profile'
 type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'feedback'
 
 export default function App() {
@@ -107,6 +108,17 @@ export default function App() {
     }
 
     if (tab === 'profile') return <Profile />
+    if (tab === 'events') {
+      return (
+        <Events
+          onOpenVenue={(venueId) => {
+            setSelectedVenue({ id: venueId })
+            setScreen('venue-detail')
+            setTab('search')
+          }}
+        />
+      )
+    }
     if (tab === 'history') {
       return (
         <History
@@ -187,6 +199,12 @@ export default function App() {
             label="Поиск"
             active={tab === 'search'}
             onClick={() => switchTab('search')}
+          />
+          <NavButton
+            icon="event"
+            label="Афиша"
+            active={tab === 'events'}
+            onClick={() => switchTab('events')}
           />
           <NavButton
             icon="history"
