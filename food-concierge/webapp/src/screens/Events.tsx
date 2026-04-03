@@ -3,9 +3,9 @@ import { getEvents, getEventsWeek, type VenueEvent } from '../api/client'
 
 const TYPE_TABS = [
   { key: 'all', label: 'Все', icon: 'calendar_month' },
-  { key: 'event', label: 'Афиша', icon: 'celebration' },
+  { key: 'event', label: 'События', icon: 'celebration' },
+  { key: 'regular', label: 'Постоянные', icon: 'event_repeat' },
   { key: 'promo', label: 'Акции', icon: 'local_offer' },
-  { key: 'discount', label: 'Скидки', icon: 'percent' },
   { key: 'lunch', label: 'Ланчи', icon: 'restaurant' },
 ] as const
 
@@ -188,7 +188,7 @@ function EventCard({
 }) {
   const catIcon = CAT_ICONS[ev.category] || CAT_ICONS[ev.type] || 'event'
   const catColor = CAT_COLORS[ev.category] || CAT_COLORS[ev.type] || '#9b8f83'
-  const typeLabel = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч' }[ev.type] || ''
+  const typeLabel = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч', regular: 'Постоянно' }[ev.type] || ''
 
   return (
     <div

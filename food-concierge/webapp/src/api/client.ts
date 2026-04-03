@@ -176,7 +176,7 @@ export interface VenueEvent {
   venue_id: number | null
   title: string
   description: string | null
-  type: 'event' | 'promo' | 'discount' | 'lunch'
+  type: 'event' | 'promo' | 'discount' | 'lunch' | 'regular'
   category: string
   event_date: string | null
   event_time: string | null
