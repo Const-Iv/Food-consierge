@@ -80,6 +80,16 @@ cd webapp && npm run lint && npm run build
 
 Если во время smoke или QA были созданы временные данные или сущности, cleanup обязателен, а результат нужно зафиксировать в `docs/qa-implementation-log.md`.
 
+## Workflow задач
+
+- Держите один основной checkout на локальном `main`.
+- Для новой задачи запускайте `npm run task:start -- --title "Название задачи"`.
+- Для стабильных имён веток один раз задайте owner: `git config --local codex.taskOwner <owner>`.
+- Каждая задача получает отдельный `worktree` и отдельную ветку от свежего `origin/main`.
+- Работайте в новом чате внутри этого `worktree`, а не в `main`.
+- Для публикации и cleanup используйте `npm run task:finish` из task-worktree.
+- Для обзора активных задач используйте `npm run task:list`.
+
 ## Ключевые заметки
 
 - Shared бизнес-логика живёт в `food-concierge/bot/services/` и переиспользуется ботом и API.

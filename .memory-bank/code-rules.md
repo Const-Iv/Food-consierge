@@ -73,20 +73,28 @@
 ## Branch And Worktree Policy
 
 - Do not work directly in `main`.
+- Keep one primary control checkout on local `main`; do not use it for task implementation.
 - Create each work branch from the latest `main`.
-- Branch naming must follow `<owner>/<short-task-slug>`, where `owner` is a stable short identifier of the responsible person, not the tool name.
+- Branch naming must follow `<owner>/<task-id>-<short-task-slug>`, where `owner` is a stable short identifier of the responsible person, not the tool name.
 - One active branch has one active owner.
 - If two people need to work in parallel, split the work into separate branches; do not code concurrently in the same branch.
 - Sequential handoff of a branch is allowed only by explicit agreement, and ownership must become singular again after handoff.
 - Prefer one dedicated `worktree` per active branch.
 - Do not reuse one active `worktree` for multiple active branches.
+- The repo-local task conveyor uses:
+  - `npm run task:start -- --title "..."`
+  - `npm run task:finish`
+  - `npm run task:list`
+- In chat, explicit commands `Создай новый worktree "..."`, `Заверши задачу`, `Покажи активные worktree`, and `коммит` map to the repo-local task conveyor and publish flows.
+- `task:start` must create a dedicated task worktree from the latest `origin/main`.
+- `task:finish` must run from the task worktree, reuse `npm run task:commit` as the publish engine, sync local `main`, and clean up the task worktree only after successful publish.
 - Before merge, the branch owner must sync with the latest `main`, resolve conflicts, and rerun the relevant QA gate on the final branch state.
 - Merge into `main` only after the relevant QA gate passes.
 - After merge or abandonment, remove the local `worktree` and delete or close the branch unless there is an explicit reason to keep it.
 
 ## Commit And Publish Policy
 
-- The repo-local publish helper is `npm run task:commit`; in chat, the explicit command `коммит` maps to this flow.
+- The repo-local publish helper is `npm run task:commit`; `task:finish` must reuse it instead of duplicating publish logic.
 - The helper must run only from a non-default work branch and only when there is a non-empty intended diff.
 - Commit subject format is mandatory: `Ver NN.NN <type>: <english summary>`.
 - Allowed `<type>` values are `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`.

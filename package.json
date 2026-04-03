@@ -7,6 +7,9 @@
     "doc": "docs"
   },
   "scripts": {
+    "task:start": "python3 scripts/task_worktree.py start",
+    "task:finish": "python3 scripts/task_worktree.py finish",
+    "task:list": "python3 scripts/task_worktree.py list",
     "task:commit": "python3 scripts/commit_publish.py",
     "task:commit:dry-run": "python3 scripts/commit_publish.py --dry-run",
     "test": "echo \"Error: no test specified\" && exit 1"

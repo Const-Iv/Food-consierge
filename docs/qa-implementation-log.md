@@ -1,5 +1,82 @@
 # QA implementation log
 
+## 2026-04-03 20:35 — Task worktree conveyor: one chat = one task
+
+- Plan: `chat-approved implementation`
+- Commit: `pending`
+- Scope:
+  - `scripts/task_worktree.py`
+  - `food-concierge/tests/test_task_worktree.py`
+  - `package.json`
+  - `AGENTS.md`
+  - `.memory-bank/project-context.md`
+  - `.memory-bank/code-rules.md`
+  - `README.md`
+  - `docs/task-conveyor-user-guide.md`
+  - `docs/triz-usage-log.md`
+  - `docs/qa-implementation-log.md`
+  - `docs/change-ledger.md`
+
+### Intent
+
+- вернуть в репозиторий task-conveyor осознанно и в согласованном scope;
+- закрепить схему `один чат = одна задача = один worktree = одна ветка`;
+- переиспользовать текущий `task:commit` как единственный publish engine без дублирования merge/push/PR логики;
+- сделать новый workflow discoverable через memory-bank, README, user guide и task-state layer.
+
+### Impact analysis / blast radius
+
+- Затронута только repo-local tooling и governance/documentation layer.
+- Product runtime surfaces (`bot`, `api`, `dashboard`, `webapp`) не менялись.
+- Основной риск: drift между новым conveyor-слоем, старым publish helper и shared rules.
+
+### Stage history
+
+1. Stage: conveyor core
+- Result: `PASS`
+- Notes:
+  - added `scripts/task_worktree.py` with `start`, `finish`, and `list` subcommands;
+  - `task:start` creates a dedicated worktree and branch from fresh `origin/main`, saves machine-readable task-state, and best-effort opens the workspace in Codex;
+  - `task:finish` reuses `scripts/commit_publish.py`, then removes the local task worktree and branch only after successful publish.
+
+2. Stage: targeted coverage
+- Result: `PASS`
+- Notes:
+  - added `food-concierge/tests/test_task_worktree.py` for branch naming, state loading, start flow, publish failure retention, cleanup after success, list filtering, and missing `codex` binary handling;
+  - kept existing `test_commit_publish.py` unchanged as the publish-engine contract.
+
+3. Stage: governance sync
+- Result: `PASS`
+- Notes:
+  - updated `.memory-bank/*`, `README.md`, `AGENTS.md`, and `docs/task-conveyor-user-guide.md` to make the new commands part of the documented repo workflow;
+  - aligned branch naming contract to `<owner>/<task-id>-<short-task-slug>`.
+
+### QA
+
+- Product runtime gates were not required because the scope is repo-local tooling and governance, not bot/API/dashboard/WebApp behavior.
+- Deterministic and structural checks run:
+  - `git diff --check` -> `PASS`
+  - `python3 -m py_compile scripts/task_worktree.py scripts/commit_publish.py` -> `PASS`
+  - `python3 -m unittest discover -s food-concierge/tests -p 'test_task_worktree.py'` -> `PASS` (`Ran 8 tests`)
+  - `python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'` -> `PASS` (`Ran 12 tests`)
+  - `python3 scripts/task_worktree.py list --all` -> `PASS` (`{"tasks": []}`)
+  - `python3 scripts/task_worktree.py start --help` -> `PASS`
+  - `python3 scripts/task_worktree.py finish --help` -> `PASS`
+- Residual risk:
+  - `task:start` uses `codex app <path>` only; it does not create a new chat via OS-level UI automation.
+  - Full end-to-end publish through GitHub was not executed in this task because that would require a real working branch, remote push, PR merge, and deploy side effects.
+
+### Standing Orders compliance (soft)
+
+- Перед mutating-правками было дано краткое объяснение.
+- Placeholder-реализация не использовалась.
+- Секреты и env-значения не раскрывались.
+
+### baseline debt changes
+
+- `docs/qa-baseline.md` unchanged.
+- New debt items added: `0`.
+
 ## 2026-04-03 18:40 — Governance scope correction: remove unintended task conveyor drift
 
 - Plan: `follow-up to the approved minimal governance plan`

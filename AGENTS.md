@@ -26,3 +26,4 @@ If anything in this file conflicts with `.memory-bank/*`, `.memory-bank/*` wins.
 - `CODEX_MEMORY.md` is operational memory only and is not a source of truth for shared rules.
 - Do not place unique mandatory rules into `AGENTS.md`; write them into `.memory-bank/*`.
 - `.cursorrules` is a compatibility mirror only and must not define mandatory rules on its own.
+- Repo-local task chat commands are documented in `.memory-bank/*` and `docs/task-conveyor-user-guide.md`; support explicit phrases `Создай новый worktree "..."`, `Заверши задачу`, `Покажи активные worktree`, and `коммит`.

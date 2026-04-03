@@ -17,6 +17,14 @@ TRIZ здесь ведётся вручную как shared artifact и не з�
 ## Entries
 
 - 2026-04-03
+  - Task ID or task title: task worktree conveyor для схемы `один чат = одна задача`
+  - Why TRIZ was required: нетривиальная process/tooling-задача с длительным влиянием на git-workflow, параллельную работу и user-facing chat commands
+  - Contradiction: нужно убрать ручное переключение веток между чатами и изолировать параллельные задачи, но нельзя дублировать publish-логику, ломать существующий `task:commit` и тащить в `Food-consierge` тяжёлый conveyor из `gantt-bb`
+  - Principles or approach: сегментация `control checkout` и task-worktree, посредник в виде machine-readable task-state в `.git/codex-task-pipeline/tasks/`, переиспользование уже существующего publish engine вместо второй merge/push логики
+  - What was resolved: добавлены `task:start`, `task:finish`, `task:list`; каждая задача получает отдельный worktree и ветку, а `task:finish` публикует задачу через `task:commit`, синхронизирует локальный `main` и очищает временные сущности только после успешного publish
+  - Fallback or debt: новый conveyor пока не создаёт новый chat через UI automation и не ведёт отдельный runtime-history log; если позже понадобится richer orchestration, её нужно наращивать поверх текущего state-layer, а не переписывать publish helper
+
+- 2026-04-03
   - Task ID or task title: выравнивание репозитория под минимальный governance-план без task conveyor
   - Why TRIZ was required: нетривиальная process/tooling-задача с коррекцией уже появившегося drift между согласованным scope и фактическими локальными изменениями
   - Contradiction: нужно сохранить полезные улучшения publish helper и governance-слоя, но убрать лишний `task:*` conveyor, который усложняет процесс и выходит за пределы согласованного плана
