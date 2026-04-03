@@ -53,7 +53,7 @@ export default function Events({ onOpenVenue }: Props) {
   const [events, setEvents] = useState<VenueEvent[]>([])
   const [weekData, setWeekData] = useState<Record<string, VenueEvent[]>>({})
   const [loading, setLoading] = useState(true)
-  const [activeType, setActiveType] = useState<string>('all')
+  const [activeType, setActiveType] = useState<string>('event')
   const [view, setView] = useState<'feed' | 'week'>('feed')
   const [expandedId, setExpandedId] = useState<number | null>(null)
 
