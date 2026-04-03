@@ -76,12 +76,15 @@ Run from `webapp/` only if that prototype is in scope:
 - Lint: `npm run lint`
 - Build: `npm run build`
 
-### Repo-local publish helper
+### Repo-local task conveyor
 
 Run from repository root:
 
-- Publish flow dry run: `npm run task:commit:dry-run`
-- Full publish flow: `npm run task:commit`
+- Create a fresh task worktree: `npm run task:start -- "<task-name>"`
+- Finish task dry run: `npm run task:finish -- --dry-run`
+- Finish task with smoke confirmation: `npm run task:finish -- --smoke-ok "manual smoke note"`
+- Low-level publish flow dry run: `npm run task:commit:dry-run`
+- Low-level publish flow: `npm run task:commit`
 
 ## Working Conventions
 
@@ -89,6 +92,8 @@ Run from repository root:
 - Branch naming pattern: `<owner>/<short-task-slug>`.
 - `owner` identifies the responsible person, not the tool.
 - Prefer one dedicated `worktree` per active branch.
+- Start new tasks from the latest `origin/main`, not from a stale local `main`.
+- Full task completion should go through `task:finish`, which publishes via PR, syncs local `main`, and removes the finished task `worktree`.
 - If parallel work is needed, split it into separate branches instead of sharing one active branch.
 - Before merge, sync the branch with the latest `main` and rerun the relevant QA gate.
 

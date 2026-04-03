@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 
@@ -60,15 +62,32 @@ class CommitPublishTests(unittest.TestCase):
             "add versioned publish flow",
         )
 
+    def test_infer_summary_prefers_task_conveyor_when_present(self):
+        paths = ["scripts/commit_publish.py", "scripts/task_conveyor.py", ".memory-bank/code-rules.md"]
+
+        self.assertEqual(
+            commit_publish.infer_summary("codex/shared-governance-unification", paths),
+            "add task worktree conveyor",
+        )
+
     def test_infer_qa_commands_adds_targeted_publish_checks(self):
         commands = commit_publish.infer_qa_commands(
-            ["scripts/commit_publish.py", "food-concierge/tests/test_commit_publish.py"]
+            [
+                "scripts/commit_publish.py",
+                "scripts/task_conveyor.py",
+                "food-concierge/tests/test_commit_publish.py",
+                "food-concierge/tests/test_task_conveyor.py",
+            ]
         )
         rendered = [item.command for item in commands]
 
-        self.assertIn("python3 -m py_compile scripts/commit_publish.py", rendered)
+        self.assertIn("python3 -m py_compile scripts/commit_publish.py scripts/task_conveyor.py", rendered)
         self.assertIn(
-            "python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'",
+            "python3 -m unittest discover -s food-concierge/tests -p test_commit_publish.py",
+            rendered,
+        )
+        self.assertIn(
+            "python3 -m unittest discover -s food-concierge/tests -p test_task_conveyor.py",
             rendered,
         )
 
@@ -77,6 +96,138 @@ class CommitPublishTests(unittest.TestCase):
         self.assertTrue(commit_publish.expects_post_merge_checks(["food-concierge/dashboard/app.py"]))
         self.assertTrue(commit_publish.expects_post_merge_checks(["food-concierge/webapp/src/App.tsx"]))
         self.assertFalse(commit_publish.expects_post_merge_checks(["docs/change-ledger.md", "scripts/commit_publish.py"]))
+
+    def test_list_worktrees_parses_porcelain_output(self):
+        raw = (
+            "worktree /tmp/root\n"
+            "HEAD 111\n"
+            "branch refs/heads/main\n\n"
+            "worktree /tmp/task\n"
+            "HEAD 222\n"
+            "branch refs/heads/const-iv/task\n\n"
+        )
+        completed = mock.Mock(stdout=raw, returncode=0)
+
+        with mock.patch.object(commit_publish, "run_command", return_value=completed):
+            worktrees = commit_publish.list_worktrees(Path("/tmp/root"))
+
+        self.assertEqual(len(worktrees), 2)
+        self.assertEqual(worktrees[0].path, Path("/tmp/root"))
+        self.assertEqual(worktrees[0].branch_name, "main")
+        self.assertEqual(worktrees[1].branch_name, "const-iv/task")
+
+    def test_is_linked_worktree_detects_primary_vs_linked_checkout(self):
+        with mock.patch.object(commit_publish, "git_dir", side_effect=[Path("/tmp/repo/.git"), Path("/tmp/repo/.git/worktrees/task")]):
+            self.assertFalse(commit_publish.is_linked_worktree(Path("/tmp/repo")))
+            self.assertTrue(commit_publish.is_linked_worktree(Path("/tmp/repo-task")))
+
+    def test_merge_pull_request_raises_when_github_refuses_merge(self):
+        client = mock.Mock()
+        client.request.return_value = {"merged": False, "message": "branch protection blocked merge"}
+        pr = commit_publish.PullRequestInfo(number=7, url="https://example.invalid/pr/7", title="Title")
+
+        with self.assertRaises(commit_publish.PublishFlowError):
+            commit_publish.merge_pull_request(
+                client,
+                "Const-Iv/Food-consierge",
+                pr,
+                sha="abc123",
+                dry_run=False,
+            )
+
+    def test_run_publish_flow_runs_qa_before_commit(self):
+        args = argparse.Namespace(
+            remote="origin",
+            base_branch="main",
+            paths=[],
+            allow_mixed_diff=False,
+            change_type=None,
+            summary=None,
+            github_token=None,
+            timeout_seconds=600,
+            poll_interval_seconds=10,
+            keep_branch=False,
+            dry_run=False,
+        )
+        calls: list[str] = []
+        qa_commands = [commit_publish.QaCommand(command="pytest", label="Pytest")]
+        qa_results = [commit_publish.QaResult(command="pytest", label="Pytest", ok=True, output="ok")]
+
+        with (
+            mock.patch.object(
+                commit_publish,
+                "prepare_publish",
+                return_value=(
+                    Path("/tmp/repo"),
+                    "const-iv/task",
+                    ["scripts/task_conveyor.py"],
+                    qa_commands,
+                    "Ver 0.01 feat: add conveyor",
+                    "Const-Iv/Food-consierge",
+                    "token",
+                ),
+            ),
+            mock.patch.object(
+                commit_publish,
+                "run_qa",
+                side_effect=lambda *args, **kwargs: calls.append("qa") or qa_results,
+            ),
+            mock.patch.object(
+                commit_publish,
+                "stage_scope",
+                side_effect=lambda *args, **kwargs: calls.append("stage"),
+            ),
+            mock.patch.object(
+                commit_publish,
+                "create_commit",
+                side_effect=lambda *args, **kwargs: calls.append("commit"),
+            ),
+            mock.patch.object(
+                commit_publish,
+                "publish_committed_branch",
+                side_effect=lambda **kwargs: calls.append("publish")
+                or ("Ver 0.01 feat: add conveyor", commit_publish.PullRequestInfo(1, "https://example.invalid/pr/1", "x"), "sha"),
+            ),
+            mock.patch("builtins.print"),
+        ):
+            result = commit_publish.run_publish_flow(args)
+
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, ["qa", "stage", "commit", "publish"])
+
+    def test_sync_local_base_branch_refuses_to_overwrite_local_ahead_main(self):
+        run_calls: list[list[str]] = []
+
+        def fake_run_command(command, cwd, **kwargs):
+            run_calls.append(list(command))
+            if command[:3] == ["git", "merge-base", "--is-ancestor"]:
+                return mock.Mock(stdout="", stderr="", returncode=1)
+            return mock.Mock(stdout="", stderr="", returncode=0)
+
+        with (
+            mock.patch.object(commit_publish, "fetch_remote"),
+            mock.patch.object(commit_publish, "list_worktrees", return_value=[]),
+            mock.patch.object(commit_publish, "git_lines", return_value=["main"]),
+            mock.patch.object(
+                commit_publish,
+                "git_output",
+                side_effect=lambda repo_root, *args: {
+                    ("rev-parse", "main"): "localsha",
+                    ("rev-parse", "origin/main"): "remotesha",
+                }[args],
+            ),
+            mock.patch.object(commit_publish, "run_command", side_effect=fake_run_command),
+        ):
+            with self.assertRaises(commit_publish.PublishFlowError):
+                commit_publish.sync_local_base_branch(
+                    Path("/tmp/repo"),
+                    "origin",
+                    "main",
+                    dry_run=False,
+                )
+
+        self.assertIn(["git", "merge-base", "--is-ancestor", "main", "origin/main"], run_calls)
+        self.assertNotIn(["git", "update-ref", "refs/heads/main", "remotesha", "localsha"], run_calls)
 
 
 if __name__ == "__main__":

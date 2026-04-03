@@ -17,6 +17,22 @@ TRIZ здесь ведётся вручную как shared artifact и не з�
 ## Entries
 
 - 2026-04-02
+  - Task ID or task title: start/finish task worktree conveyor
+  - Why TRIZ was required: нетривиальная process/tooling-задача с новым жизненным циклом ветки, PR merge orchestration и cleanup worktree
+  - Contradiction: нужно завершать задачу одной понятной командой и не оставлять мусорные ветки/worktree, но нельзя терять QA-gate, PR-прозрачность, ручной smoke-контроль и точку восстановления при сбое
+  - Principles or approach: разделение на `task:start` и `task:finish`, reuse существующего publish helper, PR `rebase` merge как источник истины, cleanup только после полного remote PASS
+  - What was resolved: репозиторий получил явный task lifecycle от создания отдельного worktree до merge в `origin/main`, sync локального `main` и удаления task-worktree
+  - Fallback or debt: текущий `task:finish` не пишет автоматическую runtime-историю задачи и при грязном worktree dry-run отражает весь текущий diff, поэтому изоляция задачи по-прежнему критична
+
+- 2026-04-02
+  - Task ID or task title: минимальная донастройка governance для baseline, impact-analysis, cleanup и history-scan
+  - Why TRIZ was required: нетривиальная process-задача с долгосрочным влиянием на общий engineering contract
+  - Contradiction: нужно не упустить полезные governance-правила из `gantt-bb`, но нельзя переносить в `Food-consierge` тяжёлый conveyor и automation, которые усложнят реальный рабочий процесс
+  - Principles or approach: сегментация shared contract до lightweight-правил, локальное качество через risk-matrix и компактные шаблонные поля, отделение обязательной evidence-части от несуществующих automation-команд
+  - What was resolved: baseline debt register, blast-radius, cleanup capture и history-scan закреплены в shared layer и шаблонах без ссылок на `qa:agent`, `task:*` и E2E-conveyor
+  - Fallback or debt: history-scan и cleanup по-прежнему ведутся вручную; автоматизация нужна только если репозиторий реально дорастёт до более сложного QA-conveyor
+
+- 2026-04-02
   - Task ID or task title: интеграция publish-flow с GitHub Actions auto-deploy
   - Why TRIZ was required: нетривиальная orchestration-задача между локальным publish helper, удалённым GitHub Actions workflow и post-merge проверками
   - Contradiction: нужно автоматически выкатывать runtime-изменения после publish в `main`, но нельзя запускать deploy на docs/tooling-изменениях и нельзя пропустить runtime-зону вроде `dashboard/`

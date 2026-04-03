@@ -6,6 +6,8 @@
 - There is no discretionary bypass based on agent judgment alone.
 - Model reasoning, visual inspection, or code reading are not QA evidence without deterministic checks.
 - Manual smoke checks supplement deterministic checks and do not replace them.
+- If a temporary lint, test, or infra exception is used, register it in `docs/qa-baseline.md` in the same task.
+- If QA or smoke creates temporary data in SQLite, API, dashboard, or WebApp flows, cleanup is mandatory and must be recorded.
 
 Docs-only governance changes are the only exception: structural verification is sufficient when no runtime or repo-tracked product code changes.
 
@@ -52,6 +54,17 @@ Examples:
   - `cd webapp && npm run build`
   - manual browser smoke if user-facing behavior changed
 
+## Impact-Based Risk Matrix
+
+Choose the smallest matching row first, then escalate when multiple rows apply.
+
+| Change class | Minimum deterministic checks | Extra evidence |
+| --- | --- | --- |
+| Main or legacy UI only | `npm run lint` + `npm run build` in the touched WebApp | manual smoke if user-visible behavior changed |
+| Shared business logic or Python runtime behavior | focused `pytest` on the seam if available, then `cd food-concierge && pytest` | note affected consumers: bot, API, dashboard, or WebApp |
+| API or schema contract | focused backend tests if available, then `cd food-concierge && pytest` | manual endpoint smoke and confirmation that affected consumers were updated |
+| DB schema or persistence | focused regression tests for the DB seam if available, then `cd food-concierge && pytest` | startup or route smoke on the impacted flow, plus migration or idempotency note |
+
 ## Runtime Smoke Guidance
 
 - API: start `python -m uvicorn api.app:app --host 0.0.0.0 --port 8000 --reload` and exercise the changed route.
@@ -64,11 +77,15 @@ Examples:
 
 For every non-trivial completed task, record:
 
+- touched zones and a short `Impact analysis / blast radius`
 - exact commands that were run
 - PASS or FAIL result for each command
 - manual smoke steps and result
 - residual risk if the full gate could not be completed
+- `Baseline exception ID` from `docs/qa-baseline.md` or explicit `none`
+- temporary QA data cleanup result when data or entities were created during verification
 - defect class, invariant, shared seam, and `Systemic fix` or `Exception` for bugfixes
+- for repeated or systemic bugfixes, a short history-scan note with checked sources and whether similar cases were found
 
 Store the evidence in `plans/*` and or `docs/qa-implementation-log.md`, depending on task size and workflow.
 
