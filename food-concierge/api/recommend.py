@@ -139,7 +139,7 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
         url_2gis=card.url_2gis or venue.get("url_2gis"),
         url_yandex=card.url_yandex or venue.get("url_yandex"),
         maps_url=card.maps_url or venue.get("maps_url"),
-        photo=_first_photo(venue.get("menu_photos_json")),
+        photo=venue.get("cover_photo_url") or _first_photo(venue.get("menu_photos_json")),
     )
 
 

@@ -92,11 +92,21 @@ def parse_posts_from_html(html_text: str) -> list[dict]:
     return posts
 
 
+# Stop words to skip when building word-level matching index
+_STOP_WORDS = {'кафе', 'бар', 'ресторан', 'кофейня', 'паб', 'клуб', 'гриль',
+               'хаус', 'house', 'cafe', 'bar', 'food', 'pizza', 'суши', 'инь', 'янь'}
+
+
 def build_venue_index(conn) -> list[tuple]:
     """Load venues and build name matching index.
 
     Returns list of (venue_id, venue_name, search_terms).
     search_terms: lowercase variants to match against post text.
+
+    Includes:
+    - Full name (lowercase, cleaned)
+    - Individual words >= 5 chars that are not stop words
+    This handles cases like Testanem writing «Колесо» for «Трактиръ Колесо».
     """
     rows = conn.execute(
         "SELECT id, name FROM venues WHERE is_active=1 ORDER BY id"
@@ -105,25 +115,61 @@ def build_venue_index(conn) -> list[tuple]:
     index = []
     for vid, name in rows:
         name_lower = name.lower()
-        # Build search terms: full name + split by spaces for multi-word
-        terms = [name_lower]
-        # Also add without quotes, dashes
-        clean = re.sub(r'[«»"\'`—–-]', '', name_lower).strip()
+        # Clean punctuation
+        clean = re.sub(r'[«»"\'`—–\-&]', ' ', name_lower).strip()
+        clean = re.sub(r'\s+', ' ', clean)
+
+        terms = set()
+        # Full name variants
+        terms.add(clean)
         if clean != name_lower:
-            terms.append(clean)
-        index.append((vid, name, terms))
+            terms.add(name_lower)
+
+        # Individual significant words (min 5 chars, not stop words)
+        for word in clean.split():
+            word = re.sub(r'[^а-яёa-z0-9]', '', word)
+            if len(word) >= 5 and word not in _STOP_WORDS:
+                terms.add(word)
+
+        index.append((vid, name, list(terms)))
     return index
 
 
 def match_venue(text: str, venue_index: list[tuple]) -> list[int]:
-    """Find which venue IDs are mentioned in text. Returns list of venue_ids."""
+    """Find which venue IDs are mentioned in text. Returns list of venue_ids.
+
+    Strategy:
+    - Full venue name match: search in entire text (high confidence)
+    - Single-word match: ONLY in quoted fragments «...» (avoids food-word false positives)
+    """
     t = text.lower()
+
+    # Extract text inside Russian/standard quotes — venue name likely appears here
+    quoted_phrases = re.findall(r'[«"]([\w\s\-\!]{2,50})[»"]', t)
+    quoted_text = ' '.join(quoted_phrases).lower() if quoted_phrases else ''
+
     matched = []
     for vid, name, terms in venue_index:
+        hit = False
         for term in terms:
-            if len(term) >= 4 and term in t:
-                matched.append(vid)
-                break
+            if len(term) < 4:
+                continue
+            words_in_term = term.split()
+            is_full_name = len(words_in_term) >= 2  # multi-word = full name term
+
+            if is_full_name:
+                # Multi-word: match anywhere in full text
+                if term in t:
+                    hit = True
+                    break
+            else:
+                # Single word: only match within quoted phrases to avoid false positives
+                if quoted_text and term in quoted_text:
+                    hit = True
+                    break
+
+        if hit:
+            matched.append(vid)
     return matched
 
 
