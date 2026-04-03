@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getProfile, updateProfile } from '../api/client'
+import { getProfile, updateProfile, getInterests, type InterestMeta } from '../api/client'
 
 const CUISINE_OPTIONS = [
   'Русская', 'Итальянская', 'Японская', 'Грузинская', 'Узбекская',
@@ -29,6 +29,8 @@ export default function Profile() {
 
   const [cuisines, setCuisines] = useState<string[]>([])
   const [restrictions, setRestrictions] = useState<string[]>([])
+  const [interests, setInterests] = useState<string[]>([])
+  const [availableInterests, setAvailableInterests] = useState<InterestMeta[]>([])
   const [budget, setBudget] = useState<number>(0)
   const [homeAddress, setHomeAddress] = useState('')
   const [workAddress, setWorkAddress] = useState('')
@@ -46,6 +48,7 @@ export default function Profile() {
       })
       .catch(() => {})
       .finally(() => setLoading(false))
+    getInterests().then(setAvailableInterests).catch(() => {})
   }, [])
 
   const toggleChip = (list: string[], item: string, setter: (v: string[]) => void) => {
@@ -129,6 +132,31 @@ export default function Profile() {
             ))}
           </div>
         </section>
+
+        {/* Interests */}
+        {availableInterests.length > 0 && (
+          <section>
+            <h2 className="font-['Noto_Serif'] text-xl text-[#ede0dc] mb-2">Интересы</h2>
+            <p className="text-[#9b8f83] text-sm mb-4">Выбери что интересно — будем рекомендовать подходящие события</p>
+            <div className="flex flex-wrap gap-2">
+              {availableInterests.map(i => (
+                <button
+                  key={i.key}
+                  onClick={() => toggleChip(interests, i.key, setInterests)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
+                    interests.includes(i.key)
+                      ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
+                      : 'bg-[#251e1c] border-[#4f453c]/50 text-[#d2c4b8] hover:border-[#e6c097]/30'
+                  }`}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{i.icon}</span>
+                  {i.label}
+                  <span className="text-xs opacity-50">{i.count}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Budget */}
         <section>
