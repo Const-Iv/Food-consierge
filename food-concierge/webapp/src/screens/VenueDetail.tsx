@@ -26,6 +26,8 @@ interface VenueCard {
   fit_bullets: string[]
   menu_options: MenuOption[]
   risk_note: string | null
+  confidence_level: string | null
+  rating_2gis: number | null
   phone: string | null
   url_2gis: string | null
   url_yandex: string | null
@@ -96,6 +98,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const riskNote = card?.risk_note || venue?.risk_notes || null
   const scoreRaw = card?.total_score
   const score = scoreRaw ? Math.round(scoreRaw * 100) : null
+  const rating2gis = card?.rating_2gis || null
   const photo = card?.photo || null
 
   if (loading && !card) {
@@ -155,7 +158,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             )}
 
             {/* Stats row */}
-            {(etaMinutes || avgCheck || score) && (
+            {(etaMinutes || avgCheck || rating2gis || score) && (
               <div className="flex justify-around items-center mb-4 pb-4 border-b border-[#262626]">
                 {etaMinutes && (
                   <div className="flex flex-col items-center gap-1">
@@ -167,6 +170,12 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                   <div className="flex flex-col items-center gap-1">
                     <span className="material-symbols-outlined text-[#cefc20]">account_balance_wallet</span>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">~{avgCheck}₽</span>
+                  </div>
+                )}
+                {rating2gis && (
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="material-symbols-outlined text-[#cefc20] ms-fill">star</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">{rating2gis} 2ГИС</span>
                   </div>
                 )}
                 {score && (

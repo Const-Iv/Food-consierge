@@ -165,6 +165,15 @@ function CardComponent({
                 "{card.fit_explanation}"
               </p>
             )}
+            {card.fit_bullets && card.fit_bullets.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {card.fit_bullets.slice(0, 3).map((b, i) => (
+                  <span key={i} className="text-[10px] bg-white/10 text-white px-2 py-0.5 rounded-full backdrop-blur-sm">
+                    {b}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
