@@ -80,15 +80,22 @@ Run from `webapp/` only if that prototype is in scope:
 
 Run from repository root:
 
+- Set stable task owner once: `git config --local codex.taskOwner <owner>`
+- Start a dedicated task worktree: `npm run task:start -- --title "Task title"`
+- Finish and publish the current task worktree: `npm run task:finish`
+- List tracked task worktrees: `npm run task:list`
 - Publish flow dry run: `npm run task:commit:dry-run`
 - Full publish flow: `npm run task:commit`
 
 ## Working Conventions
 
 - Do not develop in `main`; use a dedicated task branch.
-- Branch naming pattern: `<owner>/<short-task-slug>`.
+- Branch naming pattern: `<owner>/<task-id>-<short-task-slug>`.
 - `owner` identifies the responsible person, not the tool.
 - Prefer one dedicated `worktree` per active branch.
+- Keep one primary control checkout on local `main`; start new task worktrees from there.
+- Use `task:start` to create task branches from the latest `origin/main`.
+- Use `task:finish` from inside the task worktree; it delegates publish to `task:commit`, then syncs local `main` and cleans up the task worktree when publish succeeds.
 - If parallel work is needed, split it into separate branches instead of sharing one active branch.
 - Before merge, sync the branch with the latest `main` and rerun the relevant QA gate.
 

@@ -1,67 +1,65 @@
 # Task Conveyor User Guide
 
-`Food-consierge` всё ещё не имеет полного `task:*`-конвейера уровня `gantt-bb`, но теперь содержит один repo-local publish helper для финализации задачи.
+`Food-consierge` теперь использует repo-local task conveyor поверх существующего publish helper.
 
-Этот файл нужен как аналог и как фиксированная точка для будущего внедрения, чтобы workflow был описан заранее и не расползался по чату.
+Цель конвейера: закрепить схему `один чат = одна задача = один worktree = одна ветка`, чтобы параллельные задачи не мешали друг другу и не требовали ручного переключения веток.
 
-## Current State
+## Основные команды
 
-Для publish-шага используйте `npm run task:commit` из корня репозитория.
+1. Настройте owner один раз:
+   - `git config --local codex.taskOwner <owner>`
+2. Создайте задачу:
+   - `npm run task:start -- --title "Название задачи"`
+3. Посмотрите активные задачи:
+   - `npm run task:list`
+4. Завершите текущую задачу из task-worktree:
+   - `npm run task:finish`
+5. При необходимости запустите только publish helper вручную:
+   - `npm run task:commit`
+   - `npm run task:commit:dry-run`
 
-Явная chat-команда `коммит` означает, что агент должен запустить именно этот flow.
+## Что делает `task:start`
 
-Что делает helper:
+1. Проверяет, что запуск идёт из primary control checkout на `main`.
+2. Проверяет незавершённые git-операции и dirty-state control checkout.
+3. Берёт свежий `origin/main`.
+4. Создаёт отдельную ветку по шаблону `<owner>/<task-id>-<slug>`.
+5. Создаёт отдельный worktree в `~/.codex/worktrees/food-consierge/*`.
+6. Записывает task-state в `$(git rev-parse --git-common-dir)/codex-task-pipeline/tasks/*.json`.
+7. Открывает новый workspace через `codex app <worktreePath>`.
 
-1. Проверяет ветку, git-state и наличие diff.
-2. Проверяет scope на секреты и слишком смешанный diff.
-3. Stage’ит только выбранный scope и создаёт provisional commit по шаблону `Ver NN.NN <type>: <english summary>`.
-4. Прогоняет impact-based QA по затронутым зонам.
-5. Push’ит рабочую ветку и открывает или обновляет ready PR в `main`.
-6. Делает `fetch` актуального `origin/main`, rebases ветку, автоматически разрешает конфликты, если git может привести их к проверяемому состоянию.
-7. Перенумеровывает все unpublished commits ветки от последнего `Ver` в `origin/main`.
-8. Повторно прогоняет impact-based QA.
-9. Force-push’ит обновлённую ветку, ждёт branch checks если они есть, fast-forward’ит `main` и push’ит результат в `origin`.
-10. Если scope затрагивает runtime-поверхности деплоя, ждёт post-merge GitHub Actions deploy/checks на `main`.
-11. Удаляет рабочую ветку локально и на remote только после финального PASS, если не указан режим сохранения ветки.
+## Что делает `task:finish`
 
-## Requirements
+1. Запускается из task-worktree, а не из `main`.
+2. Не дублирует publish-логику, а вызывает `npm run task:commit`.
+3. Publish helper автоматически:
+   - делает commit;
+   - пушит рабочую ветку;
+   - создаёт или обновляет PR в `main`;
+   - rebases ветку на актуальный `origin/main`;
+   - повторно запускает impact-based QA;
+   - ждёт branch checks;
+   - вливает задачу в удалённый `main`;
+   - дожидается post-merge checks или auto-deploy на `main`, если scope затронул runtime-пути;
+   - подтягивает локальный `main`.
+4. После успешного publish `task:finish` удаляет локальный worktree и локальную ветку.
+5. Если publish или QA падают, cleanup не выполняется: worktree, ветка и task-state сохраняются для продолжения работы.
 
-- локальный git-доступ к `origin`;
-- `GITHUB_TOKEN`, `GH_TOKEN` или `GITHUB_PAT` для PR/check automation;
-- актуальный `.github/workflows/deploy.yml` в ветке, если нужно учитывать post-merge deploy;
-- чистый intended scope без secret-like файлов;
-- чистый intent по scope: helper не должен публиковать заведомо смешанный diff без явного override.
+## Chat-команды
 
-Ручной workflow вокруг helper:
+- `Создай новый worktree "..."` -> `npm run task:start -- --title "..."`
+- `Заверши задачу` -> `npm run task:finish`
+- `Покажи активные worktree` -> `npm run task:list`
+- `коммит` -> `npm run task:commit`
 
-1. Создать рабочую ветку от `main` по шаблону `<owner>/<short-task-slug>`.
-2. Использовать отдельный `worktree` для этой ветки.
-3. Не работать вдвоём в одной активной ветке одновременно; если нужен параллелизм, разделять работу на отдельные ветки.
-4. Выполнить задачу.
-5. При необходимости сначала проверить план публикации через `npm run task:commit:dry-run`.
-6. Запустить `npm run task:commit`.
-7. При runtime-изменениях дополнить автоматический flow ручным smoke-check там, где это реально нужно.
-8. Если задача использовала временное lint, test или infra-исключение, добавить запись в `docs/qa-baseline.md`.
-9. Если smoke или QA создавали временные данные или сущности, выполнить cleanup и зафиксировать результат в `docs/qa-implementation-log.md`.
-10. Зафиксировать итоговый QA-результат и при необходимости обновить `docs/qa-implementation-log.md`.
+## Deploy contract
 
-Автодеплой сейчас должен запускаться только для runtime-изменений в:
+- Отдельной ручной команды deploy в этой версии нет.
+- Runtime-изменения в `food-concierge/api/`, `food-concierge/bot/`, `food-concierge/dashboard/`, `food-concierge/config.py`, `food-concierge/requirements.txt`, `food-concierge/webapp/` должны проходить через уже существующий GitHub Actions deploy на `push` в `main`.
+- Docs-only, governance-only и repo-tooling изменения не должны запускать deploy.
 
-- `food-concierge/api/`
-- `food-concierge/bot/`
-- `food-concierge/dashboard/`
-- `food-concierge/config.py`
-- `food-concierge/requirements.txt`
-- `food-concierge/webapp/`
+## Operational notes
 
-Docs-only, governance-only и repo-tooling изменения не должны запускать deploy в `main`.
-
-## Future Target Contract
-
-Когда для этого репозитория появятся остальные автоматические `task:*`-скрипты, они должны:
-
-- не противоречить `AGENTS.md` и `.memory-bank/*`;
-- переиспользовать `scripts/commit_publish.py` или совместимый contract вместо создания второй publish-логики;
-- использовать существующие реальные QA-команды репозитория;
-- не копировать слепо conveyor-логику из `gantt-bb` без адаптации под Python/FastAPI + Vite стек;
-- логировать runtime-историю в отдельный машиночитаемый слой, а `docs/task-history.md` держать snapshot-слоем.
+- Если task-worktree нужно временно сохранить после publish, используйте `npm run task:finish -- --keep-worktree`.
+- Если нужен только список текущих task-state, достаточно `npm run task:list`; он читает machine-readable state из `.git/codex-task-pipeline/tasks/`.
+- Conveyor не должен копировать сложные preview/deploy-автомации из `gantt-bb`; единственный publish engine здесь — `scripts/commit_publish.py`.
