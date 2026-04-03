@@ -86,13 +86,8 @@
 
 ## Commit And Publish Policy
 
-- Repo-local conveyor entrypoints:
-  - `npm run task:start -- "<task-name>"` creates a fresh task branch and sibling `worktree` from the latest `origin/main`; in chat, the explicit command `Создай новый worktree` maps to this flow.
-  - `npm run task:finish` is the full finish flow; in chat, the explicit command `заверши задачу` maps to this flow.
-  - `npm run task:commit` remains the low-level publish helper; in chat, the explicit command `коммит` maps to this flow.
-- `task:start` must create a dedicated branch and a dedicated sibling `worktree` for the task.
-- `task:finish` and `task:commit` must run only from a non-default work branch and only when there is a non-empty intended diff.
-- For runtime, API, dashboard, bot, or UI changes, `task:finish` must require an explicit manual smoke result or an explicit skip reason before publish.
+- The repo-local publish helper is `npm run task:commit`; in chat, the explicit command `коммит` maps to this flow.
+- The helper must run only from a non-default work branch and only when there is a non-empty intended diff.
 - Commit subject format is mandatory: `Ver NN.NN <type>: <english summary>`.
 - Allowed `<type>` values are `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`.
 - `Ver` numbering uses hundredths, not floating point math:
@@ -108,13 +103,12 @@
   - the scoped diff contains `.env`, key, certificate, or similar secret-like files
   - the diff looks mixed enough that one safe logical publish unit cannot be inferred
 - Publish flow contract:
-  - run impact-based QA on the uncommitted task state
   - stage only the intended scope
   - create a provisional `Ver` commit
-  - push the branch, open or update a ready PR into `main`, sync with the latest `origin/main`, resolve conflicts, renumber commits from the latest `origin/main`, rerun QA, force-push the branch, wait for branch checks when they exist, merge the PR into `main` with `rebase`, sync local `main` to the merged `origin/main`, then wait for post-merge checks or deploy on `main` when the changed scope should trigger them
-- Use `rebase` publish plus PR `rebase` merge; do not introduce merge commits for this flow.
-- `task:finish` removes the local task `worktree` and task branch only after the final `main` checks or deploy pass, unless there is an explicit reason to keep them.
-- `task:commit` may keep branch/worktree cleanup out of scope; the full cleanup contract belongs to `task:finish`.
+  - run impact-based QA before push
+  - push the branch, open or update a ready PR into `main`, sync with the latest `origin/main`, resolve conflicts, renumber commits from the latest `origin/main`, rerun QA, force-push the branch, wait for branch checks when they exist, fast-forward `main`, push the final result to `origin`, then wait for post-merge checks or deploy on `main` when the changed scope should trigger them
+- Use `rebase` plus `fast-forward` publish; do not introduce merge commits for this flow.
+- Delete the local and remote task branch only after the final `main` checks or deploy pass, unless there is an explicit reason to keep it.
 
 ## TRIZ Standard
 
