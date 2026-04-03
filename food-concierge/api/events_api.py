@@ -99,3 +99,124 @@ async def week_events():
         )
         result[str(i)] = _enrich(rows)
     return result
+
+
+# ── Interests ─────────────────────────────────────────────────────────────────
+
+INTEREST_META = {
+    "music": {"label": "Музыка и концерты", "icon": "music_note"},
+    "cooking": {"label": "Кулинария и дегустации", "icon": "cooking"},
+    "nightlife": {"label": "Ночная жизнь", "icon": "nightlife"},
+    "family": {"label": "Семья и дети", "icon": "family_restroom"},
+    "sport": {"label": "Спорт", "icon": "sports_bar"},
+    "food_deals": {"label": "Еда и скидки", "icon": "local_offer"},
+    "culture": {"label": "Интеллектуальные", "icon": "psychology"},
+}
+
+
+@router.get("/interests")
+async def list_interests():
+    """Available interest categories with counts."""
+    rows = await _query(
+        "SELECT interest_tags, COUNT(*) as cnt FROM venue_events WHERE is_active=1 GROUP BY interest_tags ORDER BY cnt DESC"
+    )
+    result = []
+    for r in rows:
+        tag = r["interest_tags"]
+        meta = INTEREST_META.get(tag, {"label": tag, "icon": "category"})
+        result.append({"key": tag, "count": r["cnt"], **meta})
+    return result
+
+
+@router.get("/by-interest/{interest}")
+async def events_by_interest(interest: str, limit: int = Query(20, le=100)):
+    """Get events filtered by interest tag."""
+    rows = await _query(
+        """SELECT e.*, v.name as venue_name, v.address as venue_address
+            FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
+            WHERE e.is_active=1 AND e.interest_tags=?
+            ORDER BY COALESCE(e.event_date, '2099-12-31') DESC LIMIT ?""",
+        (interest, limit)
+    )
+    return _enrich(rows)
+
+
+# ── Subscriptions ─────────────────────────────────────────────────────────────
+
+@router.get("/subscriptions")
+async def get_subscriptions(user_id: int = Query(...)):
+    """Get user's venue subscriptions."""
+    rows = await _query(
+        """SELECT s.*, v.name as venue_name, v.cuisine, v.address
+            FROM user_venue_subscriptions s
+            JOIN venues v ON v.id = s.venue_id
+            WHERE s.user_id = ?
+            ORDER BY s.created_at DESC""",
+        (user_id,)
+    )
+    return rows
+
+
+@router.post("/subscribe")
+async def subscribe(user_id: int = Query(...), venue_id: int = Query(...)):
+    """Subscribe user to venue notifications."""
+    async with aiosqlite.connect(config.DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO user_venue_subscriptions (user_id, venue_id) VALUES (?, ?)",
+            (user_id, venue_id)
+        )
+        await db.commit()
+    return {"ok": True}
+
+
+@router.post("/unsubscribe")
+async def unsubscribe(user_id: int = Query(...), venue_id: int = Query(...)):
+    """Unsubscribe user from venue."""
+    async with aiosqlite.connect(config.DB_PATH) as db:
+        await db.execute(
+            "DELETE FROM user_venue_subscriptions WHERE user_id=? AND venue_id=?",
+            (user_id, venue_id)
+        )
+        await db.commit()
+    return {"ok": True}
+
+
+@router.get("/feed")
+async def personalized_feed(user_id: int = Query(...), limit: int = Query(20, le=100)):
+    """Personalized event feed based on user interests and subscriptions."""
+    # Get user interests
+    interests = await _query(
+        "SELECT interest FROM user_interests WHERE user_id=?", (user_id,)
+    )
+    # Get subscribed venues
+    subs = await _query(
+        "SELECT venue_id FROM user_venue_subscriptions WHERE user_id=?", (user_id,)
+    )
+
+    conditions = ["e.is_active=1"]
+    params = []
+
+    interest_list = [r["interest"] for r in interests]
+    sub_ids = [r["venue_id"] for r in subs]
+
+    if interest_list or sub_ids:
+        parts = []
+        if interest_list:
+            ph = ",".join(["?"] * len(interest_list))
+            parts.append(f"e.interest_tags IN ({ph})")
+            params.extend(interest_list)
+        if sub_ids:
+            ph = ",".join(["?"] * len(sub_ids))
+            parts.append(f"e.venue_id IN ({ph})")
+            params.extend(sub_ids)
+        conditions.append(f"({' OR '.join(parts)})")
+
+    where = " AND ".join(conditions)
+    rows = await _query(
+        f"""SELECT e.*, v.name as venue_name, v.address as venue_address
+            FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
+            WHERE {where}
+            ORDER BY COALESCE(e.event_date, '2099-12-31') DESC LIMIT ?""",
+        tuple(params + [limit])
+    )
+    return {"events": _enrich(rows), "interests": interest_list, "subscriptions": sub_ids}
