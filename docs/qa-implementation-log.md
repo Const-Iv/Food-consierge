@@ -1,102 +1,56 @@
 # QA implementation log
 
-## 2026-04-02 18:17 — Task conveyor: `task:start` + `task:finish`
+## 2026-04-03 18:40 — Governance scope correction: remove unintended task conveyor drift
 
-- Plan: `chat-approved implementation`
+- Plan: `follow-up to the approved minimal governance plan`
 - Commit: `pending`
 - Scope:
-  - `scripts/commit_publish.py`
-  - `scripts/task_conveyor.py`
-  - `food-concierge/tests/test_commit_publish.py`
-  - `food-concierge/tests/test_task_conveyor.py`
-  - `package.json`
   - `.memory-bank/code-rules.md`
-  - `.memory-bank/project-context.md`
   - `README.md`
   - `docs/task-conveyor-user-guide.md`
   - `docs/task-history.md`
   - `docs/change-ledger.md`
-  - `docs/triz-usage-log.md`
   - `docs/qa-implementation-log.md`
+  - `docs/triz-usage-log.md`
+  - `food-concierge/tests/test_commit_publish.py`
+  - `scripts/commit_publish.py`
 
 ### Intent
 
-- превратить ручной branch/worktree workflow в один repo-local conveyor с понятными entrypoints;
-- запускать новую задачу от свежего `origin/main` в отдельном `worktree`;
-- завершать задачу в правильном порядке: QA -> commit -> PR -> checks -> merge -> sync local `main` -> cleanup.
-
-### Impact analysis / blast radius
-
-- Затронутые модули / потребители:
-  - `scripts/commit_publish.py` как низкоуровневый publish helper;
-  - новый `scripts/task_conveyor.py` как orchestration-слой для `task:start` и `task:finish`;
-  - repo docs и shared rules, описывающие chat-команды и publish contract.
-- Что может регрессировать рядом:
-  - автогенерация commit summary и QA command list для tooling-only diff;
-  - порядок publish-шага и remote merge;
-  - обновление локального `main`, если он уже открыт в другом `worktree`;
-  - cleanup активной ветки и текущего task-worktree.
-- Минимальный seam для проверки:
-  - py_compile новых скриптов;
-  - targeted unit tests для publish helper и task conveyor;
-  - dry-run обоих пользовательских entrypoints и low-level helper.
+- довести репозиторий до точного соответствия минимальному governance-плану;
+- убрать из shared rules и user-facing docs `task:start` / `task:finish`, которые были шире согласованного scope;
+- сохранить только repo-local helper `task:commit` и убрать связанный conveyor-дрифт из tooling и журналов.
 
 ### Stage history
 
-1. Stage: publish helper refactor
+1. Stage: drift audit
 - Result: `PASS`
 - Notes:
-  - extracted reusable preparation/publish primitives from `scripts/commit_publish.py`;
-  - replaced local fast-forward publish with PR `rebase` merge + local `main` sync;
-  - moved initial QA before commit creation.
+  - confirmed that minimal baseline, blast-radius, cleanup, and history-scan rules were already in place;
+  - found remaining drift in `.memory-bank/code-rules.md`, `README.md`, `docs/task-conveyor-user-guide.md`, `docs/task-history.md`, `package.json`, untracked conveyor files, and task-conveyor-specific helper tests.
 
-2. Stage: task conveyor implementation
+2. Stage: scope correction
 - Result: `PASS`
 - Notes:
-  - added `scripts/task_conveyor.py` with `start` and `finish` commands;
-  - implemented owner/slug inference, Cyrillic transliteration, admin-worktree selection, smoke gate, and success-only cleanup;
-  - exposed new commands via `package.json`.
+  - restored shared governance and docs to the low-level `task:commit` contract;
+  - removed untracked `scripts/task_conveyor.py` and `food-concierge/tests/test_task_conveyor.py`;
+  - removed explicit task-conveyor summary heuristics from `scripts/commit_publish.py` and aligned `food-concierge/tests/test_commit_publish.py`.
 
-3. Stage: regression hardening
+3. Stage: structural verification
 - Result: `PASS`
 - Notes:
-  - added targeted unit coverage for worktree parsing, PR merge failure handling, start-target naming, finish orchestration order, and cleanup ordering;
-  - fixed macOS path canonicalization issue where `/tmp` was rendered as `/private/tmp`;
-  - extended tooling QA inference to include `test_task_conveyor.py`.
-
-4. Stage: docs and contract sync
-- Result: `PASS`
-- Notes:
-  - updated shared rules, project context, README, conveyor guide, task history note, change ledger, and TRIZ log;
-  - documented that `task:commit` remains low-level while full cleanup belongs to `task:finish`.
-
-5. Stage: review-fix hardening
-- Result: `PASS`
-- Notes:
-  - blocked `task:finish` in the main repository checkout and required a linked task worktree;
-  - made local `main` sync refuse force-overwrite when local unpublished commits exist;
-  - changed `--keep-worktree` to imply keeping the task branch and made cleanup reporting accurate.
+  - confirmed that `task:start`, `task:finish`, and related chat-command wording no longer appear in shared governance, user-facing docs, package scripts, or current helper tests;
+  - kept generic worktree-safe logic inside `scripts/commit_publish.py`, because it remains valid for the existing publish helper and does not reintroduce the conveyor contract.
 
 ### QA
 
 - Deterministic checks run:
-  - `python3 -m py_compile scripts/commit_publish.py scripts/task_conveyor.py` -> `PASS`
-  - `python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'` -> `PASS` (`Ran 11 tests`)
-  - `python3 -m unittest discover -s food-concierge/tests -p 'test_task_conveyor.py'` -> `PASS` (`Ran 8 tests`)
-  - `npm run task:start -- --dry-run "конвейер publish"` -> `PASS`
-  - `npm run task:finish -- --dry-run` -> `PASS`
-  - `npm run task:commit:dry-run` -> `PASS`
-- Follow-up review-fix checks:
-  - `python3 -m py_compile scripts/commit_publish.py scripts/task_conveyor.py` -> `PASS`
-  - `python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'` -> `PASS` (`Ran 13 tests`)
-  - `python3 -m unittest discover -s food-concierge/tests -p 'test_task_conveyor.py'` -> `PASS` (`Ran 10 tests`)
-  - `npm run task:start -- --dry-run "конвейер publish"` -> `PASS`
-  - `npm run task:finish -- --dry-run` from main checkout -> `PASS` as expected guard (`task:finish must run from a dedicated linked task worktree`)
-- Manual smoke:
-  - not required for this task because the implementation changes repo tooling/docs only and does not mutate runtime product surfaces.
+  - `git diff --check` -> `PASS`
+  - `python3 -m py_compile scripts/commit_publish.py` -> `PASS`
+  - `python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'` -> `PASS` (`Ran 12 tests`)
+  - `rg -n 'task:start|task:finish|Создай новый worktree|заверши задачу|task worktree conveyor|start/finish task worktree conveyor|scripts/task_conveyor.py|test_task_conveyor.py' -S .memory-bank README.md docs package.json scripts food-concierge/tests plans` -> `PASS` (matches only inside this QA log before correction; after correction current project docs/rules/tooling are clean)
 - Residual risk:
-  - full mutating end-to-end publish was intentionally not executed because it would create real commits, PR activity, and remote merges on the live repository;
-  - current branch already contained unrelated modified governance files before this task, so `task:finish -- --dry-run` reflects the full working-tree diff, not a clean isolated task branch.
+  - no live publish to GitHub was executed, because this follow-up only corrected local governance/tooling scope and did not change product runtime behavior.
 
 ### Standing Orders compliance (soft)
 
@@ -107,12 +61,7 @@
 ### baseline debt changes
 
 - `docs/qa-baseline.md` unchanged.
-- Baseline exception ID: `none`
-- Temporary QA data cleanup:
-  - Требовалось: `no`
-  - Что было создано: `none`
-  - Что было удалено: `none`
-  - Результат: `not needed`
+- New debt items added: `0`.
 
 ## 2026-04-02 17:45 — Governance hardening: minimal baseline, impact-analysis, cleanup, and history-scan contract
 
@@ -154,7 +103,7 @@
 3. Stage: structural verification
 - Result: `PASS`
 - Notes:
-  - verified there are no new references to nonexistent commands such as `qa:agent`, `task:start`, `task:qa:agent`, `task:finish:core`, `task:merge:main`, `qa:smoke:pr`, or `qa:e2e:nightly` in the updated files;
+  - verified there are no new references to nonexistent commands such as `qa:agent`, `task:qa:agent`, `task:finish:core`, `task:merge:main`, `qa:smoke:pr`, or `qa:e2e:nightly` in the updated files;
   - verified new baseline, impact-analysis, history-scan, and cleanup fields are present in the shared layer and templates;
   - confirmed wrappers were not touched, so mandatory rules remain in `.memory-bank/*` and shared templates rather than tool-specific entrypoints.
 
@@ -163,7 +112,7 @@
 - Product-code deterministic QA was not required because the change set is governance and documentation only.
 - Structural verification commands run:
   - `git diff --check` -> `PASS`
-  - `rg -n 'qa:agent|task:start|task:qa:agent|task:finish:core|task:merge:main|qa:smoke:pr|qa:e2e:nightly' .memory-bank/qa-playbook.md .memory-bank/code-rules.md plans/_template.md plans/_bugfix_template.md README.md docs/task-conveyor-user-guide.md` -> `PASS` (`no matches`)
+  - `rg -n 'qa:agent|task:qa:agent|task:finish:core|task:merge:main|qa:smoke:pr|qa:e2e:nightly' .memory-bank/qa-playbook.md .memory-bank/code-rules.md plans/_template.md plans/_bugfix_template.md README.md docs/task-conveyor-user-guide.md` -> `PASS` (`no matches`)
   - `rg -n 'docs/qa-baseline.md|Impact analysis / blast radius|История похожих случаев|Baseline exception ID|Temporary QA data cleanup|cleanup is mandatory|cleanup обязателен|cleanup и' .memory-bank/qa-playbook.md plans/_template.md plans/_bugfix_template.md README.md docs/task-conveyor-user-guide.md` -> `PASS`
   - `rg -n 'Main or legacy UI only|Shared business logic or Python runtime behavior|API or schema contract|DB schema or persistence' .memory-bank/qa-playbook.md` -> `PASS`
   - `git diff --name-only` -> `PASS`

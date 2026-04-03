@@ -16,13 +16,13 @@ TRIZ здесь ведётся вручную как shared artifact и не з�
 
 ## Entries
 
-- 2026-04-02
-  - Task ID or task title: start/finish task worktree conveyor
-  - Why TRIZ was required: нетривиальная process/tooling-задача с новым жизненным циклом ветки, PR merge orchestration и cleanup worktree
-  - Contradiction: нужно завершать задачу одной понятной командой и не оставлять мусорные ветки/worktree, но нельзя терять QA-gate, PR-прозрачность, ручной smoke-контроль и точку восстановления при сбое
-  - Principles or approach: разделение на `task:start` и `task:finish`, reuse существующего publish helper, PR `rebase` merge как источник истины, cleanup только после полного remote PASS
-  - What was resolved: репозиторий получил явный task lifecycle от создания отдельного worktree до merge в `origin/main`, sync локального `main` и удаления task-worktree
-  - Fallback or debt: текущий `task:finish` не пишет автоматическую runtime-историю задачи и при грязном worktree dry-run отражает весь текущий diff, поэтому изоляция задачи по-прежнему критична
+- 2026-04-03
+  - Task ID or task title: выравнивание репозитория под минимальный governance-план без task conveyor
+  - Why TRIZ was required: нетривиальная process/tooling-задача с коррекцией уже появившегося drift между согласованным scope и фактическими локальными изменениями
+  - Contradiction: нужно сохранить полезные улучшения publish helper и governance-слоя, но убрать лишний `task:*` conveyor, который усложняет процесс и выходит за пределы согласованного плана
+  - Principles or approach: сегментация обязательного governance и optional tooling, локальное качество через точечную зачистку docs/rules/tests, сохранение только общего helper-слоя `task:commit`
+  - What was resolved: удалены `task:start`/`task:finish` из shared contract, docs, package scripts и task-conveyor-specific tooling, при этом baseline/impact-analysis/cleanup/history-scan остались на месте
+  - Fallback or debt: если позже появится реальная потребность в полном task-conveyor, его нужно будет проектировать отдельно как новую задачу, а не встраивать побочно в governance-hardening
 
 - 2026-04-02
   - Task ID or task title: минимальная донастройка governance для baseline, impact-analysis, cleanup и history-scan

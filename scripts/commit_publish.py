@@ -370,8 +370,6 @@ def branch_summary(branch: str) -> str | None:
 
 
 def infer_summary(branch: str, paths: Sequence[str]) -> str:
-    if "scripts/task_conveyor.py" in paths:
-        return "add task worktree conveyor"
     if "scripts/commit_publish.py" in paths:
         return "add versioned publish flow"
     candidate = branch_summary(branch)

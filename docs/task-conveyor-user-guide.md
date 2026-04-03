@@ -1,115 +1,67 @@
 # Task Conveyor User Guide
 
-В `Food-consierge` теперь есть repo-local task-конвейер из двух основных шагов:
+`Food-consierge` всё ещё не имеет полного `task:*`-конвейера уровня `gantt-bb`, но теперь содержит один repo-local publish helper для финализации задачи.
 
-- `npm run task:start -- "<task-name>"`
-- `npm run task:finish`
+Этот файл нужен как аналог и как фиксированная точка для будущего внедрения, чтобы workflow был описан заранее и не расползался по чату.
 
-Этот файл фиксирует один канонический workflow, чтобы start, QA, publish, merge и cleanup не расползались по чату.
+## Current State
 
-## Chat Commands
+Для publish-шага используйте `npm run task:commit` из корня репозитория.
 
-- `Создай новый worktree` -> `npm run task:start -- "<task-name>"`
-- `заверши задачу` -> `npm run task:finish`
-- `коммит` -> `npm run task:commit`
+Явная chat-команда `коммит` означает, что агент должен запустить именно этот flow.
 
-`task:commit` остаётся low-level publish helper. Полный task lifecycle с cleanup живёт в `task:start` + `task:finish`.
+Что делает helper:
 
-## Start Flow
-
-Используйте из корня репозитория:
-
-```bash
-npm run task:start -- "конвейер publish"
-```
-
-Что делает команда:
-
-1. Делает `fetch origin main`.
-2. Вычисляет `owner` из `git config user.name`, fallback — из `$USER`.
-3. Строит slug задачи из текста, включая транслитерацию кириллицы.
-4. Создаёт ветку `<owner>/<task-slug>` от свежего `origin/main`.
-5. Создаёт sibling-worktree вида `../Food-consierge-<task-slug>`.
-
-Dry run:
-
-```bash
-npm run task:start -- --dry-run "конвейер publish"
-```
-
-## Finish Flow
-
-Используйте из task-worktree:
-
-```bash
-npm run task:finish
-```
-
-Для runtime/UI/API задач обязательно передайте manual smoke результат:
-
-```bash
-npm run task:finish -- --smoke-ok "manual smoke passed on changed flow"
-```
-
-Если smoke осознанно пропущен:
-
-```bash
-npm run task:finish -- --smoke-skip "docs-only backend refactor, no runnable local route"
-```
-
-Порядок `task:finish`:
-
-1. Проверяет, что команда запущена не из `main` и что diff не пустой.
-2. Проверяет secret-like paths, mixed diff guardrails и отсутствие активного merge/rebase/cherry-pick.
-3. Определяет scope и релевантные QA-команды.
-4. Для runtime/UI/API задач требует явный smoke-status.
-5. Прогоняет deterministic QA на незафиксированном состоянии.
-6. Stage’ит только intended scope.
-7. Создаёт `Ver NN.NN <type>: <english summary>` commit.
-8. Push’ит ветку и создаёт или обновляет PR в `main`.
-9. Rebases ветку на свежий `origin/main`, перенумеровывает unpublished `Ver` commits и повторно гоняет QA.
-10. Force-push’ит ветку и ждёт branch checks.
-11. Merge’ит PR в удалённый `main` методом `rebase`.
-12. Синхронизирует локальный `main` с уже слитым `origin/main`.
-13. Удаляет завершённый task-worktree и task-ветку, если не указан keep-режим.
-
-Почему порядок именно такой:
-
-- QA идёт до commit, чтобы не фиксировать заведомо плохое состояние.
-- PR создаётся до merge, чтобы GitHub успел прогнать branch checks.
-- Сначала обновляется удалённый `main`, и только потом локальный `main`, чтобы локальная история не расходилась с GitHub.
-- Cleanup идёт только в самом конце, чтобы при любой ошибке осталась рабочая точка восстановления.
-
-## Low-Level Publish Helper
-
-Если нужен только publish helper без полного cleanup-workflow, используйте:
-
-```bash
-npm run task:commit
-```
-
-Dry run:
-
-```bash
-npm run task:commit:dry-run
-```
-
-Этот helper:
-
-- использует тот же `Ver` commit format;
-- публикует через PR и `rebase` merge;
-- синхронизирует локальный `main`;
-- может быть использован отдельно, но полное удаление task-worktree считается обязанностью `task:finish`.
+1. Проверяет ветку, git-state и наличие diff.
+2. Проверяет scope на секреты и слишком смешанный diff.
+3. Stage’ит только выбранный scope и создаёт provisional commit по шаблону `Ver NN.NN <type>: <english summary>`.
+4. Прогоняет impact-based QA по затронутым зонам.
+5. Push’ит рабочую ветку и открывает или обновляет ready PR в `main`.
+6. Делает `fetch` актуального `origin/main`, rebases ветку, автоматически разрешает конфликты, если git может привести их к проверяемому состоянию.
+7. Перенумеровывает все unpublished commits ветки от последнего `Ver` в `origin/main`.
+8. Повторно прогоняет impact-based QA.
+9. Force-push’ит обновлённую ветку, ждёт branch checks если они есть, fast-forward’ит `main` и push’ит результат в `origin`.
+10. Если scope затрагивает runtime-поверхности деплоя, ждёт post-merge GitHub Actions deploy/checks на `main`.
+11. Удаляет рабочую ветку локально и на remote только после финального PASS, если не указан режим сохранения ветки.
 
 ## Requirements
 
 - локальный git-доступ к `origin`;
 - `GITHUB_TOKEN`, `GH_TOKEN` или `GITHUB_PAT` для PR/check automation;
+- актуальный `.github/workflows/deploy.yml` в ветке, если нужно учитывать post-merge deploy;
 - чистый intended scope без secret-like файлов;
-- отдельный `worktree` на активную ветку.
+- чистый intent по scope: helper не должен публиковать заведомо смешанный diff без явного override.
 
-## Failure Behavior
+Ручной workflow вокруг helper:
 
-- Если `task:start` не может безопасно создать branch/worktree, он не делает частичных изменений.
-- Если `task:finish` падает до финального PASS, task-worktree и branch сохраняются для ручного разбора.
-- Cleanup не выполняется до завершения remote merge и sync локального `main`.
+1. Создать рабочую ветку от `main` по шаблону `<owner>/<short-task-slug>`.
+2. Использовать отдельный `worktree` для этой ветки.
+3. Не работать вдвоём в одной активной ветке одновременно; если нужен параллелизм, разделять работу на отдельные ветки.
+4. Выполнить задачу.
+5. При необходимости сначала проверить план публикации через `npm run task:commit:dry-run`.
+6. Запустить `npm run task:commit`.
+7. При runtime-изменениях дополнить автоматический flow ручным smoke-check там, где это реально нужно.
+8. Если задача использовала временное lint, test или infra-исключение, добавить запись в `docs/qa-baseline.md`.
+9. Если smoke или QA создавали временные данные или сущности, выполнить cleanup и зафиксировать результат в `docs/qa-implementation-log.md`.
+10. Зафиксировать итоговый QA-результат и при необходимости обновить `docs/qa-implementation-log.md`.
+
+Автодеплой сейчас должен запускаться только для runtime-изменений в:
+
+- `food-concierge/api/`
+- `food-concierge/bot/`
+- `food-concierge/dashboard/`
+- `food-concierge/config.py`
+- `food-concierge/requirements.txt`
+- `food-concierge/webapp/`
+
+Docs-only, governance-only и repo-tooling изменения не должны запускать deploy в `main`.
+
+## Future Target Contract
+
+Когда для этого репозитория появятся остальные автоматические `task:*`-скрипты, они должны:
+
+- не противоречить `AGENTS.md` и `.memory-bank/*`;
+- переиспользовать `scripts/commit_publish.py` или совместимый contract вместо создания второй publish-логики;
+- использовать существующие реальные QA-команды репозитория;
+- не копировать слепо conveyor-логику из `gantt-bb` без адаптации под Python/FastAPI + Vite стек;
+- логировать runtime-историю в отдельный машиночитаемый слой, а `docs/task-history.md` держать snapshot-слоем.

@@ -62,32 +62,18 @@ class CommitPublishTests(unittest.TestCase):
             "add versioned publish flow",
         )
 
-    def test_infer_summary_prefers_task_conveyor_when_present(self):
-        paths = ["scripts/commit_publish.py", "scripts/task_conveyor.py", ".memory-bank/code-rules.md"]
-
-        self.assertEqual(
-            commit_publish.infer_summary("codex/shared-governance-unification", paths),
-            "add task worktree conveyor",
-        )
-
     def test_infer_qa_commands_adds_targeted_publish_checks(self):
         commands = commit_publish.infer_qa_commands(
             [
                 "scripts/commit_publish.py",
-                "scripts/task_conveyor.py",
                 "food-concierge/tests/test_commit_publish.py",
-                "food-concierge/tests/test_task_conveyor.py",
             ]
         )
         rendered = [item.command for item in commands]
 
-        self.assertIn("python3 -m py_compile scripts/commit_publish.py scripts/task_conveyor.py", rendered)
+        self.assertIn("python3 -m py_compile scripts/commit_publish.py", rendered)
         self.assertIn(
             "python3 -m unittest discover -s food-concierge/tests -p test_commit_publish.py",
-            rendered,
-        )
-        self.assertIn(
-            "python3 -m unittest discover -s food-concierge/tests -p test_task_conveyor.py",
             rendered,
         )
 
@@ -160,9 +146,9 @@ class CommitPublishTests(unittest.TestCase):
                 return_value=(
                     Path("/tmp/repo"),
                     "const-iv/task",
-                    ["scripts/task_conveyor.py"],
+                    ["scripts/commit_publish.py"],
                     qa_commands,
-                    "Ver 0.01 feat: add conveyor",
+                    "Ver 0.01 feat: add versioned publish flow",
                     "Const-Iv/Food-consierge",
                     "token",
                 ),
@@ -186,7 +172,11 @@ class CommitPublishTests(unittest.TestCase):
                 commit_publish,
                 "publish_committed_branch",
                 side_effect=lambda **kwargs: calls.append("publish")
-                or ("Ver 0.01 feat: add conveyor", commit_publish.PullRequestInfo(1, "https://example.invalid/pr/1", "x"), "sha"),
+                or (
+                    "Ver 0.01 feat: add versioned publish flow",
+                    commit_publish.PullRequestInfo(1, "https://example.invalid/pr/1", "x"),
+                    "sha",
+                ),
             ),
             mock.patch("builtins.print"),
         ):

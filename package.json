@@ -7,8 +7,6 @@
     "doc": "docs"
   },
   "scripts": {
-    "task:start": "python3 scripts/task_conveyor.py start",
-    "task:finish": "python3 scripts/task_conveyor.py finish",
     "task:commit": "python3 scripts/commit_publish.py",
     "task:commit:dry-run": "python3 scripts/commit_publish.py --dry-run",
     "test": "echo \"Error: no test specified\" && exit 1"

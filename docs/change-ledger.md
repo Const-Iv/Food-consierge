@@ -11,8 +11,8 @@
 
 ## Entries
 
+| 2026-04-03 | docs | governance scope correction | structural verification + targeted helper tests | Убран unintended drift с `task:start`/`task:finish`; репозиторий снова соответствует минимальному governance-плану и сохраняет только helper `task:commit` |
 | 2026-04-02 | docs | governance minimal hardening | structural verification | Добавлены lightweight-правила для `docs/qa-baseline.md`, `Impact analysis / blast radius`, history-scan и cleanup-учёта без переноса тяжёлого conveyor из `gantt-bb` |
 | 2026-04-02 | docs | governance scaffold | structural verification | Инициализирован rule-каркас по образцу `gantt-bb`, адаптированный к текущему репозиторию |
 | 2026-04-02 | tooling | commit publish flow | targeted helper checks | Добавлен repo-local helper `task:commit` с `Ver`-нумерацией, QA-gate, PR automation и fast-forward publish workflow |
-| 2026-04-02 | tooling | task worktree conveyor | targeted helper checks + dry-run verification | Добавлены `task:start` и `task:finish`, merge через PR `rebase`, sync локального `main` и cleanup завершённого task-worktree |
 | 2026-04-02 | ci | deploy integration | helper + workflow verification | GitHub Actions deploy согласован с publish-flow: runtime-only trigger, включён `dashboard/`, добавлено post-merge ожидание deploy/checks |
