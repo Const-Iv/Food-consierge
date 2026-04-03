@@ -156,6 +156,39 @@ async def get_wiki_profiles_batch(venue_ids: list[int]) -> dict[int, str]:
         return {}  # Table may not have data yet
 
 
+async def get_wiki_meta_batch(venue_ids: list[int]) -> dict[int, dict]:
+    """Get wiki metadata for ranking: trend, review counts, avg sentiment.
+
+    Returns {venue_id: {"trend": str, "review_count": int}}
+    """
+    if not venue_ids:
+        return {}
+    ph = ",".join(["?"] * len(venue_ids))
+    try:
+        rows = await _query(
+            f"""SELECT venue_id, summary, review_count, avg_sentiment
+                FROM venue_wiki WHERE venue_id IN ({ph})""",
+            tuple(venue_ids)
+        )
+        result = {}
+        for r in rows:
+            # summary field contains trend text like "улучшается (4.6 → 5.0)" or "стабильно 4.5" or "ухудшается..."
+            summary = r.get("summary") or ""
+            if "улучшается" in summary:
+                trend = "improving"
+            elif "ухудшается" in summary:
+                trend = "declining"
+            else:
+                trend = "stable"
+            result[r["venue_id"]] = {
+                "trend": trend,
+                "review_count": r.get("review_count") or 0,
+            }
+        return result
+    except Exception:
+        return {}
+
+
 # ---------------------------------------------------------------------------
 # Level 2: Topic-specific review search
 # ---------------------------------------------------------------------------
@@ -364,6 +397,9 @@ async def enrich_venues_for_prompt(
     # Level 1: wiki profiles (batch)
     wikis = await get_wiki_profiles_batch(venue_ids)
 
+    # Wiki metadata for ranking signals (trend, review_count)
+    wiki_meta = await get_wiki_meta_batch(venue_ids)
+
     # Batch reviews (top positive + negative)
     reviews = await get_reviews_batch(venue_ids)
 
@@ -433,6 +469,12 @@ async def enrich_venues_for_prompt(
         # Weather (only add once, to first venue)
         if weather and vid == venue_ids[0]:
             parts.append("Погода: " + weather)
+
+        # Inject ranking signals into venue dict for ranking.py to use
+        wiki_m = wiki_meta.get(vid, {})
+        vdata["_wiki_trend"] = wiki_m.get("trend", "")
+        vdata["_review_count"] = wiki_m.get("review_count", 0)
+        vdata["_has_events_today"] = bool(events.get(vid))
 
         result[vid] = "\n".join(parts)
 

@@ -290,7 +290,8 @@ def preference_match_score(
 def reliability_score(venue: dict) -> float:
     """Data quality score based on available information.
 
-    Each factor adds 0.25: has dishes, has prices, has ratings, has phone.
+    Each of 4 base factors adds 0.2 (max 0.8), plus +0.2 bonus if venue has
+    5+ reviews (from _review_count). Total is capped at 1.0.
     """
     score = 0.0
 
@@ -298,21 +299,25 @@ def reliability_score(venue: dict) -> float:
     try:
         dishes = json.loads(venue.get("dishes_json") or venue.get("delivery_dishes_json") or "[]")
         if dishes:
-            score += 0.25
+            score += 0.2
     except Exception:
         pass
 
     # Has prices (avg_check)
     if venue.get("avg_check") and venue["avg_check"] > 0:
-        score += 0.25
+        score += 0.2
 
     # Has ratings (any)
     if venue.get("rating_2gis") or venue.get("rating_yandex"):
-        score += 0.25
+        score += 0.2
 
     # Has phone
     if venue.get("phone"):
-        score += 0.25
+        score += 0.2
+
+    # Bonus: has recent reviews (5+)
+    if venue.get("_review_count", 0) >= 5:
+        score += 0.2
 
     return _clamp(score)
 
@@ -599,6 +604,20 @@ def rank_venues(
             affinity_weight = w.get("personal_affinity", 0.05)
             total = total - scores.personal_affinity * affinity_weight + exp_score * affinity_weight
             total = round(total, 4)
+
+        # Wiki trend adjustment: improving venues get small boost, declining get penalty
+        _trend = venue.get("_wiki_trend", "")
+        if _trend == "improving":
+            total = _clamp(total + 0.03)
+        elif _trend == "declining":
+            total = _clamp(total - 0.04)
+
+        # Event boost: venues with events today get boost for evening/social queries
+        if venue.get("_has_events_today") and context_flags:
+            _q = query.lower()
+            _evening = any(w in _q for w in ["вечер", "ночь", "компани", "тусовк", "праздник", "день рождени", "корпоратив"])
+            if _evening:
+                total = _clamp(total + 0.03)
 
         # Build result
         sv = ScoredVenue(

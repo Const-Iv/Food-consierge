@@ -173,6 +173,41 @@ def match_venue(text: str, venue_index: list[tuple]) -> list[int]:
     return matched
 
 
+def extract_quoted_names(text: str) -> list[str]:
+    """Extract names from Russian/standard quotes that could be venue names."""
+    found = re.findall(r'[«"]([\w\s\-\!]{3,40})[»"]', text)
+    return [f.strip() for f in found if len(f.strip()) >= 3]
+
+
+def log_venue_candidate(conn, name: str, source: str, context: str):
+    """Log an unknown quoted name as a potential new venue."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS venue_candidates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            venue_id INTEGER,
+            candidate_type TEXT,
+            source TEXT,
+            data_json TEXT,
+            status TEXT DEFAULT 'pending',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(venue_id, candidate_type)
+        )
+    """)
+    # For candidates without venue_id, use name as key — store as JSON
+    import json as _json
+    data = _json.dumps({"name": name, "context": context[:200]}, ensure_ascii=False)
+    # Use negative hash as pseudo venue_id to allow UNIQUE constraint
+    pseudo_id = abs(hash(name)) % 1000000 + 1000000
+    try:
+        conn.execute(
+            """INSERT OR IGNORE INTO venue_candidates
+               (venue_id, candidate_type, source, data_json) VALUES (?, 'new_venue', ?, ?)""",
+            (pseudo_id, source, data)
+        )
+    except Exception:
+        pass
+
+
 def classify_post(text: str) -> str | None:
     """Classify post into event type. Returns None if not food-related."""
     t = text.lower()
@@ -279,6 +314,18 @@ def process_channel(conn, username: str, channel_name: str, venue_index: list[tu
 
         matched_ids = match_venue(text, venue_index)
         if not matched_ids:
+            # Detect unknown venue mentions as candidates
+            quoted_names = extract_quoted_names(text)
+            for qname in quoted_names:
+                qname_lower = qname.lower()
+                # Skip if matches any known venue
+                already_known = any(
+                    any(term in qname_lower for term in terms)
+                    for _, _, terms in venue_index
+                    if any(len(t) >= 5 for t in terms)
+                )
+                if not already_known and len(qname) >= 4:
+                    log_venue_candidate(conn, qname, f"tg_{username}", text)
             continue
 
         stats['matched'] += 1

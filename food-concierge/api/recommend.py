@@ -233,6 +233,20 @@ async def run_recommendation(
     import asyncio as _asyncio
     from dataclasses import asdict as _asdict
 
+    # Pre-load wiki trends for ranking signals
+    try:
+        from bot.services.venue_enricher import get_wiki_meta_batch
+        venue_ids_all = [v.get("id") for v in all_venues if v.get("id")]
+        wiki_meta_map = await get_wiki_meta_batch(venue_ids_all)
+        for v in all_venues:
+            vid = v.get("id")
+            if vid and vid in wiki_meta_map:
+                m = wiki_meta_map[vid]
+                v["_wiki_trend"] = m.get("trend", "")
+                v["_review_count"] = m.get("review_count", 0)
+    except Exception as _e:
+        logger.warning(f"Wiki meta preload failed: {_e}")
+
     # 4. Rank
     scored = rank_venues(
         venues=all_venues,
