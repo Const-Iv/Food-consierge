@@ -214,6 +214,41 @@ export async function getEventsWeek(): Promise<Record<string, VenueEvent[]>> {
   return res.json()
 }
 
+export interface InterestMeta {
+  key: string
+  label: string
+  icon: string
+  count: number
+}
+
+export async function getInterests(): Promise<InterestMeta[]> {
+  const res = await fetch(`${BASE}/events/interests`, { headers: authHeaders() })
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function getEventsByInterest(interest: string): Promise<VenueEvent[]> {
+  const res = await fetch(`${BASE}/events/by-interest/${interest}`, { headers: authHeaders() })
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function subscribeVenue(venueId: number): Promise<void> {
+  const uid = getTelegramUserId()
+  if (!uid) return
+  await fetch(`${BASE}/events/subscribe?user_id=${uid}&venue_id=${venueId}`, {
+    method: 'POST', headers: authHeaders()
+  })
+}
+
+export async function unsubscribeVenue(venueId: number): Promise<void> {
+  const uid = getTelegramUserId()
+  if (!uid) return
+  await fetch(`${BASE}/events/unsubscribe?user_id=${uid}&venue_id=${venueId}`, {
+    method: 'POST', headers: authHeaders()
+  })
+}
+
 export async function getVenueEvents(venueId: number): Promise<VenueEvent[]> {
   const res = await fetch(`${BASE}/events?venue_id=${venueId}&limit=10`, { headers: authHeaders() })
   if (!res.ok) return []
