@@ -275,8 +275,8 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             </h2>
             <div className="space-y-2">
               {venueEvents.slice(0, 5).map(ev => {
-                const typeColors: Record<string, string> = { event: '#e6c097', promo: '#fbbf24', discount: '#34d399', lunch: '#38bdf8' }
-                const typeLabels: Record<string, string> = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч' }
+                const typeColors: Record<string, string> = { event: '#e6c097', promo: '#fbbf24', discount: '#34d399', lunch: '#38bdf8', regular: '#a78bfa' }
+                const typeLabels: Record<string, string> = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч', regular: 'Постоянно' }
                 const color = typeColors[ev.type] || '#9b8f83'
                 return (
                   <div key={ev.id} className="flex gap-3 bg-[#251e1c] rounded-xl p-3" style={{ borderLeft: `3px solid ${color}` }}>
