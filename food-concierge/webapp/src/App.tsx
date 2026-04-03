@@ -97,8 +97,8 @@ export default function App() {
   const renderContent = () => {
     if (!authChecked) {
       return (
-        <div className="flex items-center justify-center min-h-screen bg-[#181210]">
-          <div className="animate-spin w-8 h-8 border-2 border-[#e6c097] border-t-transparent rounded-full" />
+        <div className="flex items-center justify-center min-h-screen bg-[#0e0e0e]">
+          <div className="animate-spin w-8 h-8 border-2 border-[#cefc20] border-t-transparent rounded-full" />
         </div>
       )
     }
@@ -142,10 +142,10 @@ export default function App() {
 
     if (screen === 'loading') {
       return (
-        <div className="flex items-center justify-center min-h-screen bg-[#181210]">
+        <div className="flex items-center justify-center min-h-screen bg-[#0e0e0e]">
           <div className="text-center">
-            <div className="animate-spin w-10 h-10 border-2 border-[#e6c097] border-t-transparent rounded-full mx-auto mb-4" />
-            <p className="font-['Noto_Serif'] text-lg text-[#d2c4b8] italic">Подбираю варианты...</p>
+            <div className="animate-spin w-10 h-10 border-2 border-[#cefc20] border-t-transparent rounded-full mx-auto mb-4" />
+            <p className="font-['Manrope'] text-lg text-[#adaaaa] italic">Подбираю варианты...</p>
           </div>
         </div>
       )
@@ -189,11 +189,11 @@ export default function App() {
   const showNav = !needsOnboarding && authChecked
 
   return (
-    <div className="min-h-screen bg-[#181210]">
+    <div className="min-h-screen bg-[#0e0e0e]">
       <div className="pb-32">{renderContent()}</div>
 
       {showNav && (
-        <nav className="fixed bottom-0 left-0 right-0 z-50 flex justify-around items-center px-6 pb-8 pt-3 glass-nav shadow-[0_-1px_0_rgba(79,69,60,0.4)]">
+        <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] z-50 flex justify-around items-center h-20 px-8 bg-[#131313]/70 backdrop-blur-2xl rounded-full shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
           <NavButton
             icon="explore"
             label="Поиск"
@@ -238,10 +238,10 @@ function NavButton({
   return (
     <button
       onClick={onClick}
-      className={`flex flex-col items-center justify-center px-5 py-2 rounded-lg transition-all duration-200 active:scale-90 ${
+      className={`flex flex-col items-center justify-center px-3 py-1 rounded-lg transition-all duration-200 active:scale-90 ${
         active
-          ? 'text-[#e6c097]'
-          : 'text-[#9b8f83] hover:text-[#d2c4b8]'
+          ? 'text-[#cefc20]'
+          : 'text-[#ababab] hover:text-[#d0cdcd]'
       }`}
     >
       <span
@@ -250,7 +250,7 @@ function NavButton({
       >
         {icon}
       </span>
-      <span className={`text-[10px] uppercase tracking-widest font-semibold mt-0.5 ${active ? 'text-[#e6c097]' : 'text-[#9b8f83]'}`}>
+      <span className={`text-[10px] uppercase tracking-widest font-semibold mt-0.5 ${active ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>
         {label}
       </span>
     </button>
