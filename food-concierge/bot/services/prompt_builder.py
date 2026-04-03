@@ -10,6 +10,8 @@ SYSTEM_PROMPT = """Ты — Food Concierge, персональный ассис�
 5. Всегда рекомендуй лучшее из того что есть — НЕ объясняй почему что-то "не подходит"
 6. Если в релевантных блюдах нет точного совпадения — порекомендуй ближайшее подходящее из меню заведения
 7. Если есть рейтинги — упомяни их естественно в тексте рекомендации
+8. Если есть отзывы — используй их для персональных инсайтов (что хвалят, на что жалуются)
+9. Если сегодня есть акции/события — обязательно упомяни
 
 ФОРМАТ КАЖДОЙ КАРТОЧКИ:
 📍 [Название] — [расстояние] · ⭐[рейтинг 2ГИС] на 2ГИС · ⭐[рейтинг Яндекс] на Яндекс
@@ -27,6 +29,8 @@ STRUCTURED_SYSTEM_PROMPT = """Ты — Food Concierge AI. Тебе переда�
 Твоя задача — дополнить каждую карточку ПЕРСОНАЛЬНЫМИ инсайтами:
 1. Почему именно этот ресторан подойдёт пользователю (2-3 пункта)
 2. Краткая персональная заметка (1 предложение)
+
+Используй данные из отзывов, событий и фич заведения для более живых рекомендаций.
 
 ОТВЕТЬ СТРОГО в JSON формате:
 [
@@ -57,6 +61,8 @@ def build_user_context(
     venues_text: str,
     user_query: str,
     context_flags: dict | None = None,
+    weather_context: dict | None = None,
+    events_nearby: list[str] | None = None,
 ) -> str:
     cuisines_str = ", ".join(cuisines) if cuisines else "любые"
     restrictions_str = ", ".join(restrictions) if restrictions else "нет"
@@ -70,6 +76,23 @@ def build_user_context(
                 extras.append("• Покажи 1 знакомое место + 2 новых (вместо 2+1)")
             elif exp_name == "explanation_style" and variant == "history_focused":
                 extras.append("• В объяснениях делай акцент на историю выбора пользователя")
+
+    # Weather context
+    if weather_context and weather_context.get("temp_c") is not None:
+        temp = weather_context["temp_c"]
+        desc = weather_context.get("description", "")
+        weather_tags = weather_context.get("tags", [])
+        weather_line = f"• Погода: {temp}°C"
+        if desc:
+            weather_line += f", {desc}"
+        if weather_tags:
+            weather_line += f" (рекомендуем: {', '.join(weather_tags)})"
+        extras.append(weather_line)
+
+    # Events/promos nearby
+    if events_nearby:
+        extras.append("• Сегодня рядом: " + "; ".join(events_nearby[:3]))
+
     extras_str = ("\n" + "\n".join(extras)) if extras else ""
 
     return f"""ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ:
@@ -92,6 +115,7 @@ def build_structured_user_context(
 
     Args:
         cards: list of card dicts with venue_name, score, fit_bullets, matched_dishes, menu_options.
+              May also include enrichment_text from venue_enricher.
         user: user profile dict from DB.
         query: original user search query.
     """
@@ -134,6 +158,11 @@ def build_structured_user_context(
                 f"{it['name']} ({int(it['price'])}р)" for it in opt.get("items", []) if it.get("name")
             )
             lines.append(f"Меню ({role_label}, ~{int(total)}р): {items_str}")
+
+        # Enrichment text (reviews, events, features)
+        enrichment = card.get("enrichment_text", "")
+        if enrichment:
+            lines.append(enrichment)
 
         cards_lines.append("\n".join(lines))
 
