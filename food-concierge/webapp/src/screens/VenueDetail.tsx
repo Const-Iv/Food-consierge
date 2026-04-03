@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getVenue, trackEvent } from '../api/client'
+import { getVenue, getVenueEvents, trackEvent, type VenueEvent } from '../api/client'
 
 interface MenuItem {
   name: string
@@ -72,12 +72,14 @@ interface VenueDetailProps {
 export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: VenueDetailProps) {
   const [venue, setVenue] = useState<VenueData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [venueEvents, setVenueEvents] = useState<VenueEvent[]>([])
 
   useEffect(() => {
     getVenue(venueId)
       .then((data: VenueData) => setVenue(data))
       .catch(() => setVenue(null))
       .finally(() => setLoading(false))
+    getVenueEvents(venueId).then(setVenueEvents).catch(() => {})
   }, [venueId])
 
   const name = card?.name || venue?.name || ''
@@ -260,6 +262,40 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             <div className="bg-[#832b1b]/30 border border-[#ffb4a5]/20 rounded-xl p-4 flex items-center gap-3">
               <span className="material-symbols-outlined text-[#ffb4a5] shrink-0">info</span>
               <p className="text-sm font-medium text-[#ffb4a5] leading-tight">{riskNote}</p>
+            </div>
+          </section>
+        )}
+
+        {/* Venue events */}
+        {venueEvents.length > 0 && (
+          <section className="px-5 mt-8">
+            <h2 className="font-['Noto_Serif'] text-2xl font-bold text-[#ede0dc] mb-4">
+              <span className="material-symbols-outlined align-middle mr-2 text-[#e6c097]" style={{ fontSize: 24 }}>event</span>
+              События и акции
+            </h2>
+            <div className="space-y-2">
+              {venueEvents.slice(0, 5).map(ev => {
+                const typeColors: Record<string, string> = { event: '#e6c097', promo: '#fbbf24', discount: '#34d399', lunch: '#38bdf8' }
+                const typeLabels: Record<string, string> = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч' }
+                const color = typeColors[ev.type] || '#9b8f83'
+                return (
+                  <div key={ev.id} className="flex gap-3 bg-[#251e1c] rounded-xl p-3" style={{ borderLeft: `3px solid ${color}` }}>
+                    {ev.image_url && (
+                      <img src={ev.image_url} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                          style={{ background: color + '22', color }}>{typeLabels[ev.type]}</span>
+                        {ev.event_time && <span className="text-[#9b8f83] text-xs">{ev.event_time}</span>}
+                      </div>
+                      <p className="text-sm text-[#d2c4b8] font-medium leading-tight line-clamp-2">{ev.title}</p>
+                      {ev.price && <span className="text-xs text-[#9b8f83] mt-0.5">{ev.price}{/^\d+$/.test(ev.price) ? ' ₽' : ''}</span>}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </section>
         )}
