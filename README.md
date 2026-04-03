@@ -76,6 +76,26 @@ cd webapp && npm run lint && npm run build
 
 Для UI и API runtime-изменений добавляйте manual smoke поверх этих проверок.
 
+Если задача временно опирается на lint, test или infra-исключение, его нужно зарегистрировать в `docs/qa-baseline.md` в рамках той же задачи.
+
+Если во время smoke или QA были созданы временные данные или сущности, cleanup обязателен, а результат нужно зафиксировать в `docs/qa-implementation-log.md`.
+
+## Task Conveyor
+
+Основной workflow задачи теперь такой:
+
+```bash
+npm run task:start -- "конвейер publish"
+cd ../Food-consierge-konveyer-publish
+npm run task:finish -- --smoke-ok "manual smoke passed"
+```
+
+Что делают команды:
+
+- `npm run task:start -- "<task-name>"` создаёт свежую ветку `<owner>/<task-slug>` и отдельный sibling-worktree от актуального `origin/main`.
+- `npm run task:finish` прогоняет QA, делает versioned commit, push’ит ветку, создаёт или обновляет PR, merge’ит его в удалённый `main`, синхронизирует локальный `main` и удаляет завершённый task-worktree.
+- `npm run task:commit` остаётся low-level publish helper, если нужен publish без полного cleanup-workflow.
+
 ## Ключевые заметки
 
 - Shared бизнес-логика живёт в `food-concierge/bot/services/` и переиспользуется ботом и API.

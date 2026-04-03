@@ -118,6 +118,27 @@ class RemoteCheckState:
     has_checks: bool
 
 
+@dataclass(frozen=True)
+class WorktreeInfo:
+    path: Path
+    head: str | None = None
+    branch_ref: str | None = None
+    detached: bool = False
+
+    @property
+    def branch_name(self) -> str | None:
+        prefix = "refs/heads/"
+        if not self.branch_ref:
+            return None
+        if self.branch_ref.startswith(prefix):
+            return self.branch_ref[len(prefix) :]
+        return self.branch_ref
+
+
+def is_linked_worktree(repo_root: Path) -> bool:
+    return "worktrees" in git_dir(repo_root).parts
+
+
 def run_command(
     command: Sequence[str],
     cwd: Path,
@@ -173,6 +194,41 @@ def git_dir(repo_root: Path) -> Path:
     if directory.is_absolute():
         return directory
     return repo_root / directory
+
+
+def list_worktrees(repo_root: Path) -> list[WorktreeInfo]:
+    raw = run_command(["git", "worktree", "list", "--porcelain"], repo_root).stdout
+    entries: list[WorktreeInfo] = []
+    path: Path | None = None
+    head: str | None = None
+    branch_ref: str | None = None
+    detached = False
+
+    def flush() -> None:
+        nonlocal path, head, branch_ref, detached
+        if path is None:
+            return
+        entries.append(WorktreeInfo(path=path, head=head, branch_ref=branch_ref, detached=detached))
+        path = None
+        head = None
+        branch_ref = None
+        detached = False
+
+    for line in raw.splitlines():
+        if not line.strip():
+            flush()
+            continue
+        key, _, value = line.partition(" ")
+        if key == "worktree":
+            path = Path(value.strip())
+        elif key == "HEAD":
+            head = value.strip() or None
+        elif key == "branch":
+            branch_ref = value.strip() or None
+        elif key == "detached":
+            detached = True
+    flush()
+    return entries
 
 
 def load_changed_paths(repo_root: Path) -> list[ChangedPath]:
@@ -314,6 +370,8 @@ def branch_summary(branch: str) -> str | None:
 
 
 def infer_summary(branch: str, paths: Sequence[str]) -> str:
+    if "scripts/task_conveyor.py" in paths:
+        return "add task worktree conveyor"
     if "scripts/commit_publish.py" in paths:
         return "add versioned publish flow"
     candidate = branch_summary(branch)
@@ -382,6 +440,13 @@ def next_version_cents(highest: int | None) -> int:
 def infer_qa_commands(paths: Sequence[str]) -> list[QaCommand]:
     commands: list[QaCommand] = []
     root_script_paths = [path for path in paths if path.startswith("scripts/") and path.endswith(".py")]
+    changed_test_modules = sorted(
+        {
+            Path(path).name
+            for path in paths
+            if path.startswith("food-concierge/tests/test_") and path.endswith(".py")
+        }
+    )
     if root_script_paths:
         commands.append(
             QaCommand(
@@ -389,16 +454,17 @@ def infer_qa_commands(paths: Sequence[str]) -> list[QaCommand]:
                 label="Compile repo-local Python scripts",
             )
         )
-    if "food-concierge/tests/test_commit_publish.py" in paths and not any(
+    if changed_test_modules and not any(
         path.startswith("food-concierge/") and not path.startswith("food-concierge/tests/")
         for path in paths
     ):
-        commands.append(
-            QaCommand(
-                command="python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'",
-                label="Targeted publish-flow tests",
+        for module_name in changed_test_modules:
+            commands.append(
+                QaCommand(
+                    command=f"python3 -m unittest discover -s food-concierge/tests -p {shlex.quote(module_name)}",
+                    label=f"Targeted {module_name} tests",
+                )
             )
-        )
     if any(
         path.startswith("food-concierge/")
         and not path.startswith("food-concierge/webapp/")
@@ -557,6 +623,31 @@ def ensure_pull_request(
     return PullRequestInfo(number=created["number"], url=created["html_url"], title=created["title"])
 
 
+def merge_pull_request(
+    client: GitHubClient,
+    repo_full_name: str,
+    pr: PullRequestInfo,
+    *,
+    sha: str,
+    dry_run: bool,
+    merge_method: str = "rebase",
+) -> str:
+    if dry_run:
+        return ""
+    result = client.request(
+        "PUT",
+        f"/repos/{repo_full_name}/pulls/{pr.number}/merge",
+        payload={"sha": sha, "merge_method": merge_method},
+    )
+    if not result.get("merged"):
+        message = result.get("message", "Pull request merge failed.")
+        raise PublishFlowError(f"Pull request merge failed: {message}")
+    merged_sha = result.get("sha")
+    if not merged_sha:
+        raise PublishFlowError("Pull request merge succeeded but GitHub did not return a commit SHA.")
+    return str(merged_sha)
+
+
 def summarize_remote_checks(client: GitHubClient, repo_full_name: str, sha: str) -> RemoteCheckState:
     status_data = client.request("GET", f"/repos/{repo_full_name}/commits/{sha}/status")
     checks_data = client.request("GET", f"/repos/{repo_full_name}/commits/{sha}/check-runs")
@@ -707,31 +798,51 @@ def push_branch(repo_root: Path, remote: str, branch: str, *, force: bool = Fals
     run_command(command, repo_root)
 
 
-def fast_forward_main_and_publish(
+def sync_local_base_branch(
     repo_root: Path,
     remote: str,
     base_branch: str,
-    branch: str,
     *,
     dry_run: bool,
-    keep_branch: bool,
+    current_worktree: Path | None = None,
 ) -> str:
     if dry_run:
         return ""
-    run_command(["git", "switch", base_branch], repo_root)
-    run_command(["git", "pull", "--ff-only", remote, base_branch], repo_root)
-    run_command(["git", "merge", "--ff-only", branch], repo_root)
-    run_command(["git", "push", remote, base_branch], repo_root)
-    published_sha = git_output(repo_root, "rev-parse", "HEAD")
-    if keep_branch:
-        return published_sha
-    return published_sha
+    fetch_remote(repo_root, remote, base_branch)
+    target = f"{remote}/{base_branch}"
+    branch_ref = f"refs/heads/{base_branch}"
+    for worktree in list_worktrees(repo_root):
+        if worktree.branch_ref != branch_ref:
+            continue
+        if current_worktree is not None and worktree.path == current_worktree:
+            continue
+        run_command(["git", "pull", "--ff-only", remote, base_branch], worktree.path)
+        return git_output(worktree.path, "rev-parse", "HEAD")
+    local_branches = set(git_lines(repo_root, "for-each-ref", "--format=%(refname:short)", "refs/heads"))
+    if base_branch in local_branches:
+        local_sha = git_output(repo_root, "rev-parse", base_branch)
+        target_sha = git_output(repo_root, "rev-parse", target)
+        if local_sha == target_sha:
+            return target_sha
+        ff_check = run_command(["git", "merge-base", "--is-ancestor", base_branch, target], repo_root, check=False)
+        if ff_check.returncode != 0:
+            raise PublishFlowError(
+                f"Local {base_branch} has unpublished commits or diverged from {target}. "
+                "Refusing to overwrite it during sync."
+            )
+        run_command(["git", "update-ref", f"refs/heads/{base_branch}", target_sha, local_sha], repo_root)
+    else:
+        run_command(["git", "branch", base_branch, target], repo_root)
+    return git_output(repo_root, "rev-parse", target)
 
 
 def cleanup_branch(repo_root: Path, remote: str, branch: str, *, keep_branch: bool) -> None:
     if keep_branch:
         return
     run_command(["git", "push", remote, "--delete", branch], repo_root, check=False)
+    branch_ref = f"refs/heads/{branch}"
+    if any(worktree.branch_ref == branch_ref for worktree in list_worktrees(repo_root)):
+        return
     run_command(["git", "branch", "-D", branch], repo_root, check=False)
 
 
@@ -757,12 +868,39 @@ def print_plan(
     print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
-def run_publish_flow(args: argparse.Namespace) -> int:
+def build_provisional_subject(
+    repo_root: Path,
+    branch: str,
+    scope_paths: Sequence[str],
+    change_type: str | None,
+    summary: str | None,
+) -> str:
+    resolved_type = change_type or infer_change_type(scope_paths, branch)
+    resolved_summary = summary or infer_summary(branch, scope_paths)
+    provisional_highest = highest_version_from_subjects(git_lines(repo_root, "log", "--all", "--format=%s"))
+    return CommitSubject(
+        version_cents=next_version_cents(provisional_highest),
+        change_type=resolved_type,
+        summary=resolved_summary,
+    ).render()
+
+
+def prepare_publish(
+    *,
+    remote: str,
+    base_branch: str,
+    paths: Sequence[str],
+    allow_mixed_diff: bool,
+    change_type: str | None,
+    summary: str | None,
+    github_token: str | None,
+    dry_run: bool,
+) -> tuple[Path, str, list[str], list[QaCommand], str, str, str | None]:
     repo_root = repo_root_from_cwd()
     ensure_no_ongoing_git_operation(repo_root)
     branch = ensure_branch_allowed(repo_root)
     changed_paths = load_changed_paths(repo_root)
-    scope_paths = select_scope(changed_paths, args.paths, repo_root)
+    scope_paths = select_scope(changed_paths, paths, repo_root)
     if not scope_paths:
         raise PublishFlowError("Working tree is clean. Nothing to commit.")
 
@@ -771,74 +909,109 @@ def run_publish_flow(args: argparse.Namespace) -> int:
         joined = ", ".join(blocked)
         raise PublishFlowError(f"Publish flow blocked by secret-like files: {joined}")
 
-    ensure_scope_is_coherent(scope_paths, explicit_scope=bool(args.paths) or args.allow_mixed_diff)
+    ensure_scope_is_coherent(scope_paths, explicit_scope=bool(paths) or allow_mixed_diff)
 
-    remote_url = git_output(repo_root, "remote", "get-url", args.remote)
+    remote_url = git_output(repo_root, "remote", "get-url", remote)
     repo_full_name = detect_repo_full_name(remote_url)
-    github_token = None if args.dry_run else find_github_token(args.github_token)
-
-    change_type = args.change_type or infer_change_type(scope_paths, branch)
-    summary = args.summary or infer_summary(branch, scope_paths)
-    provisional_highest = highest_version_from_subjects(git_lines(repo_root, "log", "--all", "--format=%s"))
-    provisional_subject = CommitSubject(
-        version_cents=next_version_cents(provisional_highest),
-        change_type=change_type,
-        summary=summary,
-    ).render()
+    token = None if dry_run else find_github_token(github_token)
     qa_commands = infer_qa_commands(scope_paths)
+    provisional_subject = build_provisional_subject(repo_root, branch, scope_paths, change_type, summary)
+    return repo_root, branch, scope_paths, qa_commands, provisional_subject, repo_full_name, token
 
-    if args.dry_run:
-        print_plan(repo_root, branch, provisional_subject, qa_commands, scope_paths, repo_full_name, args.base_branch)
-        return 0
 
-    stage_scope(repo_root, scope_paths, dry_run=False)
-    create_commit(repo_root, provisional_subject, dry_run=False)
-    initial_qa = run_qa(qa_commands, repo_root, dry_run=False)
-
-    push_branch(repo_root, args.remote, branch, force=False, dry_run=False)
-
+def publish_committed_branch(
+    *,
+    repo_root: Path,
+    branch: str,
+    scope_paths: Sequence[str],
+    qa_commands: Sequence[QaCommand],
+    initial_qa: Sequence[QaResult],
+    repo_full_name: str,
+    github_token: str,
+    remote: str,
+    base_branch: str,
+    timeout_seconds: int,
+    poll_interval_seconds: int,
+    keep_branch: bool,
+    sync_local_main: bool,
+) -> tuple[str, PullRequestInfo, str]:
     client = GitHubClient(github_token)
+    provisional_subject = git_output(repo_root, "log", "-1", "--format=%s")
     provisional_body = compose_pr_body(provisional_subject, initial_qa, scope_paths)
-    pr = ensure_pull_request(client, repo_full_name, branch, args.base_branch, provisional_subject, provisional_body)
 
-    fetch_remote(repo_root, args.remote, args.base_branch)
-    rebase_onto_remote_main(repo_root, args.remote, args.base_branch)
-    renumber_branch_commits(repo_root, args.remote, args.base_branch)
+    push_branch(repo_root, remote, branch, force=False, dry_run=False)
+    pr = ensure_pull_request(client, repo_full_name, branch, base_branch, provisional_subject, provisional_body)
+
+    fetch_remote(repo_root, remote, base_branch)
+    rebase_onto_remote_main(repo_root, remote, base_branch)
+    renumber_branch_commits(repo_root, remote, base_branch)
 
     final_subject = git_output(repo_root, "log", "-1", "--format=%s")
     final_qa = run_qa(qa_commands, repo_root, dry_run=False)
-    push_branch(repo_root, args.remote, branch, force=True, dry_run=False)
+    push_branch(repo_root, remote, branch, force=True, dry_run=False)
 
     final_body = compose_pr_body(final_subject, final_qa, scope_paths)
-    pr = ensure_pull_request(client, repo_full_name, branch, args.base_branch, final_subject, final_body)
+    pr = ensure_pull_request(client, repo_full_name, branch, base_branch, final_subject, final_body)
 
     head_sha = git_output(repo_root, "rev-parse", "HEAD")
     wait_for_remote_checks(
         client,
         repo_full_name,
         head_sha,
-        timeout_seconds=args.timeout_seconds,
-        poll_interval_seconds=args.poll_interval_seconds,
+        timeout_seconds=timeout_seconds,
+        poll_interval_seconds=poll_interval_seconds,
         dry_run=False,
     )
-    published_main_sha = fast_forward_main_and_publish(
-        repo_root,
-        args.remote,
-        args.base_branch,
-        branch,
-        dry_run=False,
-        keep_branch=args.keep_branch,
-    )
+    published_main_sha = merge_pull_request(client, repo_full_name, pr, sha=head_sha, dry_run=False)
     wait_for_remote_checks(
         client,
         repo_full_name,
         published_main_sha,
-        timeout_seconds=args.timeout_seconds,
-        poll_interval_seconds=args.poll_interval_seconds,
+        timeout_seconds=timeout_seconds,
+        poll_interval_seconds=poll_interval_seconds,
         dry_run=False,
         expect_checks=expects_post_merge_checks(scope_paths),
     )
-    cleanup_branch(repo_root, args.remote, branch, keep_branch=args.keep_branch)
+    if sync_local_main:
+        sync_local_base_branch(repo_root, remote, base_branch, dry_run=False, current_worktree=repo_root)
+    cleanup_branch(repo_root, remote, branch, keep_branch=keep_branch)
+    return final_subject, pr, published_main_sha
+
+
+def run_publish_flow(args: argparse.Namespace) -> int:
+    repo_root, branch, scope_paths, qa_commands, provisional_subject, repo_full_name, github_token = prepare_publish(
+        remote=args.remote,
+        base_branch=args.base_branch,
+        paths=args.paths,
+        allow_mixed_diff=args.allow_mixed_diff,
+        change_type=args.change_type,
+        summary=args.summary,
+        github_token=args.github_token,
+        dry_run=args.dry_run,
+    )
+
+    if args.dry_run:
+        print_plan(repo_root, branch, provisional_subject, qa_commands, scope_paths, repo_full_name, args.base_branch)
+        return 0
+
+    initial_qa = run_qa(qa_commands, repo_root, dry_run=False)
+    stage_scope(repo_root, scope_paths, dry_run=False)
+    create_commit(repo_root, provisional_subject, dry_run=False)
+    final_subject, pr, _ = publish_committed_branch(
+        repo_root=repo_root,
+        branch=branch,
+        scope_paths=scope_paths,
+        qa_commands=qa_commands,
+        initial_qa=initial_qa,
+        repo_full_name=repo_full_name,
+        github_token=github_token or "",
+        remote=args.remote,
+        base_branch=args.base_branch,
+        timeout_seconds=args.timeout_seconds,
+        poll_interval_seconds=args.poll_interval_seconds,
+        keep_branch=args.keep_branch,
+        sync_local_main=True,
+    )
     print(f"Published {final_subject}")
     print(f"PR: {pr.url}")
     return 0
