@@ -144,27 +144,28 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
   const hasWork = !!profile?.work_address
 
   return (
-    <div className="min-h-screen bg-[#181210] pb-32">
+    <div className="min-h-screen bg-[#0e0e0e] pb-32">
       {/* Header */}
-      <header className="sticky top-0 z-50 flex justify-center items-center px-6 h-16 glass-nav border-b border-[#4f453c]/30">
-        <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-[#e6c097]">restaurant_menu</span>
-          <h1 className="font-['Noto_Serif'] font-bold text-xl text-[#e6c097] tracking-tight">Food Concierge</h1>
-        </div>
+      <header className="fixed top-0 w-full z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+        <span className="material-symbols-outlined text-[#cefc20]">restaurant_menu</span>
+        <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+        <span className="w-6" />
       </header>
 
-      <main className="px-5 pt-7 space-y-7">
+      <main className="px-5 pt-24 space-y-7">
         {/* Hero */}
         <section>
-          <p className="font-['Inter'] text-[10px] uppercase tracking-widest text-[#e6c097] mb-2">Персональный консьерж</p>
-          <h2 className="font-['Noto_Serif'] text-4xl font-bold text-[#ede0dc] leading-tight">
+          <div className="inline-block px-3 py-1 bg-[#cefc20]/10 rounded-full mb-2">
+            <p className="font-['Manrope'] text-[10px] font-bold uppercase tracking-widest text-[#cefc20]">Персональный консьерж</p>
+          </div>
+          <h2 className="font-['Manrope'] text-4xl font-extrabold text-white leading-tight tracking-tight">
             Что нужно<br />сейчас?
           </h2>
         </section>
 
         {/* Location */}
         <section className="space-y-2.5">
-          <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold">Где искать?</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.1rem] text-[#ababab]">Где искать?</p>
 
           {/* GPS button */}
           <button
@@ -172,30 +173,30 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
               setLocationMode('auto')
               if (geoState !== 'granted') requestGeo(() => {})
             }}
-            className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all active:scale-[0.98] ${
+            className={`w-full flex items-center gap-4 p-4 rounded-xl transition-all active:scale-[0.98] ${
               locationMode === 'auto' && geoState === 'granted'
-                ? 'bg-[#2b1700]/60 border-[#e6c097]/60'
-                : 'bg-[#251e1c] border-[#4f453c]/50 hover:border-[#e6c097]/30'
+                ? 'bg-[#cefc20]/10 border border-[#cefc20]/60'
+                : 'bg-[#262626] border border-transparent hover:border-[#cefc20]/20'
             }`}
           >
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
               locationMode === 'auto' && geoState === 'granted'
-                ? 'bg-[#e6c097] text-[#432b0e]'
-                : 'bg-[#3b3331] text-[#9b8f83]'
+                ? 'bg-[#cefc20] text-[#506500]'
+                : 'bg-[#131313] text-[#ababab]'
             }`}>
               {geoState === 'loading' && locationMode === 'auto'
-                ? <div className="animate-spin w-5 h-5 border-2 border-[#9b8f83] border-t-transparent rounded-full" />
+                ? <div className="animate-spin w-5 h-5 border-2 border-[#ababab] border-t-transparent rounded-full" />
                 : <span className="material-symbols-outlined">my_location</span>
               }
             </div>
             <div className="flex-1 text-left">
-              <p className={`font-semibold text-sm ${locationMode === 'auto' && geoState === 'granted' ? 'text-[#e6c097]' : 'text-[#ede0dc]'}`}>
+              <p className={`font-semibold text-sm ${locationMode === 'auto' && geoState === 'granted' ? 'text-[#cefc20]' : 'text-white'}`}>
                 {geoState === 'loading' && locationMode === 'auto' ? 'Определяю положение...' : 'Рядом со мной'}
               </p>
-              <p className="text-xs text-[#9b8f83]">По GPS</p>
+              <p className="text-xs text-[#ababab]">По GPS</p>
             </div>
             {locationMode === 'auto' && geoState === 'granted' && (
-              <span className="material-symbols-outlined text-[#e6c097] ms-fill">check_circle</span>
+              <span className="material-symbols-outlined text-[#cefc20] ms-fill">check_circle</span>
             )}
           </button>
 
@@ -207,11 +208,11 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
                   onClick={() => setLocationMode(locationMode === 'home' ? 'auto' : 'home')}
                   className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl border transition-all active:scale-95 ${
                     locationMode === 'home'
-                      ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
-                      : 'bg-[#251e1c] border-[#4f453c]/50 text-[#d2c4b8] hover:border-[#e6c097]/30'
+                      ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
+                      : 'bg-[#262626] border-transparent text-[#ababab] hover:border-[#cefc20]/20'
                   }`}
                 >
-                  <span className={`material-symbols-outlined text-base ${locationMode === 'home' ? 'text-[#e6c097]' : 'text-[#9b8f83]'}`}>home</span>
+                  <span className={`material-symbols-outlined text-base ${locationMode === 'home' ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>home</span>
                   <span className="text-sm font-medium">Дом</span>
                 </button>
               )}
@@ -220,11 +221,11 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
                   onClick={() => setLocationMode(locationMode === 'work' ? 'auto' : 'work')}
                   className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl border transition-all active:scale-95 ${
                     locationMode === 'work'
-                      ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
-                      : 'bg-[#251e1c] border-[#4f453c]/50 text-[#d2c4b8] hover:border-[#e6c097]/30'
+                      ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
+                      : 'bg-[#262626] border-transparent text-[#ababab] hover:border-[#cefc20]/20'
                   }`}
                 >
-                  <span className={`material-symbols-outlined text-base ${locationMode === 'work' ? 'text-[#e6c097]' : 'text-[#9b8f83]'}`}>work</span>
+                  <span className={`material-symbols-outlined text-base ${locationMode === 'work' ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>work</span>
                   <span className="text-sm font-medium">Работа</span>
                 </button>
               )}
@@ -236,8 +237,8 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
             onClick={() => setLocationMode(locationMode === 'manual' ? 'auto' : 'manual')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-sm transition-all ${
               locationMode === 'manual'
-                ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
-                : 'bg-[#251e1c] border-[#4f453c]/50 text-[#9b8f83] hover:border-[#e6c097]/30'
+                ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
+                : 'bg-[#262626] border-transparent text-[#ababab] hover:border-[#cefc20]/20'
             }`}
           >
             <span className="material-symbols-outlined text-base">edit_location</span>
@@ -251,12 +252,12 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
               value={manualAddress}
               onChange={e => setManualAddress(e.target.value)}
               autoFocus
-              className="w-full px-4 py-3 rounded-xl bg-[#251e1c] border border-[#4f453c]/50 outline-none text-[#ede0dc] placeholder:text-[#9b8f83] text-sm focus:border-[#e6c097]/40 transition-colors"
+              className="w-full px-4 py-3 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] text-sm focus:border-[#cefc20]/40 transition-colors"
             />
           )}
 
           {geoError && (
-            <div className="px-4 py-3 rounded-lg bg-[#832b1b]/40 border border-[#ffb4a5]/20 text-[#ffb4a5] text-sm flex items-center gap-2">
+            <div className="px-4 py-3 rounded-lg bg-red-900/30 border border-red-500/20 text-red-400 text-sm flex items-center gap-2">
               <span className="material-symbols-outlined text-base shrink-0">location_off</span>
               {geoError}
             </div>
@@ -265,35 +266,35 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
 
         {/* What do you want? */}
         <section>
-          <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold mb-3">Что хотите?</p>
+          <label className="block text-[11px] font-bold uppercase tracking-[0.1rem] text-[#ababab] mb-3">Что хотите?</label>
           <textarea
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Суши, паста, бургер... или кухня, настроение, ситуация"
             rows={3}
-            className="w-full px-4 py-3 rounded-xl bg-[#251e1c] border border-[#4f453c]/50 outline-none text-[#ede0dc] placeholder:text-[#9b8f83] focus:border-[#e6c097]/40 transition-colors resize-none leading-relaxed"
+            className="w-full px-5 py-4 rounded-xl bg-[#262626] border-none outline-none text-white placeholder:text-[#ababab] focus:ring-1 focus:ring-[#cefc20]/40 transition-all resize-none leading-relaxed text-base"
           />
         </section>
 
         {/* Time */}
         <section>
-          <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold mb-3">Сколько времени?</p>
+          <label className="block text-[11px] font-bold uppercase tracking-[0.1rem] text-[#ababab] mb-3">Сколько времени?</label>
           <div className="grid grid-cols-3 gap-2">
             {TIME_CHIPS.map(chip => (
               <button
                 key={chip.value}
                 onClick={() => setTimeChip(timeChip === chip.value ? null : chip.value)}
-                className={`flex flex-col items-center justify-center p-3.5 rounded-xl border transition-all active:scale-95 ${
+                className={`flex flex-col items-center justify-center p-4 rounded-xl transition-all active:scale-95 ${
                   timeChip === chip.value
-                    ? 'bg-[#2b1700]/60 border-[#e6c097]/60 text-[#e6c097]'
-                    : 'bg-[#251e1c] border-[#4f453c]/50 text-[#d2c4b8] hover:border-[#e6c097]/30'
+                    ? 'bg-[#262626] border border-[#cefc20]/60'
+                    : 'bg-[#262626] border border-transparent hover:border-[#cefc20]/20'
                 }`}
               >
-                <span className={`material-symbols-outlined text-xl mb-1 ${timeChip === chip.value ? 'text-[#e6c097]' : 'text-[#9b8f83]'}`}>
+                <span className={`material-symbols-outlined text-xl mb-1 ${timeChip === chip.value ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>
                   {chip.icon}
                 </span>
-                <span className="font-semibold text-sm">{chip.label}</span>
-                <span className="text-[10px] opacity-60 mt-0.5">{chip.sub}</span>
+                <span className={`font-medium text-sm ${timeChip === chip.value ? 'text-white' : 'text-white'}`}>{chip.label}</span>
+                <span className="text-[10px] text-[#ababab] mt-0.5">{chip.sub}</span>
               </button>
             ))}
           </div>
@@ -303,11 +304,11 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
         <button
           onClick={handleSubmit}
           disabled={geocoding}
-          className="w-full py-5 rounded-xl bg-[#e6c097] text-[#432b0e] font-bold text-lg shadow-[0_8px_32px_rgba(230,192,151,0.15)] active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-50"
+          className="w-full h-14 rounded-full bg-[#cefc20] text-[#506500] font-['Manrope'] font-extrabold text-lg shadow-[0_20px_50px_rgba(206,252,32,0.15)] active:scale-95 transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-50"
         >
           {geocoding ? (
             <>
-              <div className="animate-spin w-5 h-5 border-2 border-[#432b0e] border-t-transparent rounded-full" />
+              <div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" />
               Поиск адреса...
             </>
           ) : (

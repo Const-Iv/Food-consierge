@@ -50,9 +50,9 @@ interface ResultsProps {
 
 function confidenceBadge(level: string | null): { label: string; cls: string } {
   switch (level) {
-    case 'high': return { label: 'Отличный выбор', cls: 'bg-[#832b1b]/80 text-[#ffb4a5] border-[#ffb4a5]/20' }
-    case 'medium': return { label: 'Хороший вариант', cls: 'bg-[#3b3331]/80 text-[#cac99f] border-[#cac99f]/20' }
-    default: return { label: 'Новинка', cls: 'bg-[#251e1c]/80 text-[#d2c4b8] border-[#d2c4b8]/20' }
+    case 'high': return { label: 'Отличный выбор', cls: 'bg-[#cefc20]/15 text-[#cefc20] border-[#cefc20]/20' }
+    case 'medium': return { label: 'Хороший вариант', cls: 'bg-[#262626]/80 text-[#ababab] border-[#ababab]/20' }
+    default: return { label: 'Новинка', cls: 'bg-[#131313]/80 text-[#ababab] border-[#ababab]/20' }
   }
 }
 
@@ -110,7 +110,7 @@ function CardComponent({
   return (
     <article ref={cardRef} className="relative group">
       {/* Photo hero or placeholder */}
-      <div className={`w-full overflow-hidden rounded-xl relative ${hasPhoto ? 'aspect-[4/5]' : 'bg-[#251e1c] h-48'}`}>
+      <div className={`w-full overflow-hidden rounded-xl relative ${hasPhoto ? 'aspect-[4/5]' : 'bg-[#201f1f] h-48'}`}>
         {hasPhoto ? (
           <>
             <img
@@ -120,16 +120,16 @@ function CardComponent({
               onError={(e) => {
                 const el = e.target as HTMLImageElement
                 el.parentElement!.classList.remove('aspect-[4/5]')
-                el.parentElement!.classList.add('h-48', 'bg-[#251e1c]')
+                el.parentElement!.classList.add('h-48', 'bg-[#201f1f]')
                 el.style.display = 'none'
               }}
             />
             {/* Gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#181210] via-[#181210]/40 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
           </>
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <span className="material-symbols-outlined text-[#4f453c] text-5xl">restaurant</span>
+            <span className="material-symbols-outlined text-[#262626] text-5xl">restaurant</span>
           </div>
         )}
 
@@ -142,7 +142,7 @@ function CardComponent({
         {onOpenFeedback && (
           <button
             onClick={() => onOpenFeedback(card.name)}
-            className="absolute top-4 right-4 w-8 h-8 rounded bg-[#181210]/60 backdrop-blur-sm flex items-center justify-center text-[#9b8f83] hover:text-[#ffb4a5] transition-colors"
+            className="absolute top-4 right-4 w-8 h-8 rounded bg-black/60 backdrop-blur-sm flex items-center justify-center text-[#ababab] hover:text-red-400 transition-colors"
           >
             <span className="material-symbols-outlined text-base">favorite_border</span>
           </button>
@@ -152,16 +152,16 @@ function CardComponent({
         {hasPhoto && (
           <div className="absolute bottom-5 left-4 right-4">
             <div className="flex items-end justify-between mb-2">
-              <h3 className="font-['Noto_Serif'] text-3xl font-bold text-[#FEFCCF] leading-tight">{card.name}</h3>
+              <h3 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">{card.name}</h3>
               {distanceLabel && (
-                <div className="flex items-center gap-1 text-[#e6c097] shrink-0 ml-2">
+                <div className="flex items-center gap-1 text-[#cefc20] shrink-0 ml-2">
                   <span className="material-symbols-outlined text-sm">schedule</span>
                   <span className="font-['Inter'] text-sm font-bold">{distanceLabel}</span>
                 </div>
               )}
             </div>
             {card.fit_explanation && (
-              <p className="text-[#d2c4b8] text-sm leading-relaxed italic border-l-2 border-[#e6c097] pl-3 line-clamp-2">
+              <p className="text-[#ababab] text-sm leading-relaxed italic border-l-2 border-[#cefc20] pl-3 line-clamp-2">
                 "{card.fit_explanation}"
               </p>
             )}
@@ -175,16 +175,16 @@ function CardComponent({
         {!hasPhoto && (
           <div>
             <div className="flex items-start justify-between">
-              <h3 className="font-['Noto_Serif'] text-2xl font-bold text-[#ede0dc]">{card.name}</h3>
+              <h3 className="font-['Manrope'] text-2xl font-bold text-white">{card.name}</h3>
               {distanceLabel && (
-                <span className="text-[#e6c097] text-sm font-bold shrink-0 ml-2">{distanceLabel}</span>
+                <span className="text-[#cefc20] text-sm font-bold shrink-0 ml-2">{distanceLabel}</span>
               )}
             </div>
-            <p className="text-[#9b8f83] text-sm mt-0.5">
+            <p className="text-[#ababab] text-sm mt-0.5">
               {[card.cuisine, card.avg_check && `~${card.avg_check}₽`].filter(Boolean).join(' · ')}
             </p>
             {card.fit_explanation && (
-              <p className="text-[#d2c4b8] text-sm mt-2 italic border-l-2 border-[#e6c097] pl-3">
+              <p className="text-[#ababab] text-sm mt-2 italic border-l-2 border-[#cefc20] pl-3">
                 "{card.fit_explanation}"
               </p>
             )}
@@ -196,9 +196,9 @@ function CardComponent({
           <div>
             <div className="grid grid-cols-2 gap-2">
               {priceItems.map((item, j) => (
-                <div key={j} className="bg-[#251e1c] p-3 rounded-lg border-l-2 border-[#e6c097]">
-                  <p className="font-['Inter'] text-[10px] text-[#e6c097] uppercase tracking-wider mb-1 truncate">{item.name}</p>
-                  <p className="text-lg font-bold text-[#ede0dc]">{item.price} ₽</p>
+                <div key={j} className="bg-[#262626] p-3 rounded-lg border-l-2 border-[#cefc20]">
+                  <p className="font-['Inter'] text-[10px] text-[#cefc20] uppercase tracking-wider mb-1 truncate">{item.name}</p>
+                  <p className="text-lg font-bold text-white">{item.price} ₽</p>
                 </div>
               ))}
             </div>
@@ -214,7 +214,7 @@ function CardComponent({
                     expanded: next,
                   })
                 }}
-                className="mt-2 w-full text-[#9b8f83] text-xs flex items-center justify-center gap-1 hover:text-[#e6c097] transition-colors"
+                className="mt-2 w-full text-[#ababab] text-xs flex items-center justify-center gap-1 hover:text-[#cefc20] transition-colors"
               >
                 <span className="material-symbols-outlined text-sm">
                   {menuExpanded ? 'expand_less' : 'expand_more'}
@@ -227,9 +227,9 @@ function CardComponent({
 
         {/* Risk note */}
         {card.risk_note && (
-          <div className="bg-[#201a18] px-3 py-2.5 rounded-lg flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#ffb4a5] text-base shrink-0">report_problem</span>
-            <span className="text-[#d2c4b8] text-xs font-medium uppercase tracking-wider">{card.risk_note}</span>
+          <div className="bg-[#262626] px-3 py-2.5 rounded-lg flex items-center gap-2">
+            <span className="material-symbols-outlined text-red-400 text-base shrink-0">report_problem</span>
+            <span className="text-[#ababab] text-xs font-medium uppercase tracking-wider">{card.risk_note}</span>
           </div>
         )}
 
@@ -241,9 +241,9 @@ function CardComponent({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: '2gis', rank })}
-              className="flex-1 h-11 bg-[#3b3331] flex items-center justify-center border border-[#4f453c] hover:bg-[#e6c097] hover:text-[#432b0e] hover:border-[#e6c097] transition-colors rounded-lg"
+              className="flex-1 h-11 bg-[#201f1f] flex items-center justify-center border border-[#262626] hover:bg-[#cefc20] hover:text-[#506500] hover:border-[#cefc20] transition-colors rounded-lg"
             >
-              <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-[#ede0dc]">2GIS</span>
+              <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-white">2GIS</span>
             </a>
           )}
           {card.url_yandex && (
@@ -252,9 +252,9 @@ function CardComponent({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: 'yandex', rank })}
-              className="flex-1 h-11 bg-[#3b3331] flex items-center justify-center border border-[#4f453c] hover:bg-[#e6c097] hover:text-[#432b0e] hover:border-[#e6c097] transition-colors rounded-lg"
+              className="flex-1 h-11 bg-[#201f1f] flex items-center justify-center border border-[#262626] hover:bg-[#cefc20] hover:text-[#506500] hover:border-[#cefc20] transition-colors rounded-lg"
             >
-              <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-[#ede0dc]">Яндекс</span>
+              <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-white">Яндекс</span>
             </a>
           )}
           {!card.url_2gis && !card.url_yandex && onOpenVenue && (
@@ -263,7 +263,7 @@ function CardComponent({
                 trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: 'detail', rank })
                 onOpenVenue(card.venue_id, card)
               }}
-              className="flex-1 h-11 bg-[#e6c097] text-[#432b0e] font-bold text-sm rounded-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
+              className="flex-1 h-11 bg-[#cefc20] text-[#506500] font-bold text-sm rounded-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
             >
               Подробнее
               <span className="material-symbols-outlined text-lg">arrow_forward</span>
@@ -277,7 +277,7 @@ function CardComponent({
                 trackEvent('phone_clicked', { venue_id: card.venue_id, venue_name: card.name, rank })
                 window.open(`tel:${card.phone!.replace(/[^\d+]/g, '')}`, '_self')
               }}
-              className="w-11 h-11 bg-[#832b1b] text-[#ffb4a5] flex items-center justify-center rounded-lg hover:bg-[#ffb4a5] hover:text-[#611205] transition-colors"
+              className="w-11 h-11 bg-red-900/60 text-red-400 flex items-center justify-center rounded-lg hover:bg-red-400 hover:text-red-950 transition-colors"
             >
               <span className="material-symbols-outlined text-lg">call</span>
             </a>
@@ -285,7 +285,7 @@ function CardComponent({
           {(card.url_2gis || card.url_yandex) && onOpenVenue && (
             <button
               onClick={() => onOpenVenue(card.venue_id, card)}
-              className="w-11 h-11 bg-[#3b3331] border border-[#4f453c] text-[#d2c4b8] flex items-center justify-center rounded-lg hover:bg-[#e6c097] hover:text-[#432b0e] hover:border-[#e6c097] transition-colors"
+              className="w-11 h-11 bg-[#201f1f] border border-[#262626] text-[#ababab] flex items-center justify-center rounded-lg hover:bg-[#cefc20] hover:text-[#506500] hover:border-[#cefc20] transition-colors"
             >
               <span className="material-symbols-outlined text-lg">info</span>
             </button>
@@ -308,20 +308,20 @@ export default function Results({
   const hasCards = cards && cards.length > 0
 
   return (
-    <div className="min-h-screen bg-[#181210]">
+    <div className="min-h-screen bg-[#0e0e0e]">
       {/* Header */}
-      <header className="fixed top-0 w-full z-40 flex items-center justify-between px-5 h-16 glass-nav border-b border-[#4f453c]/30">
+      <header className="fixed top-0 w-full z-40 flex items-center justify-between px-5 h-16 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
         <button
           onClick={onBack}
-          className="p-2 text-[#9b8f83] hover:text-[#e6c097] transition-colors"
+          className="p-2 text-[#ababab] hover:text-[#cefc20] transition-colors"
         >
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
         <div className="text-center">
-          <h1 className="font-['Noto_Serif'] font-bold text-lg text-[#e6c097] leading-tight">
+          <h1 className="font-['Manrope'] font-bold text-lg text-white leading-tight">
             {venuesCount > 0 ? `${venuesCount} вариант${venuesCount === 1 ? '' : venuesCount < 5 ? 'а' : 'ов'}` : 'Результаты'}
           </h1>
-          <p className="text-[#9b8f83] text-[11px] uppercase tracking-widest">Рядом с вами</p>
+          <p className="text-[#ababab] text-[11px] uppercase tracking-widest">Рядом с вами</p>
         </div>
         <div className="w-10" />
       </header>
@@ -339,22 +339,22 @@ export default function Results({
           ))
         ) : (
           <>
-            <div className="bg-[#251e1c] rounded-xl p-5 text-sm text-[#d2c4b8] leading-relaxed whitespace-pre-wrap">
+            <div className="bg-[#201f1f] rounded-xl p-5 text-sm text-[#ababab] leading-relaxed whitespace-pre-wrap">
               {responseText}
             </div>
             {venues && venues.length > 0 && (
               <div className="space-y-3">
                 {venues.map((v, i) => (
-                  <article key={i} className="bg-[#251e1c] rounded-xl p-5">
+                  <article key={i} className="bg-[#201f1f] rounded-xl p-5">
                     <div className="flex justify-between items-start">
                       <div>
-                        <h3 className="font-['Noto_Serif'] text-lg font-bold text-[#ede0dc]">{v.name}</h3>
-                        {v.cuisine && <p className="text-[#9b8f83] text-sm mt-0.5">{v.cuisine}</p>}
+                        <h3 className="font-['Manrope'] text-lg font-bold text-white">{v.name}</h3>
+                        {v.cuisine && <p className="text-[#ababab] text-sm mt-0.5">{v.cuisine}</p>}
                       </div>
                       {v.id && (
                         <button
                           onClick={() => onOpenVenue?.(v.id!)}
-                          className="text-[#e6c097] p-1"
+                          className="text-[#cefc20] p-1"
                         >
                           <span className="material-symbols-outlined">chevron_right</span>
                         </button>
@@ -368,7 +368,7 @@ export default function Results({
         )}
 
         {venuesCount < 1 && !hasCards && (
-          <p className="text-sm text-[#9b8f83] text-center py-4">
+          <p className="text-sm text-[#ababab] text-center py-4">
             Для большего выбора попробуй другой запрос
           </p>
         )}

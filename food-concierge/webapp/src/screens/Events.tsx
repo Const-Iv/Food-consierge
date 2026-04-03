@@ -76,23 +76,23 @@ export default function Events({ onOpenVenue }: Props) {
   // const typeCounts = events.reduce<Record<string, number>>((acc, e) => { acc[e.type] = (acc[e.type] || 0) + 1; return acc }, {})
 
   return (
-    <div className="min-h-screen bg-[#181210] px-4 pt-6 pb-4">
+    <div className="min-h-screen bg-[#0e0e0e] px-4 pt-6 pb-4">
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
-        <h1 className="font-['Noto_Serif'] text-2xl text-[#e6c097]">Афиша</h1>
-        <div className="flex gap-1 bg-[#2a2420] rounded-lg p-0.5">
+        <h2 className="text-4xl font-['Manrope'] font-extrabold text-white tracking-tight">АФИША</h2>
+        <div className="flex p-1 bg-[#131313] rounded-full w-fit">
           <button
             onClick={() => setView('feed')}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              view === 'feed' ? 'bg-[#3a3230] text-[#e6c097]' : 'text-[#9b8f83]'
+            className={`px-6 py-2 rounded-full font-['Manrope'] text-sm font-bold transition-all ${
+              view === 'feed' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
             }`}
           >
             Лента
           </button>
           <button
             onClick={() => setView('week')}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              view === 'week' ? 'bg-[#3a3230] text-[#e6c097]' : 'text-[#9b8f83]'
+            className={`px-6 py-2 rounded-full font-['Manrope'] text-sm font-bold transition-all ${
+              view === 'week' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
             }`}
           >
             Неделя
@@ -106,10 +106,10 @@ export default function Events({ onOpenVenue }: Props) {
           <button
             key={t.key}
             onClick={() => setActiveType(t.key)}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 ${
+            className={`flex items-center gap-1.5 whitespace-nowrap px-6 py-2 rounded-full font-['Inter'] text-xs uppercase tracking-wider font-bold transition-all shrink-0 ${
               activeType === t.key
-                ? 'bg-[#e6c097] text-[#181210]'
-                : 'bg-[#2a2420] text-[#9b8f83] hover:text-[#d2c4b8]'
+                ? 'bg-[#cefc20] text-[#506500] shadow-[0_0_15px_rgba(206,252,32,0.3)]'
+                : 'bg-[#262626] text-[#ababab]'
             }`}
           >
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{t.icon}</span>
@@ -120,13 +120,13 @@ export default function Events({ onOpenVenue }: Props) {
 
       {loading ? (
         <div className="flex justify-center py-12">
-          <div className="animate-spin w-8 h-8 border-2 border-[#e6c097] border-t-transparent rounded-full" />
+          <div className="animate-spin w-8 h-8 border-2 border-[#cefc20] border-t-transparent rounded-full" />
         </div>
       ) : view === 'feed' ? (
         /* Feed view */
         <div className="space-y-3">
           {events.length === 0 && (
-            <p className="text-center text-[#9b8f83] py-8">Нет событий</p>
+            <p className="text-center text-[#ababab] py-8">Нет событий</p>
           )}
           {events.map(ev => (
             <EventCard
@@ -147,9 +147,9 @@ export default function Events({ onOpenVenue }: Props) {
             return (
               <div key={dow}>
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[#e6c097] font-semibold text-sm">{DOW_SHORT[dow]}</span>
-                  <span className="text-[#9b8f83] text-xs">{dayEvents.length} событий</span>
-                  <div className="flex-1 h-px bg-[#2a2420]" />
+                  <span className="text-[#cefc20] font-semibold text-sm">{DOW_SHORT[dow]}</span>
+                  <span className="text-[#ababab] text-xs">{dayEvents.length} событий</span>
+                  <div className="flex-1 h-px bg-[#262626]" />
                 </div>
                 <div className="space-y-2">
                   {dayEvents.map(ev => (
@@ -187,12 +187,12 @@ function EventCard({
   onOpenVenue?: (venueId: number) => void
 }) {
   const catIcon = CAT_ICONS[ev.category] || CAT_ICONS[ev.type] || 'event'
-  const catColor = CAT_COLORS[ev.category] || CAT_COLORS[ev.type] || '#9b8f83'
+  const catColor = CAT_COLORS[ev.category] || CAT_COLORS[ev.type] || '#ababab'
   const typeLabel = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч', regular: 'Постоянно' }[ev.type] || ''
 
   return (
     <div
-      className="glass-panel rounded-xl overflow-hidden transition-all"
+      className="bg-[#201f1f] rounded-xl overflow-hidden transition-all"
       style={{ borderLeft: `3px solid ${catColor}` }}
     >
       {/* Image */}
@@ -205,7 +205,7 @@ function EventCard({
             loading="lazy"
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#181210] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
           <div className="absolute bottom-2 left-3 flex gap-1.5">
             <span
               className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
@@ -228,7 +228,7 @@ function EventCard({
           </span>
           <div className="flex-1 min-w-0">
             <h3
-              className="text-[#e8ddd3] text-sm font-semibold leading-tight cursor-pointer"
+              className="text-white text-sm font-semibold leading-tight cursor-pointer"
               onClick={onToggle}
             >
               {ev.title}
@@ -238,25 +238,25 @@ function EventCard({
               {ev.venue_name && (
                 <button
                   onClick={() => ev.venue_id && onOpenVenue?.(ev.venue_id)}
-                  className="text-[#e6c097] text-xs font-medium hover:underline"
+                  className="text-[#cefc20] text-xs font-medium hover:underline"
                 >
                   {ev.venue_name}
                 </button>
               )}
               {ev.event_time && (
-                <span className="text-[#9b8f83] text-xs flex items-center gap-0.5">
+                <span className="text-[#ababab] text-xs flex items-center gap-0.5">
                   <span className="material-symbols-outlined" style={{ fontSize: 12 }}>schedule</span>
                   {ev.event_time}
                 </span>
               )}
               {ev.price && (
-                <span className="text-[#9b8f83] text-xs flex items-center gap-0.5">
+                <span className="text-[#ababab] text-xs flex items-center gap-0.5">
                   <span className="material-symbols-outlined" style={{ fontSize: 12 }}>payments</span>
                   {ev.price} {/^\d+$/.test(ev.price) ? '\u20bd' : ''}
                 </span>
               )}
               {ev.is_recurring === 1 && ev.day_of_week_name && (
-                <span className="text-[#9b8f83] text-xs flex items-center gap-0.5">
+                <span className="text-[#ababab] text-xs flex items-center gap-0.5">
                   <span className="material-symbols-outlined" style={{ fontSize: 12 }}>event_repeat</span>
                   {ev.day_of_week_name}
                 </span>
@@ -277,8 +277,8 @@ function EventCard({
 
         {/* Expanded description */}
         {expanded && ev.description && (
-          <div className="mt-2 pt-2 border-t border-[#2a2420]">
-            <p className="text-[#a89d93] text-xs leading-relaxed whitespace-pre-line">
+          <div className="mt-2 pt-2 border-t border-[#262626]">
+            <p className="text-[#ababab] text-xs leading-relaxed whitespace-pre-line">
               {ev.description}
             </p>
             {ev.source_url && (
@@ -286,7 +286,7 @@ function EventCard({
                 href={ev.source_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 mt-2 text-[#e6c097] text-xs opacity-70 hover:opacity-100"
+                className="inline-flex items-center gap-1 mt-2 text-[#cefc20] text-xs opacity-70 hover:opacity-100"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: 12 }}>open_in_new</span>
                 Источник

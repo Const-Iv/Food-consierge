@@ -154,23 +154,23 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Phone step ──
   if (step === 'phone') {
     return (
-      <div className="relative min-h-screen bg-[#181210] flex flex-col justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(43,23,0,0.6)_0%,transparent_70%)] pointer-events-none" />
+      <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
 
         <header className="absolute top-0 w-full flex justify-center items-center px-6 h-20">
-          <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#251e1c]/60 backdrop-blur-md">
-            <span className="material-symbols-outlined text-[#e6c097] text-xl">restaurant_menu</span>
-            <span className="font-['Noto_Serif'] text-lg font-bold text-[#ede0dc]">Food Concierge</span>
+          <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#131313]/60 backdrop-blur-md">
+            <span className="material-symbols-outlined text-[#cefc20] text-xl">restaurant_menu</span>
+            <span className="font-['Manrope'] text-lg font-bold text-white">Food Concierge</span>
           </div>
         </header>
 
         <main className="relative z-10 px-5 py-24 w-full max-w-sm mx-auto">
           <div className="glass-panel p-8 rounded-2xl shadow-2xl">
             <div className="space-y-4 mb-8 text-center">
-              <h2 className="font-['Noto_Serif'] text-3xl font-bold text-[#ede0dc] leading-tight">
+              <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">
                 Поможем быстро выбрать, где поесть.
               </h2>
-              <p className="text-[#9b8f83] text-base leading-relaxed">
+              <p className="text-[#ababab] text-base leading-relaxed">
                 Сохраним профиль — рекомендации станут точнее.
               </p>
             </div>
@@ -180,13 +180,13 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                 <button
                   onClick={handleRequestPhone}
                   disabled={phoneLoading}
-                  className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#5c2a0a] to-[#3b1a05] text-[#e6c097] font-bold text-lg shadow-lg active:scale-[0.98] transition-all disabled:opacity-50"
+                  className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#cefc20]/30 text-[#cefc20] font-bold text-lg shadow-lg active:scale-[0.98] transition-all disabled:opacity-50"
                 >
                   <div className="flex flex-col items-start text-left">
                     <span className="text-lg font-bold">
                       {phoneLoading ? 'Ожидание...' : 'Войти через Telegram'}
                     </span>
-                    <span className="text-xs font-normal text-[#e6c097]/60">Поделиться номером телефона</span>
+                    <span className="text-xs font-normal text-[#cefc20]/60">Поделиться номером телефона</span>
                   </div>
                   <span className="material-symbols-outlined text-3xl">smartphone</span>
                 </button>
@@ -198,12 +198,12 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                     value={manualPhone}
                     onChange={e => setManualPhone(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleManualPhone()}
-                    className="w-full py-4 px-5 rounded-xl bg-[#3b3331] border border-[#4f453c] outline-none text-[#ede0dc] text-lg placeholder:text-[#9b8f83] focus:border-[#e6c097]/40 transition-colors"
+                    className="w-full py-4 px-5 rounded-xl bg-[#262626] border border-[#262626] outline-none text-white text-lg placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors"
                   />
                   <button
                     onClick={handleManualPhone}
                     disabled={phoneLoading}
-                    className="w-full py-4 bg-[#e6c097] text-[#432b0e] rounded-xl font-bold disabled:opacity-50"
+                    className="w-full py-4 bg-[#cefc20] text-[#506500] rounded-full font-bold disabled:opacity-50"
                   >
                     {phoneLoading ? 'Сохраняю...' : 'Продолжить'}
                   </button>
@@ -212,18 +212,18 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
               <button
                 onClick={handleGuestSkip}
-                className="flex items-center justify-between p-5 rounded-xl border border-white/10 bg-white/5 text-[#ede0dc] font-bold text-lg active:scale-[0.98] transition-all"
+                className="flex items-center justify-between p-5 rounded-xl border border-white/10 bg-white/5 text-white font-bold text-lg active:scale-[0.98] transition-all"
               >
                 <div className="flex flex-col items-start text-left">
                   <span className="text-lg font-bold">Попробовать сейчас</span>
-                  <span className="text-xs font-normal text-[#9b8f83]">Без сохранения профиля</span>
+                  <span className="text-xs font-normal text-[#ababab]">Без сохранения профиля</span>
                 </div>
-                <span className="material-symbols-outlined text-3xl text-[#9b8f83]">arrow_forward</span>
+                <span className="material-symbols-outlined text-3xl text-[#ababab]">arrow_forward</span>
               </button>
             </div>
 
             {phoneError && (
-              <div className="mt-4 px-4 py-3 rounded-lg bg-[#832b1b]/40 border border-[#ffb4a5]/20 text-[#ffb4a5] text-sm">
+              <div className="mt-4 px-4 py-3 rounded-lg bg-red-900/30 border border-red-500/20 text-red-400 text-sm">
                 {phoneError}
               </div>
             )}
@@ -231,7 +231,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             {!showManual && (
               <button
                 onClick={() => setShowManual(true)}
-                className="w-full mt-4 text-sm text-[#9b8f83] hover:text-[#d2c4b8] transition-colors text-center"
+                className="w-full mt-4 text-sm text-[#ababab] hover:text-[#ababab] transition-colors text-center"
               >
                 Ввести номер вручную
               </button>
@@ -239,7 +239,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           </div>
 
           <div className="mt-6 flex justify-center gap-2">
-            <div className="w-8 h-1 bg-[#e6c097] rounded-full" />
+            <div className="w-8 h-1 bg-[#cefc20] rounded-full" />
             <div className="w-2 h-1 bg-white/20 rounded-full" />
             <div className="w-2 h-1 bg-white/20 rounded-full" />
             <div className="w-2 h-1 bg-white/20 rounded-full" />
@@ -252,19 +252,19 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Consents step ──
   if (step === 'consents') {
     return (
-      <div className="min-h-screen bg-[#181210] px-5 pt-12 pb-32">
+      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-32">
         <div className="mb-8">
           <div className="flex items-center gap-1.5 mb-4">
-            <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-            <div className="h-1 w-8 bg-[#e6c097] rounded-full" />
-            <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-            <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-            <span className="ml-2 text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold">Шаг 2 из 4</span>
+            <div className="h-1 w-5 bg-[#262626] rounded-full" />
+            <div className="h-1 w-8 bg-[#cefc20] rounded-full" />
+            <div className="h-1 w-5 bg-[#262626] rounded-full" />
+            <div className="h-1 w-5 bg-[#262626] rounded-full" />
+            <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">Шаг 2 из 4</span>
           </div>
-          <h2 className="font-['Noto_Serif'] text-3xl font-bold text-[#ede0dc] mb-2">
+          <h2 className="font-['Manrope'] text-3xl font-bold text-white mb-2">
             Ваши согласия
           </h2>
-          <p className="text-[#9b8f83] text-sm">Ваша безопасность — наш приоритет.</p>
+          <p className="text-[#ababab] text-sm">Ваша безопасность — наш приоритет.</p>
         </div>
 
         <div className="space-y-3 mb-8">
@@ -278,19 +278,19 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               key={label}
               onClick={() => set(!val)}
               className={`flex items-start gap-4 p-4 rounded-xl cursor-pointer transition-colors ${
-                val ? 'bg-[#2b1700]/60 border border-[#e6c097]/20' : 'bg-[#251e1c]'
+                val ? 'bg-[#cefc20]/10 border border-[#cefc20]/20' : 'bg-[#262626]'
               }`}
             >
               <div
                 className={`mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                  val ? 'bg-[#e6c097] border-[#e6c097]' : 'border-[#4f453c]'
+                  val ? 'bg-[#cefc20] border-[#cefc20]' : 'border-[#262626]'
                 }`}
               >
-                {val && <span className="material-symbols-outlined text-[#432b0e] text-sm ms-fill">check</span>}
+                {val && <span className="material-symbols-outlined text-[#506500] text-sm ms-fill">check</span>}
               </div>
-              <span className="text-sm text-[#d2c4b8] leading-snug">
+              <span className="text-sm text-[#ababab] leading-snug">
                 {label}
-                {required && <span className="text-[#ffb4a5] ml-1">*</span>}
+                {required && <span className="text-red-400 ml-1">*</span>}
               </span>
             </div>
           ))}
@@ -299,7 +299,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         <button
           onClick={handleConsents}
           disabled={!consentTerms || !consentData || consentSaving}
-          className="w-full py-5 bg-[#e6c097] text-[#432b0e] rounded-xl font-bold text-lg shadow-[0_8px_32px_rgba(230,192,151,0.15)] active:scale-[0.98] transition-all disabled:opacity-40"
+          className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-40"
         >
           {consentSaving ? 'Сохраняю...' : 'Продолжить'}
         </button>
@@ -314,21 +314,21 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     }
 
     return (
-      <div className="min-h-screen bg-[#181210] px-5 pt-12 pb-40">
+      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
         <div className="flex items-center gap-1.5 mb-8">
-          <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-          <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-          <div className="h-1 w-8 bg-[#e6c097] rounded-full" />
-          <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-          <span className="ml-2 text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold">Шаг 3 из 4</span>
+          <div className="h-1 w-5 bg-[#262626] rounded-full" />
+          <div className="h-1 w-5 bg-[#262626] rounded-full" />
+          <div className="h-1 w-8 bg-[#cefc20] rounded-full" />
+          <div className="h-1 w-5 bg-[#262626] rounded-full" />
+          <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">Шаг 3 из 4</span>
         </div>
 
         <section className="mb-8">
-          <p className="text-[10px] uppercase tracking-widest text-[#e6c097] mb-2">Ваши предпочтения</p>
-          <h1 className="font-['Noto_Serif'] text-3xl text-[#ede0dc] font-bold leading-tight mb-3">
+          <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Ваши предпочтения</p>
+          <h1 className="font-['Manrope'] text-3xl text-white font-bold leading-tight mb-3">
             Что вы хотите,<br />чтобы я запомнил?
           </h1>
-          <p className="text-[#9b8f83] text-sm leading-relaxed">
+          <p className="text-[#ababab] text-sm leading-relaxed">
             Расскажите своими словами — я разберусь.
           </p>
         </section>
@@ -339,17 +339,17 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             onChange={e => setAiInput(e.target.value)}
             placeholder="Я вегетарианец, люблю японскую кухню. Не ем острое. Работаю в центре города..."
             rows={5}
-            className="w-full py-4 px-4 rounded-xl bg-[#251e1c] border border-[#4f453c]/50 outline-none text-[#ede0dc] placeholder:text-[#9b8f83] focus:border-[#e6c097]/40 transition-colors resize-none leading-relaxed"
+            className="w-full py-4 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors resize-none leading-relaxed"
           />
 
           <div>
-            <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold mb-3">Быстро добавить</p>
+            <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Быстро добавить</p>
             <div className="flex flex-wrap gap-2">
               {AI_SUGGESTION_TAGS.map(tag => (
                 <button
                   key={tag}
                   onClick={() => addTag(tag)}
-                  className="px-3 py-1.5 rounded-lg bg-[#251e1c] border border-[#4f453c]/50 text-[#d2c4b8] text-sm hover:border-[#e6c097]/40 hover:text-[#e6c097] active:scale-95 transition-all"
+                  className="px-3 py-1.5 rounded-lg bg-[#262626] border border-transparent text-[#ababab] text-sm hover:border-[#cefc20]/30 hover:text-[#cefc20] active:scale-95 transition-all"
                 >
                   + {tag}
                 </button>
@@ -358,22 +358,22 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           </div>
         </div>
 
-        <div className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#181210] via-[#181210]/95 to-transparent flex flex-col gap-3">
+        <div className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent flex flex-col gap-3">
           <button
             onClick={() => handleAiInputSubmit(false)}
             disabled={parsing}
-            className="w-full py-5 bg-[#e6c097] text-[#432b0e] rounded-xl font-bold text-lg shadow-[0_8px_32px_rgba(230,192,151,0.15)] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {parsing ? (
               <>
-                <div className="animate-spin w-5 h-5 border-2 border-[#432b0e] border-t-transparent rounded-full" />
+                <div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" />
                 Запоминаю...
               </>
             ) : 'Продолжить'}
           </button>
           <button
             onClick={() => handleAiInputSubmit(true)}
-            className="w-full py-2 text-[#9b8f83] font-medium text-sm hover:text-[#d2c4b8] transition-colors"
+            className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#ababab] transition-colors"
           >
             Пропустить
           </button>
@@ -384,22 +384,22 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
   // ── Profile Review step ──
   return (
-    <div className="min-h-screen bg-[#181210] px-5 pt-12 pb-40">
+    <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
       <div className="flex items-center gap-1.5 mb-8">
-        <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-        <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-        <div className="h-1 w-5 bg-[#4f453c] rounded-full" />
-        <div className="h-1 w-8 bg-[#e6c097] rounded-full" />
-        <span className="ml-2 text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold">Шаг 4 из 4</span>
+        <div className="h-1 w-5 bg-[#262626] rounded-full" />
+        <div className="h-1 w-5 bg-[#262626] rounded-full" />
+        <div className="h-1 w-5 bg-[#262626] rounded-full" />
+        <div className="h-1 w-8 bg-[#cefc20] rounded-full" />
+        <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">Шаг 4 из 4</span>
       </div>
 
       <section className="mb-8">
-        <p className="text-[10px] uppercase tracking-widest text-[#e6c097] mb-2">Готово</p>
-        <h1 className="font-['Noto_Serif'] text-3xl text-[#ede0dc] font-bold leading-tight mb-3">
+        <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Готово</p>
+        <h1 className="font-['Manrope'] text-3xl text-white font-bold leading-tight mb-3">
           Вот что я<br />запомнил о вас
         </h1>
         {!parsedProfile && (
-          <p className="text-[#9b8f83] text-sm leading-relaxed">
+          <p className="text-[#ababab] text-sm leading-relaxed">
             Профиль пустой — можно заполнить позже в разделе «Профиль».
           </p>
         )}
@@ -408,38 +408,38 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
       {parsedProfile && (
         <div className="space-y-4 mb-8">
           {parsedProfile.restrictions.length > 0 && (
-            <div className="bg-[#251e1c] rounded-xl p-4">
-              <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold mb-3">Ограничения</p>
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Ограничения</p>
               <div className="flex flex-wrap gap-2">
                 {parsedProfile.restrictions.map(r => (
-                  <span key={r} className="px-3 py-1.5 rounded-lg bg-[#832b1b]/30 border border-[#ffb4a5]/20 text-[#ffb4a5] text-sm">{r}</span>
+                  <span key={r} className="px-3 py-1.5 rounded-lg bg-red-900/20 border border-red-500/20 text-red-400 text-sm">{r}</span>
                 ))}
               </div>
             </div>
           )}
           {parsedProfile.cuisines.length > 0 && (
-            <div className="bg-[#251e1c] rounded-xl p-4">
-              <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold mb-3">Предпочтения кухни</p>
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Предпочтения кухни</p>
               <div className="flex flex-wrap gap-2">
                 {parsedProfile.cuisines.map(c => (
-                  <span key={c} className="px-3 py-1.5 rounded-lg bg-[#2b1700]/60 border border-[#e6c097]/30 text-[#e6c097] text-sm">{c}</span>
+                  <span key={c} className="px-3 py-1.5 rounded-lg bg-[#cefc20]/10 border border-[#cefc20]/30 text-[#cefc20] text-sm">{c}</span>
                 ))}
               </div>
             </div>
           )}
           {(parsedProfile.home_address || parsedProfile.work_address) && (
-            <div className="bg-[#251e1c] rounded-xl p-4">
-              <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold mb-3">Адреса</p>
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Адреса</p>
               <div className="space-y-2">
                 {parsedProfile.home_address && (
-                  <div className="flex items-center gap-2 text-sm text-[#d2c4b8]">
-                    <span className="material-symbols-outlined text-[#e6c097] text-base">home</span>
+                  <div className="flex items-center gap-2 text-sm text-[#ababab]">
+                    <span className="material-symbols-outlined text-[#cefc20] text-base">home</span>
                     {parsedProfile.home_address}
                   </div>
                 )}
                 {parsedProfile.work_address && (
-                  <div className="flex items-center gap-2 text-sm text-[#d2c4b8]">
-                    <span className="material-symbols-outlined text-[#e6c097] text-base">work</span>
+                  <div className="flex items-center gap-2 text-sm text-[#ababab]">
+                    <span className="material-symbols-outlined text-[#cefc20] text-base">work</span>
                     {parsedProfile.work_address}
                   </div>
                 )}
@@ -447,11 +447,11 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             </div>
           )}
           {parsedProfile.trusted_venues.length > 0 && (
-            <div className="bg-[#251e1c] rounded-xl p-4">
-              <p className="text-[10px] uppercase tracking-widest text-[#9b8f83] font-semibold mb-3">Любимые места</p>
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Любимые места</p>
               <div className="flex flex-wrap gap-2">
                 {parsedProfile.trusted_venues.map(v => (
-                  <span key={v} className="px-3 py-1.5 rounded-lg bg-[#251e1c] border border-[#4f453c]/50 text-[#d2c4b8] text-sm">{v}</span>
+                  <span key={v} className="px-3 py-1.5 rounded-lg bg-[#262626] border border-transparent text-[#ababab] text-sm">{v}</span>
                 ))}
               </div>
             </div>
@@ -459,17 +459,17 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         </div>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#181210] via-[#181210]/95 to-transparent flex flex-col gap-3">
+      <div className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent flex flex-col gap-3">
         <button
           onClick={handleProfileComplete}
           disabled={profileSaving}
-          className="w-full py-5 bg-[#e6c097] text-[#432b0e] rounded-xl font-bold text-lg shadow-[0_8px_32px_rgba(230,192,151,0.15)] active:scale-[0.98] transition-all disabled:opacity-50"
+          className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-50"
         >
           {profileSaving ? 'Сохраняю...' : 'Отлично!'}
         </button>
         <button
           onClick={() => setStep('ai-input')}
-          className="w-full py-2 text-[#9b8f83] font-medium text-sm hover:text-[#d2c4b8] transition-colors"
+          className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#ababab] transition-colors"
         >
           Изменить
         </button>
