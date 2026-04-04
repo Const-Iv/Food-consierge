@@ -31,9 +31,21 @@ jobs:
                 R=6371; dl=math.radians(la2-la1); dn=math.radians(lo2-lo1)
                 a=math.sin(dl/2)**2+math.cos(math.radians(la1))*math.cos(math.radians(la2))*math.sin(dn/2)**2
                 return R*2*math.asin(math.sqrt(a))
-            import httpx, asyncio, time, re
             dbpath='/root/food-concierge/data/food_concierge.db'
             conn=sqlite3.connect(dbpath); conn.row_factory=sqlite3.Row; cur=conn.cursor()
+            # Manual coordinate fixes for venues Nominatim can't find
+            fixes = {
+                12: (58.5998, 49.6507),   # Царское Село — Герцена 78
+                28: (58.5798, 49.6506),   # Окрошка — ТЦ Лето
+                50: (58.6161, 49.6838),   # Zажигалка — БЦ Кристалл, Профсоюзная 1
+                65: (58.5798, 49.6506),   # Шаулинь — ТЦ Лето
+                93: (58.6007, 49.5717),   # Блин Да Мёд — ЖК Метроград, Краснополянская 12
+            }
+            for vid,(lat,lon) in fixes.items():
+                cur.execute('UPDATE venues SET lat=?,lon=?,is_active=1 WHERE id=?',(lat,lon,vid))
+                print(f'MANUAL FIX [{vid}] -> {lat},{lon} (rows={cur.rowcount})')
+            conn.commit()
+            print(f'Manual fixes applied: {len(fixes)}')
             # Find all with bad coords (>15km from Kirov)
             cur.execute('SELECT id,name,address,lat,lon FROM venues WHERE is_active=1')
             to_fix=[]
