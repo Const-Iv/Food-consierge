@@ -353,7 +353,7 @@ async def run_recommendation(
     except Exception as _e:
         logger.warning(f"Wiki meta preload failed: {_e}")
 
-    # 4. Rank
+    # 4. Rank (first pass — keyword matching)
     scored = rank_venues(
         venues=all_venues,
         user_lat=lat, user_lon=lon,
@@ -363,6 +363,31 @@ async def run_recommendation(
         affinities=affinities,
         weights=scenario_weights,
     )
+
+    # 4b. AI query expansion — if keyword matching is weak, ask Claude for synonyms
+    # Trigger: top-3 passed venues have 0 matched dishes (keywords missed entirely)
+    passed_top3 = [sv for sv in scored if sv.rejection_reason is None][:3]
+    weak_matches = sum(1 for sv in passed_top3 if not sv.matched_dishes)
+    if weak_matches >= 2 and query.strip():
+        try:
+            from bot.services.query_expander import expand_query
+            expansions = await expand_query(query)
+            if expansions:
+                # Build expanded query: original + AI synonyms
+                expanded = query + " " + " ".join(expansions)
+                logger.info(f"AI expansion: '{query}' -> '{expanded}'")
+                context_flags["ai_expanded"] = True
+                scored = rank_venues(
+                    venues=all_venues,
+                    user_lat=lat, user_lon=lon,
+                    user=user,
+                    query=expanded,
+                    context_flags=context_flags,
+                    affinities=affinities,
+                    weights=scenario_weights,
+                )
+        except Exception as _e:
+            logger.warning(f"AI query expansion skipped: {_e}")
 
     # Hard filter by service format (delivery/takeaway/dine_in)
     if resolved_service_mode:
