@@ -304,7 +304,8 @@ def get_occasion_score(venue: dict[str, Any], occasion: str) -> float:
         return 0.0
     tags = _parse_tags(venue)
     name, desc = _text_fields(venue)
-    inferred = _clamp(scorer(venue, tags, name, desc))
+    raw_inferred = scorer(venue, tags, name, desc)
+    inferred = _clamp(raw_inferred)
 
     # Layer 2: review-mined occasion scores (from mine_reviews_occasions.py)
     review_score = 0.0
@@ -317,12 +318,17 @@ def get_occasion_score(venue: dict[str, Any], occasion: str) -> float:
         except (json.JSONDecodeError, TypeError, ValueError):
             pass
 
+    # If Layer 3 gave a PENALTY (raw < 0), venue is clearly unsuitable —
+    # don't let review noise override it (e.g. шашлычная with "уютно" reviews)
+    if raw_inferred < -0.1:
+        return _clamp(raw_inferred * 0.5 + review_score * 0.2)
+
     if review_score > 0 and inferred > 0:
         # Both signals: blend 60% inferred + 40% review
         return _clamp(0.6 * inferred + 0.4 * review_score)
     elif review_score > 0:
-        # Only review data (no venue tags) — trust reviews
-        return _clamp(review_score)
+        # Only review data (no venue tags) — trust reviews but cap at 0.5
+        return _clamp(min(review_score, 0.5))
     else:
         # Only inferred (no reviews) — use as-is
         return inferred
