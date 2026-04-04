@@ -2,10 +2,9 @@ import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 
 const HINT_CHIPS = [
-  { icon: 'restaurant', label: 'Любимые вкусы' },
-  { icon: 'block', label: 'Ограничения' },
-  { icon: 'location_on', label: 'Локации' },
-  { icon: 'schedule', label: 'Режим дня' },
+  { icon: 'favorite', label: 'Любимые вкусы' },
+  { icon: 'warning', label: 'Ограничения' },
+  { icon: 'work', label: 'Локации' },
 ]
 
 function parsePreferences(text) {
@@ -102,7 +101,7 @@ export default function PreferencesInput() {
           Что вы хотите, чтобы я про вас запомнил?
         </h2>
         <p className="text-on-surface-variant text-sm leading-relaxed mb-6">
-          Напишите свободно — я пойму и структурирую
+          Напишите в свободной форме: аллергии, пожелания, любимые заведения, адрес дома или работы и всё, что важно учитывать.
         </p>
 
         {/* Textarea */}
@@ -132,13 +131,19 @@ export default function PreferencesInput() {
         {/* Spacer */}
         <div className="flex-1 min-h-8" />
 
+        {/* Decorative gradient placeholder */}
+        <div className="my-6 h-32 rounded-[1rem] bg-gradient-to-br from-primary-fixed/20 to-secondary-fixed/20 flex items-center justify-center">
+          <span className="material-symbols-outlined text-[48px] text-on-surface/10">restaurant</span>
+        </div>
+
         {/* CTA button */}
         <button
           onClick={handleSave}
           disabled={!text.trim()}
-          className="w-full py-4 rounded-full bg-gradient-to-r from-primary to-primary-container text-on-primary font-semibold text-base shadow-md active:scale-95 transition-transform disabled:opacity-40"
+          className="w-full py-4 rounded-full bg-gradient-to-r from-primary to-primary-container text-on-primary font-semibold text-base shadow-md active:scale-95 transition-transform disabled:opacity-40 inline-flex items-center justify-center gap-2"
         >
           Сохранить и продолжить
+          <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
         </button>
       </main>
     </div>

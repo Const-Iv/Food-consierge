@@ -9,6 +9,7 @@ const CONSENT_ITEMS = [
     tagColor: 'text-error',
     required: true,
     defaultChecked: true,
+    desc: 'Мы используем их, чтобы сделать ваш опыт лучше и безопаснее.',
   },
   {
     id: 'personal_data',
@@ -17,6 +18,7 @@ const CONSENT_ITEMS = [
     tagColor: 'text-error',
     required: true,
     defaultChecked: true,
+    desc: 'Что мы сохраняем: аллергии, пожелания, любимые заведения и то, что вы решили рассказать.',
   },
   {
     id: 'preferences',
@@ -25,6 +27,7 @@ const CONSENT_ITEMS = [
     tagColor: 'text-secondary',
     required: false,
     defaultChecked: true,
+    desc: 'Это позволит подбирать точнее.',
   },
   {
     id: 'notifications',
@@ -33,6 +36,7 @@ const CONSENT_ITEMS = [
     tagColor: 'text-on-surface-variant',
     required: false,
     defaultChecked: false,
+    desc: 'Необязательно, но полезно.',
   },
 ]
 
@@ -105,6 +109,11 @@ export default function Consents() {
                 <span className={`text-xs mt-0.5 block ${item.tagColor}`}>
                   {item.tag}
                 </span>
+                {item.desc && (
+                  <span className="text-xs text-on-surface-variant mt-1 block">
+                    {item.desc}
+                  </span>
+                )}
               </div>
             </button>
           ))}

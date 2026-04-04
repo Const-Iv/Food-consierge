@@ -11,6 +11,12 @@ export default function Results() {
   const [cards, setCards] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [saveDismissed, setSaveDismissed] = useState(false)
+
+  const showSaveBanner =
+    !localStorage.getItem('fc_onboarded') &&
+    !localStorage.getItem('fc_save_dismissed') &&
+    !saveDismissed
 
   useEffect(() => {
     async function fetch() {
@@ -258,6 +264,35 @@ export default function Results() {
                 </div>
               </article>
             ))}
+          </div>
+        )}
+
+        {/* Save Settings CTA */}
+        {!loading && !error && cards.length > 0 && showSaveBanner && (
+          <div className="mt-8 bg-gradient-to-r from-primary-fixed to-secondary-fixed rounded-[1rem] p-6 shadow-[0_4px_24px_rgba(29,29,3,0.08)]">
+            <h3 className="font-headline text-xl font-bold text-on-primary-fixed mb-1">
+              Сохранить настройки?
+            </h3>
+            <p className="text-on-primary-fixed/70 text-sm mb-4">
+              Рекомендации станут точнее
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => navigate('/onboarding/save')}
+                className="flex-1 py-3 bg-primary text-on-primary font-bold rounded-full text-sm active:scale-95 transition-all"
+              >
+                Сохранить
+              </button>
+              <button
+                onClick={() => {
+                  localStorage.setItem('fc_save_dismissed', 'true')
+                  setSaveDismissed(true)
+                }}
+                className="flex-1 py-3 border-2 border-on-primary-fixed/30 text-on-primary-fixed font-bold rounded-full text-sm active:scale-95 transition-all"
+              >
+                Позже
+              </button>
+            </div>
           </div>
         )}
       </main>
