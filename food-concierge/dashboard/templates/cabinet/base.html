@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Кабинет — Food Concierge{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gray-50">
+
+{% if user %}
+{# ── Sidebar layout ────────────────────────────────────────── #}
+<div class="flex min-h-screen">
+
+  {# Sidebar #}
+  <aside class="w-64 bg-white border-r border-gray-200 flex flex-col shrink-0">
+
+    {# Logo #}
+    <div class="h-14 flex items-center px-5 border-b border-gray-100">
+      <a href="/cabinet/my-venues" class="text-lg font-bold text-indigo-600 tracking-tight">
+        Food Concierge
+      </a>
+    </div>
+
+    {# Venue switcher #}
+    {% if venues %}
+    <div class="px-4 py-3 border-b border-gray-100">
+      <p class="text-xs font-semibold text-gray-400 uppercase mb-2">Заведение</p>
+      {% if venues | length == 1 %}
+        <div class="text-sm font-medium text-gray-800 truncate">{{ venues[0].name }}</div>
+        <div class="text-xs text-gray-400 truncate">{{ venues[0].address or '' }}</div>
+      {% else %}
+        <select
+          onchange="if(this.value) window.location='/cabinet/venues/'+this.value+'/card'"
+          class="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+        >
+          {% for v in venues %}
+          <option value="{{ v.id }}" {{ 'selected' if v.id == current_venue_id else '' }}>
+            {{ v.name }}
+          </option>
+          {% endfor %}
+        </select>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {# Navigation #}
+    <nav class="flex-1 px-3 py-4 space-y-0.5">
+      {% set nav_items = [
+        ('my_venues',   '/cabinet/my-venues',                            'Мои заведения'),
+        ('card',        '/cabinet/venues/' ~ (current_venue_id or 0) ~ '/card',    'Карточка'),
+        ('menu',        '/cabinet/venues/' ~ (current_venue_id or 0) ~ '/menu',    'Меню'),
+        ('events',      '/cabinet/venues/' ~ (current_venue_id or 0) ~ '/events',  'События'),
+        ('integrations','/cabinet/venues/' ~ (current_venue_id or 0) ~ '/integrations', 'Интеграции'),
+        ('stats',       '/cabinet/venues/' ~ (current_venue_id or 0) ~ '/stats',   'Статистика'),
+      ] %}
+
+      {# Always show "Мои заведения" #}
+      <a href="{{ nav_items[0][1] }}"
+         class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors
+                {{ 'bg-indigo-50 text-indigo-700 font-semibold' if page == nav_items[0][0]
+                   else 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+        </svg>
+        {{ nav_items[0][2] }}
+      </a>
+
+      {% if current_venue_id %}
+        {% for key, href, label in nav_items[1:] %}
+        <a href="{{ href }}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors
+                  {{ 'bg-indigo-50 text-indigo-700 font-semibold' if page == key
+                     else 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
+          <svg class="w-4 h-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          {{ label }}
+        </a>
+        {% endfor %}
+      {% else %}
+        <p class="px-3 py-2 text-xs text-gray-400 italic">Выберите заведение</p>
+      {% endif %}
+    </nav>
+
+    {# Add venue link #}
+    <div class="px-3 pb-2 border-t border-gray-100 pt-2">
+      <a href="/cabinet/verify-venue"
+         class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-indigo-600
+                hover:bg-indigo-50 transition-colors {{ 'bg-indigo-50 font-semibold' if page == 'verify' else '' }}">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+        Добавить заведение
+      </a>
+    </div>
+
+    {# User footer #}
+    <div class="px-4 py-3 border-t border-gray-100 flex items-center justify-between">
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-gray-700 truncate">{{ user.get('email', '') }}</p>
+        <p class="text-xs text-gray-400">{{ user.get('role', '') }}</p>
+      </div>
+      <a href="/cabinet/logout"
+         class="ml-2 text-xs text-gray-400 hover:text-red-500 transition-colors whitespace-nowrap">
+        Выйти
+      </a>
+    </div>
+
+  </aside>
+
+  {# Main content #}
+  <main class="flex-1 overflow-auto">
+    <div class="max-w-5xl mx-auto px-6 py-8">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+</div>
+{% else %}
+{# ── No-sidebar layout (login / register) ────────────────── #}
+<div class="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+  {% block content %}{% endblock %}
+</div>
+{% endif %}
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

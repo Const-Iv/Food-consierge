@@ -23,6 +23,7 @@ from bot.db.database import init_db  # noqa: E402
 
 from dashboard.routes import metrics, review, menu, api, inspector, venues, dishes, audit, flags, readiness  # noqa: E402
 from dashboard.routes import cabinet_auth  # noqa: E402
+from dashboard.routes.cabinet import router as cabinet_router  # noqa: E402
 
 
 @asynccontextmanager
@@ -59,6 +60,12 @@ app.include_router(audit.router)
 app.include_router(flags.router)
 app.include_router(readiness.router)
 app.include_router(cabinet_auth.router)
+app.include_router(cabinet_router)
+
+# Mount uploads directory
+os.makedirs(config.UPLOAD_DIR, exist_ok=True)
+from starlette.staticfiles import StaticFiles as _StaticFiles  # noqa: E402
+app.mount("/uploads", _StaticFiles(directory=config.UPLOAD_DIR), name="uploads")
 
 
 @app.exception_handler(Exception)
