@@ -113,6 +113,10 @@ export default function ConciergeRequest() {
         </button>
       </header>
 
+      <div className="flex items-center justify-center gap-2 px-6 pt-2">
+        <span className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Шаг 10 • Запрос</span>
+      </div>
+
       <main className="px-6 pt-6 max-w-md mx-auto space-y-6">
         {/* Headline */}
         <h2 className="text-3xl font-bold text-on-background font-headline">Что нужно сейчас?</h2>
@@ -130,16 +134,20 @@ export default function ConciergeRequest() {
               className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium bg-primary text-on-primary active:scale-95 transition-all disabled:opacity-60"
             >
               <span className="material-symbols-outlined text-[18px]">my_location</span>
-              {geoStatus === 'loading' ? 'Ищу...' : geoStatus === 'done' ? 'Определено' : 'Определить'}
+              {geoStatus === 'loading' ? 'Ищу...' : geoStatus === 'done' ? 'Определено' : 'Определить по GPS'}
             </button>
 
-            {savedLocations.map((loc, i) => (
+            {[
+              { label: 'Дом', icon: 'home', saved: savedLocations.find(l => (l.name || l.label || '').toLowerCase() === 'дом') },
+              { label: 'Работа', icon: 'work', saved: savedLocations.find(l => (l.name || l.label || '').toLowerCase() === 'работа') },
+            ].map(({ label, icon, saved }) => (
               <button
-                key={i}
-                onClick={() => handleLocationPill(loc)}
-                className="px-4 py-2 rounded-full text-sm font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-highest active:scale-95 transition-all"
+                key={label}
+                onClick={() => saved ? handleLocationPill(saved) : setLocationText(label)}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-highest active:scale-95 transition-all"
               >
-                {loc.name || loc.label || `Место ${i + 1}`}
+                <span className="material-symbols-outlined text-[18px]">{icon}</span>
+                {label}
               </button>
             ))}
           </div>

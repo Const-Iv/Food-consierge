@@ -71,7 +71,7 @@ export default function ProfileConfirmation() {
           Вот что я запомнил о вас
         </h2>
         <p className="text-on-surface-variant text-sm leading-relaxed mb-8">
-          Проверьте, всё ли верно
+          Проверьте ваши предпочтения, чтобы рекомендации были максимально точными.
         </p>
 
         {/* Sections */}
@@ -100,25 +100,32 @@ export default function ProfileConfirmation() {
             placeholder="Не указано"
           />
 
-          <ChipSection
-            title="Любимые места"
-            icon="verified"
-            items={parsed.favorites}
-            colorClass="bg-secondary-container text-on-secondary-container"
-            placeholder="Не указано"
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <ChipSection
+              title="Любимые места"
+              icon="verified"
+              items={parsed.favorites}
+              colorClass="bg-secondary-container text-on-secondary-container"
+              placeholder="Не указано"
+            />
 
-          <ChipSection
-            title="Нелюбимые места"
-            icon="cancel"
-            items={parsed.dislikes}
-            colorClass="bg-error-container text-on-error-container"
-            placeholder="Не указано"
-          />
+            <ChipSection
+              title="Нелюбимые места"
+              icon="cancel"
+              items={parsed.dislikes}
+              colorClass="bg-error-container text-on-error-container"
+              placeholder="Не указано"
+            />
+          </div>
         </div>
 
         {/* Spacer */}
         <div className="flex-1 min-h-8" />
+
+        {/* Decorative gradient placeholder */}
+        <div className="my-6 h-32 rounded-[1rem] bg-gradient-to-br from-primary-fixed/20 to-secondary-fixed/20 flex items-center justify-center">
+          <span className="material-symbols-outlined text-[48px] text-on-surface/10">restaurant</span>
+        </div>
 
         {/* Buttons */}
         <div className="flex flex-col gap-3">
@@ -130,7 +137,7 @@ export default function ProfileConfirmation() {
           </button>
           <button
             onClick={() => navigate('/onboarding/preferences')}
-            className="w-full py-3 text-primary font-medium text-sm hover:opacity-80 transition-opacity active:scale-95"
+            className="w-full py-3 text-primary font-medium text-sm uppercase tracking-widest hover:opacity-80 transition-opacity active:scale-95"
           >
             Отредактировать
           </button>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 
 const timeOptions = [
   { key: '45min', icon: 'timer', label: '45 мин', sub: 'Быстрый перекус' },
@@ -8,12 +8,25 @@ const timeOptions = [
 
 export default function TimeSelection() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const quickFlow = location.state?.quickFlow
   const [selected, setSelected] = useState(null)
 
   const handleContinue = () => {
     if (!selected) return
     localStorage.setItem('fc_time_preference', selected)
-    navigate('/onboarding/save')
+
+    if (quickFlow) {
+      const queryText = localStorage.getItem('fc_pending_query') || 'посоветуй что поесть'
+      let lat = 58.6035, lon = 49.6668
+      try {
+        const loc = JSON.parse(localStorage.getItem('fc_location'))
+        if (loc?.lat && loc?.lon) { lat = loc.lat; lon = loc.lon }
+      } catch {}
+      navigate('/results', { state: { query: queryText, lat, lon } })
+    } else {
+      navigate('/onboarding/save')
+    }
   }
 
   return (

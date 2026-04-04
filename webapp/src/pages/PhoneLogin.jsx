@@ -78,20 +78,30 @@ export default function PhoneLogin() {
     <div className="min-h-screen bg-surface flex flex-col">
       {/* Header */}
       <header className="flex justify-between items-center w-full px-6 py-4">
-        <div className="w-10" />
-        <h1 className="font-headline font-bold text-xl text-primary">Тур-де-Кафе</h1>
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate(-1)}
           className="p-2 hover:bg-surface-container rounded-full transition-colors active:scale-95"
         >
-          <span className="material-symbols-outlined text-on-surface-variant">close</span>
+          <span className="material-symbols-outlined text-on-surface-variant">arrow_back</span>
         </button>
+        <h1 className="font-headline font-bold text-xl text-primary">Тур-де-Кафе</h1>
+        <div className="w-10" />
       </header>
 
       <main className="flex-1 px-6 pt-8 max-w-md mx-auto w-full">
-        <h2 className="font-headline text-2xl font-bold text-on-background mb-8">
+        {/* Logo placeholder */}
+        <div className="flex justify-center mb-6">
+          <div className="w-16 h-16 rounded-full bg-primary-container flex items-center justify-center">
+            <span className="material-symbols-outlined text-on-primary-container text-3xl">local_cafe</span>
+          </div>
+        </div>
+
+        <h2 className="font-headline text-2xl font-bold text-on-background mb-2 text-center">
           Войти по номеру телефона
         </h2>
+        <p className="text-on-surface-variant text-sm text-center mb-8">
+          Сохраним ваши настройки и будем подбирать точнее на следующих запросах
+        </p>
 
         {/* Phone input */}
         <div className="mb-6">
@@ -167,9 +177,10 @@ export default function PhoneLogin() {
             <button
               onClick={handleContinue}
               disabled={!isCodeComplete}
-              className="w-full py-3.5 rounded-full bg-gradient-to-r from-primary to-primary-container text-on-primary font-semibold text-base transition-all active:scale-95 disabled:opacity-40 disabled:active:scale-100"
+              className="w-full py-3.5 rounded-full bg-gradient-to-r from-primary to-primary-container text-on-primary font-semibold text-base transition-all active:scale-95 disabled:opacity-40 disabled:active:scale-100 flex items-center justify-center gap-2"
             >
               Продолжить
+              <span className="material-symbols-outlined text-xl">arrow_forward</span>
             </button>
           </div>
         )}
@@ -177,8 +188,8 @@ export default function PhoneLogin() {
 
       {/* Footer */}
       <div className="px-6 py-6 text-center">
-        <p className="text-on-surface-variant text-xs leading-relaxed">
-          Нажимая &laquo;Продолжить&raquo;, вы принимаете условия использования
+        <p className="text-on-surface-variant text-xs leading-relaxed uppercase tracking-widest">
+          Ваша приватность — наш приоритет
         </p>
       </div>
     </div>

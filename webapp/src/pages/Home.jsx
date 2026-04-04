@@ -49,11 +49,26 @@ export default function Home() {
       .finally(() => setLoading(false))
   }, [])
 
+  function navigateWithFlow(queryText) {
+    localStorage.setItem('fc_pending_query', queryText)
+    const hasGeo = !!localStorage.getItem('fc_location')
+    const hasTime = !!localStorage.getItem('fc_time_preference')
+
+    if (!hasGeo) {
+      navigate('/onboarding/geo', { state: { quickFlow: true } })
+    } else if (!hasTime) {
+      navigate('/onboarding/time', { state: { quickFlow: true } })
+    } else {
+      const savedLoc = getSavedLocation()
+      navigate('/results', { state: { query: queryText, lat: savedLoc?.lat ?? DEFAULT_LAT, lon: savedLoc?.lon ?? DEFAULT_LON } })
+    }
+  }
+
   function handleSubmit(e) {
     e?.preventDefault()
     const text = query.trim()
     if (!text) return
-    navigate('/results', { state: { query: text, lat, lon } })
+    navigateWithFlow(text)
   }
 
   function handleGeolocate() {
@@ -151,7 +166,7 @@ export default function Home() {
             {quickScenarios.map((label) => (
               <button
                 key={label}
-                onClick={() => navigate('/results', { state: { query: label, lat, lon } })}
+                onClick={() => navigateWithFlow(label)}
                 className="px-4 py-2 rounded-full text-sm font-medium transition-all active:scale-95 bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
               >
                 {label}

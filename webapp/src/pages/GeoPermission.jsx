@@ -1,9 +1,11 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useState } from 'react'
 import BottomNav from '../components/BottomNav'
 
 export default function GeoPermission() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const quickFlow = location.state?.quickFlow
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
@@ -24,7 +26,7 @@ export default function GeoPermission() {
         }
         localStorage.setItem('fc_location', JSON.stringify(coords))
         setLoading(false)
-        navigate('/onboarding/time')
+        navigate('/onboarding/time', quickFlow ? { state: { quickFlow: true } } : undefined)
       },
       (err) => {
         setLoading(false)
@@ -91,7 +93,7 @@ export default function GeoPermission() {
 
           {/* Skip link */}
           <button
-            onClick={() => navigate('/onboarding/time')}
+            onClick={() => navigate('/onboarding/time', quickFlow ? { state: { quickFlow: true } } : undefined)}
             className="w-full text-primary text-sm font-medium mt-4 py-2 hover:opacity-80 transition-opacity active:scale-95"
           >
             Указать район вручную
