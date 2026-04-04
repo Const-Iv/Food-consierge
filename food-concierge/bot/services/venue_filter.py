@@ -54,13 +54,19 @@ def _score_dish(dish: dict, keywords: list[str], budget_max: int) -> float:
     price = dish.get("price") or 0
 
     score = 0.0
+    name_hits = 0
     for kw in keywords:
         if kw in name:
             score += 3.0       # совпадение в названии — самый сильный сигнал
+            name_hits += 1
         elif kw in category:
             score += 2.0       # совпадение в категории — "бургер" в категории "Бургеры"
         elif kw in desc:
             score += 1.0       # совпадение в описании
+
+    # Bonus: all keywords matched in dish name = exact dish match
+    if len(keywords) > 1 and name_hits == len(keywords):
+        score += 3.0  # "манго шейк" → "Манговый шейк" gets +3 bonus
 
     if budget_max and price > budget_max:
         score -= 1.0  # soft penalty, не жёсткий блок
