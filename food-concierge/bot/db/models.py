@@ -196,6 +196,31 @@ CREATE TABLE IF NOT EXISTS saved_recommendations (
     UNIQUE(user_id, venue_name)
 );
 
+CREATE TABLE IF NOT EXISTS venue_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id INTEGER REFERENCES venues(id),
+    title TEXT NOT NULL,
+    description TEXT,
+    type TEXT DEFAULT 'event',
+    category TEXT NOT NULL DEFAULT 'other',
+    event_date TEXT,
+    event_time TEXT,
+    day_of_week INTEGER,
+    day_of_week_name TEXT,
+    is_recurring INTEGER DEFAULT 0,
+    price TEXT,
+    source TEXT,
+    source_url TEXT,
+    image_url TEXT,
+    venue_name TEXT,
+    venue_address TEXT,
+    is_active INTEGER DEFAULT 1,
+    status TEXT DEFAULT 'active',
+    created_by INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS venue_owners (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id             INTEGER NOT NULL REFERENCES users(id),
@@ -294,7 +319,6 @@ MIGRATIONS_SQL = [
     # Cabinet: venue enrichment fields
     "ALTER TABLE venues ADD COLUMN gallery_json TEXT DEFAULT '[]'",
     "ALTER TABLE venues ADD COLUMN delivery_links_json TEXT DEFAULT '[]'",
-    "ALTER TABLE venues ADD COLUMN description TEXT DEFAULT ''",
     # Cabinet: dish management fields
     "ALTER TABLE dishes ADD COLUMN is_hidden INTEGER DEFAULT 0",
     "ALTER TABLE dishes ADD COLUMN manual_overrides_json TEXT",
