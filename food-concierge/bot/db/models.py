@@ -262,4 +262,8 @@ MIGRATIONS_SQL = [
     "INSERT OR IGNORE INTO config (key, value) VALUES ('min_menu_options_required', '2')",
     # Yandex Eda delivery URL for venues
     "ALTER TABLE venues ADD COLUMN yandex_eda_url TEXT",
+    # Venue self-description from VK/website
+    "ALTER TABLE venues ADD COLUMN description TEXT",
+    # 2GIS description (raw, before merge)
+    "ALTER TABLE venues ADD COLUMN description_2gis TEXT",
 ]
