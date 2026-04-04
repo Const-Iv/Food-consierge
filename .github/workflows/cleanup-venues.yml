@@ -25,16 +25,19 @@ jobs:
                 return R*2*math.asin(math.sqrt(a))
             conn=sqlite3.connect('food_concierge.db'); conn.row_factory=sqlite3.Row; cur=conn.cursor()
             cur.execute('SELECT id,name,address,lat,lon FROM venues WHERE is_active=1')
-            far=[]; noc=[]
+            total=0
             for r in cur.fetchall():
-                if r['lat'] is None or r['lon'] is None: noc.append(r['id']); print(f'  NO COORDS: [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]}'); continue
-                d=hav(KIROV_LAT,KIROV_LON,r['lat'],r['lon'])
-                if d>MAX_R: far.append(r['id']); print(f'  FAR ({round(d)}km): [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]}')
-            ids=far+noc
-            print(f'Total far: {len(far)}, no coords: {len(noc)}, deactivating: {len(ids)}')
-            if ids:
-                ph=','.join(['?']*len(ids))
-                cur.execute(f'UPDATE venues SET is_active=0 WHERE id IN ({ph})', ids)
-                conn.commit(); print(f'Deactivated {cur.rowcount}')
+                total+=1
+                addr=(r['address'] or '').lower()
+                suspicious = any(w in addr for w in ['казахстан','алматы','астана','нур-султан','актобе','караганд','семей','петропавл','усть-камен','костанай','шымкент','атырау','москв','санкт','новосиб','екатеринб','казань','самар','уфа','красноярск','пермь','воронеж','нижн'])
+                if suspicious:
+                    d=hav(KIROV_LAT,KIROV_LON,r['lat'] or 0,r['lon'] or 0) if r['lat'] else 999
+                    print(f'  SUSPICIOUS: [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]} ({round(d)}km)')
+            print(f'Total active: {total}')
+            # Also show sample of all addresses
+            cur.execute('SELECT id,name,address FROM venues WHERE is_active=1 ORDER BY id LIMIT 20')
+            print('\\n--- Sample addresses ---')
+            for r in cur.fetchall():
+                print(f'  [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]}')
             conn.close()
             "
