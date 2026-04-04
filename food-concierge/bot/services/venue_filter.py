@@ -51,7 +51,19 @@ def extract_keywords(query: str) -> list[str]:
     return [w for w in meaningful if len(w) >= min_len]
 
 
-def _score_dish(dish: dict, keywords: list[str], budget_max: int, query_phrase: str = "") -> float:
+def extract_modifier_tags(query: str) -> list[str]:
+    """Extract attribute tags from query modifiers (e.g. 'острая' → ['taste:spicy'])."""
+    from bot.services.dish_tagger import MODIFIER_TO_TAGS
+    tags: list[str] = []
+    q = query.lower()
+    # Check multi-word modifiers first
+    for modifier, tag_list in MODIFIER_TO_TAGS.items():
+        if modifier in q:
+            tags.extend(tag_list)
+    return list(set(tags))
+
+
+def _score_dish(dish: dict, keywords: list[str], budget_max: int, query_phrase: str = "", modifier_tags: list[str] | None = None) -> float:
     name = (dish.get("name") or "").lower()
     desc = (dish.get("description") or "").lower()
     category = (dish.get("category") or "").lower()
@@ -75,6 +87,14 @@ def _score_dish(dish: dict, keywords: list[str], budget_max: int, query_phrase: 
     # Phrase bonus: full query phrase found in dish name (e.g. "фо бо" in "Фо Бо с говядиной")
     if query_phrase and len(query_phrase) >= 3 and query_phrase in name:
         score += 5.0  # very strong signal for exact phrase match
+
+    # Attribute tag matching: "острая пицца" → check if dish has taste:spicy tag
+    if modifier_tags and score > 0:
+        from bot.services.dish_tagger import tag_dish
+        dish_tags = tag_dish(dish)
+        matched_tags = sum(1 for t in modifier_tags if t in dish_tags)
+        if matched_tags:
+            score += 2.0 * matched_tags  # +2 per matched attribute tag
 
     if budget_max and price > budget_max:
         score -= 1.0  # soft penalty, не жёсткий блок
