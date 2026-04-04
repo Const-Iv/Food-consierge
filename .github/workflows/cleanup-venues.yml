@@ -31,14 +31,9 @@ jobs:
                 R=6371; dl=math.radians(la2-la1); dn=math.radians(lo2-lo1)
                 a=math.sin(dl/2)**2+math.cos(math.radians(la1))*math.cos(math.radians(la2))*math.sin(dn/2)**2
                 return R*2*math.asin(math.sqrt(a))
-            import httpx, asyncio, time
+            import httpx, asyncio, time, re
             dbpath='/root/food-concierge/data/food_concierge.db'
             conn=sqlite3.connect(dbpath); conn.row_factory=sqlite3.Row; cur=conn.cursor()
-            # Re-activate the 12 wrongly deactivated venues
-            cur.execute('UPDATE venues SET is_active=1 WHERE is_active=0 AND address LIKE \"%Киров%\"')
-            reactivated=cur.rowcount
-            conn.commit()
-            print(f'Re-activated {reactivated} Kirov venues')
             # Find all with bad coords (>15km from Kirov)
             cur.execute('SELECT id,name,address,lat,lon FROM venues WHERE is_active=1')
             to_fix=[]
@@ -52,8 +47,16 @@ jobs:
             # Re-geocode with Kirov bbox
             fixed=0; failed=[]
             for v in to_fix:
-                addr=v['address'] or v['name']
-                query=f'Киров {addr}' if 'киров' not in addr.lower() else addr
+                raw_addr=v['address'] or ''
+                # Strip TC/ZhK/BC names: 'ТЦ Red, Чистопрудненская 10' -> 'Чистопрудненская 10'
+                clean=re.sub(r'(ТЦ|ЖК|БЦ|ТРЦ|ТРК)\s+\S+,?\s*','',raw_addr).strip().strip(',').strip()
+                # Also strip 'Лето,' 'Юбилейный,' etc (first word before comma if it's a name)
+                if ',' in clean:
+                    parts=clean.split(',',1)
+                    if len(parts[0].split())<=2 and not any(w in parts[0].lower() for w in ['улица','ул.','проспект','пр.','переулок','пер.','площадь','пл.']):
+                        clean=parts[1].strip()
+                addr=clean or v['name']
+                query=f'Киров, {addr}'
                 params={'q':query,'format':'json','limit':1,'countrycodes':'ru','viewbox':'49.0,58.8,50.3,58.4','bounded':'1'}
                 try:
                     resp=httpx.get('https://nominatim.openstreetmap.org/search',params=params,headers={'User-Agent':'FoodConcierge/1.0'},timeout=10)
@@ -84,8 +87,23 @@ jobs:
                                 failed.append(v)
                                 print(f'  STILL FAR [{v[\"id\"]}] {v[\"name\"]} → {lat:.4f},{lon:.4f} ({round(d2)}km)')
                         else:
-                            failed.append(v)
-                            print(f'  NOT FOUND [{v[\"id\"]}] {v[\"name\"]} — {v[\"address\"]}')
+                            # Last try: by venue name
+                            time.sleep(1.1)
+                            params3={'q':f'Киров {v[\"name\"]}','format':'json','limit':1,'countrycodes':'ru'}
+                            r3=httpx.get('https://nominatim.openstreetmap.org/search',params=params3,headers={'User-Agent':'FoodConcierge/1.0'},timeout=10).json()
+                            if r3:
+                                lat,lon=float(r3[0]['lat']),float(r3[0]['lon'])
+                                d2=hav(KIROV_LAT,KIROV_LON,lat,lon)
+                                if d2<=15:
+                                    cur.execute('UPDATE venues SET lat=?,lon=? WHERE id=?',(lat,lon,v['id']))
+                                    print(f'  FIXED (name) [{v[\"id\"]}] {v[\"name\"]} → {lat:.4f},{lon:.4f} ({round(d2)}km)')
+                                    fixed+=1
+                                else:
+                                    failed.append(v)
+                                    print(f'  STILL FAR (name) [{v[\"id\"]}] {v[\"name\"]} ({round(d2)}km)')
+                            else:
+                                failed.append(v)
+                                print(f'  NOT FOUND [{v[\"id\"]}] {v[\"name\"]} — tried: {query}')
                 except Exception as e:
                     failed.append(v)
                     print(f'  ERROR [{v[\"id\"]}] {v[\"name\"]}: {e}')
