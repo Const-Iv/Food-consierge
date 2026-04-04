@@ -423,3 +423,58 @@ async def delete_event(event_id: int) -> None:
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute("DELETE FROM venue_events WHERE id = ?", (event_id,))
         await db.commit()
+
+
+# ─── Integration query functions ───────────────────────────────────────────────
+
+async def get_venue_integrations(venue_id: int) -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM venue_integrations WHERE venue_id = ?", (venue_id,)
+        ) as cur:
+            return [dict(r) for r in await cur.fetchall()]
+
+
+async def upsert_integration(
+    venue_id: int,
+    int_type: str,
+    config_json: str,
+    sync_interval: str = "daily",
+) -> int:
+    now = datetime.now(timezone.utc).isoformat()
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT id FROM venue_integrations WHERE venue_id = ? AND type = ?",
+            (venue_id, int_type),
+        ) as cur:
+            existing = await cur.fetchone()
+        if existing:
+            await db.execute(
+                "UPDATE venue_integrations SET config_json = ?, sync_interval = ?, status = 'active' WHERE id = ?",
+                (config_json, sync_interval, existing[0]),
+            )
+            await db.commit()
+            return existing[0]
+        else:
+            cursor = await db.execute(
+                "INSERT INTO venue_integrations (venue_id, type, config_json, sync_interval, created_at) VALUES (?, ?, ?, ?, ?)",
+                (venue_id, int_type, config_json, sync_interval, now),
+            )
+            await db.commit()
+            return cursor.lastrowid
+
+
+async def delete_integration(integration_id: int) -> None:
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("DELETE FROM venue_integrations WHERE id = ?", (integration_id,))
+        await db.commit()
+
+
+async def update_delivery_links(venue_id: int, links_json: str) -> None:
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "UPDATE venues SET delivery_links_json = ? WHERE id = ?",
+            (links_json, venue_id),
+        )
+        await db.commit()

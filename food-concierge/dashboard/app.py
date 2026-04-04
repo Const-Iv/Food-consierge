@@ -26,6 +26,7 @@ from dashboard.routes import cabinet_auth  # noqa: E402
 from dashboard.routes.cabinet import router as cabinet_router  # noqa: E402
 from dashboard.routes.cabinet_menu import router as cabinet_menu_router  # noqa: E402
 from dashboard.routes.cabinet_events import router as cabinet_events_router  # noqa: E402
+from dashboard.routes.cabinet_integrations import router as cabinet_integrations_router  # noqa: E402
 
 
 @asynccontextmanager
@@ -65,6 +66,7 @@ app.include_router(cabinet_auth.router)
 app.include_router(cabinet_router)
 app.include_router(cabinet_menu_router)
 app.include_router(cabinet_events_router)
+app.include_router(cabinet_integrations_router)
 
 # Mount uploads directory
 os.makedirs(config.UPLOAD_DIR, exist_ok=True)
