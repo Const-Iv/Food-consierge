@@ -119,3 +119,49 @@ async def get_venue_phone(venue_id: int) -> str | None:
         async with db.execute("SELECT phone FROM venues WHERE id = ?", (venue_id,)) as cur:
             row = await cur.fetchone()
     return row["phone"] if row else None
+
+
+async def get_venue_for_edit(venue_id: int) -> dict | None:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM venues WHERE id = ?", (venue_id,)) as cur:
+            row = await cur.fetchone()
+    return dict(row) if row else None
+
+
+async def update_venue_card(venue_id: int, **fields) -> None:
+    allowed = {
+        "name", "address", "lat", "lon", "phone", "venue_type", "description",
+        "avg_check", "cuisine", "tags_json", "instagram", "vk", "telegram",
+        "website", "cover_photo_url", "gallery_json", "delivery_links_json",
+    }
+    updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
+    if not updates:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    values = list(updates.values()) + [venue_id]
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(f"UPDATE venues SET {set_clause} WHERE id = ?", values)
+        await db.commit()
+
+
+async def get_venue_hours(venue_id: int) -> list[dict]:
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM venue_hours WHERE venue_id = ? ORDER BY weekday", (venue_id,)
+        ) as cur:
+            return [dict(r) for r in await cur.fetchall()]
+
+
+async def upsert_venue_hours(venue_id: int, hours: list[dict]) -> None:
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("DELETE FROM venue_hours WHERE venue_id = ?", (venue_id,))
+        for h in hours:
+            await db.execute(
+                """INSERT INTO venue_hours (venue_id, weekday, open_time, close_time, is_closed, special_rules)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (venue_id, h["weekday"], h.get("open_time", ""), h.get("close_time", ""),
+                 h.get("is_closed", 0), h.get("special_rules", "")),
+            )
+        await db.commit()

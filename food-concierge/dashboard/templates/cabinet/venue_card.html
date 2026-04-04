@@ -1,0 +1,284 @@
+{% extends "cabinet/base.html" %}
+
+{% block title %}Карточка заведения — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-gray-800">{{ venue.name }}</h1>
+    <p class="text-sm text-gray-400 mt-0.5">Редактирование карточки</p>
+  </div>
+</div>
+
+{% if success %}
+<div class="mb-5 flex items-center gap-2.5 bg-green-50 border border-green-200 text-green-800
+            text-sm px-4 py-3 rounded-xl">
+  <svg class="w-4 h-4 shrink-0 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+  </svg>
+  Изменения сохранены
+</div>
+{% endif %}
+
+{# ── Main card edit form ───────────────────────────────────────────────────── #}
+<form method="post" action="/cabinet/venues/{{ venue.id }}/card"
+      class="space-y-8" id="card-form">
+
+  {# 1. Основная информация #}
+  <section class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-4">Основная информация</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-medium text-gray-500 mb-1">Название</label>
+        <input type="text" name="name" value="{{ venue.name or '' }}"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-medium text-gray-500 mb-1">Адрес</label>
+        <input type="text" name="address" value="{{ venue.address or '' }}"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">Телефон</label>
+        <input type="text" name="phone" value="{{ venue.phone or '' }}"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">Тип заведения</label>
+        <select name="venue_type"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                       focus:outline-none focus:ring-2 focus:ring-indigo-400">
+          {% set types = ["", "ресторан", "кафе", "бар", "кофейня", "пиццерия", "суши", "фастфуд", "столовая", "пекарня", "другое"] %}
+          {% for t in types %}
+          <option value="{{ t }}" {{ 'selected' if (venue.venue_type or '') == t else '' }}>
+            {{ t if t else '— выберите —' }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">Средний чек, ₽</label>
+        <input type="number" name="avg_check" value="{{ venue.avg_check or '' }}" min="0"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">
+          Кухня
+          <span class="font-normal text-gray-400">(через запятую)</span>
+        </label>
+        <input type="text" name="cuisine" value="{{ cuisine_str }}"
+               placeholder="итальянская, пицца, паста"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-medium text-gray-500 mb-1">
+          Описание
+          <span class="font-normal text-gray-400">(до 500 символов)</span>
+        </label>
+        <textarea name="description" rows="4" maxlength="500"
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                         focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none">{{ venue.description or '' }}</textarea>
+      </div>
+
+    </div>
+  </section>
+
+  {# 2. Сервис #}
+  <section class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-4">Сервис</h2>
+    <div class="flex flex-wrap gap-4">
+      {% set service_items = [
+        ('tags_delivery',     'delivery',     'Доставка'),
+        ('tags_takeaway',     'takeaway',     'Навынос'),
+        ('tags_dine_in',      'dine_in',      'Зал'),
+        ('tags_wifi',         'wifi',         'Wi-Fi'),
+        ('tags_reservations', 'reservations', 'Бронирование'),
+      ] %}
+      {% for field_name, tag_key, label in service_items %}
+      <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+        <input type="checkbox" name="{{ field_name }}" value="1"
+               {{ 'checked' if tags.get(tag_key) else '' }}
+               class="w-4 h-4 rounded border-gray-300 text-indigo-600
+                      focus:ring-2 focus:ring-indigo-400"/>
+        <span class="text-sm text-gray-700">{{ label }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# 3. Соцсети и ссылки #}
+  <section class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-4">Соцсети и ссылки</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">Instagram</label>
+        <input type="url" name="instagram" value="{{ venue.instagram or '' }}"
+               placeholder="https://instagram.com/..."
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">ВКонтакте</label>
+        <input type="url" name="vk" value="{{ venue.vk or '' }}"
+               placeholder="https://vk.com/..."
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">Telegram</label>
+        <input type="url" name="telegram" value="{{ venue.telegram or '' }}"
+               placeholder="https://t.me/..."
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">Сайт</label>
+        <input type="url" name="website" value="{{ venue.website or '' }}"
+               placeholder="https://..."
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      </div>
+
+    </div>
+  </section>
+
+  {# 4. Часы работы #}
+  <section class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-4">Часы работы</h2>
+    <div class="space-y-2">
+      {% for i in range(7) %}
+      {% set h = hours[i] %}
+      <div class="flex items-center gap-3 flex-wrap">
+        <span class="w-28 text-sm text-gray-600 shrink-0">{{ day_names[i] }}</span>
+
+        <input type="time" name="hours_{{ i }}_open"
+               value="{{ h.open_time or '' }}"
+               class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400 w-28"/>
+
+        <span class="text-xs text-gray-400">—</span>
+
+        <input type="time" name="hours_{{ i }}_close"
+               value="{{ h.close_time or '' }}"
+               class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm
+                      focus:outline-none focus:ring-2 focus:ring-indigo-400 w-28"/>
+
+        <label class="inline-flex items-center gap-1.5 cursor-pointer ml-2">
+          <input type="checkbox" name="hours_{{ i }}_closed" value="1"
+                 {{ 'checked' if h.is_closed else '' }}
+                 class="w-4 h-4 rounded border-gray-300 text-indigo-600
+                        focus:ring-2 focus:ring-indigo-400"/>
+          <span class="text-xs text-gray-500">Выходной</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# Save button #}
+  <div class="flex justify-end">
+    <button type="submit"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm
+                   px-6 py-2.5 rounded-xl transition-colors shadow-sm">
+      Сохранить изменения
+    </button>
+  </div>
+
+</form>
+
+{# 5. Фото — separate forms for file upload #}
+<div class="space-y-6 mt-8">
+
+  {# Cover photo #}
+  <section class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-4">Обложка</h2>
+    <div class="flex items-start gap-6 flex-wrap">
+
+      {# Current cover #}
+      <div class="shrink-0">
+        {% if venue.cover_photo_url %}
+        <img src="{{ venue.cover_photo_url }}" alt="Обложка"
+             class="w-40 h-28 object-cover rounded-xl border border-gray-100"/>
+        {% else %}
+        <div class="w-40 h-28 bg-gray-100 rounded-xl flex items-center justify-center text-gray-300">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0
+                     012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0
+                     00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        {% endif %}
+      </div>
+
+      {# Upload form #}
+      <form method="post" action="/cabinet/venues/{{ venue.id }}/upload-cover"
+            enctype="multipart/form-data" class="flex flex-col gap-3">
+        <p class="text-xs text-gray-400">JPG, PNG или WebP. Рекомендуем 1200×800 px.</p>
+        <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp"
+               class="text-sm text-gray-600 file:mr-3 file:py-1.5 file:px-3
+                      file:rounded-lg file:border-0 file:text-xs file:font-medium
+                      file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+        <button type="submit"
+                class="self-start bg-indigo-600 hover:bg-indigo-700 text-white text-xs
+                       font-medium px-4 py-2 rounded-lg transition-colors">
+          Загрузить обложку
+        </button>
+      </form>
+    </div>
+  </section>
+
+  {# Gallery #}
+  <section class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-1">Галерея</h2>
+    <p class="text-xs text-gray-400 mb-4">Максимум 10 фото. Текущих: {{ gallery | length }}</p>
+
+    {% if gallery %}
+    <div class="flex flex-wrap gap-3 mb-5">
+      {% for img_url in gallery %}
+      <img src="{{ img_url }}" alt="Фото {{ loop.index }}"
+           class="w-24 h-20 object-cover rounded-lg border border-gray-100"/>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if gallery | length < 10 %}
+    <form method="post" action="/cabinet/venues/{{ venue.id }}/upload-gallery"
+          enctype="multipart/form-data" class="flex flex-col gap-3">
+      <p class="text-xs text-gray-400">
+        Можно выбрать несколько файлов (осталось мест: {{ 10 - gallery | length }}).
+      </p>
+      <input type="file" name="files" accept=".jpg,.jpeg,.png,.webp" multiple
+             class="text-sm text-gray-600 file:mr-3 file:py-1.5 file:px-3
+                    file:rounded-lg file:border-0 file:text-xs file:font-medium
+                    file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+      <button type="submit"
+              class="self-start bg-indigo-600 hover:bg-indigo-700 text-white text-xs
+                     font-medium px-4 py-2 rounded-lg transition-colors">
+        Добавить в галерею
+      </button>
+    </form>
+    {% else %}
+    <p class="text-xs text-amber-600 font-medium">Галерея заполнена (10/10).</p>
+    {% endif %}
+
+  </section>
+
+</div>
+{% endblock %}
