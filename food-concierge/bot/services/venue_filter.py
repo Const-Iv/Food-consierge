@@ -6,9 +6,10 @@ DOG_KEYWORDS = ["с собакой", "с питомцем", "с псом", "со
 
 # Words to skip when extracting search keywords
 _STOP_WORDS = {
-    "хочется", "дай", "покажи", "подбери", "что", "нибудь",
-    "съесть", "заказать", "купить", "взять", "какой",
-    "рядом", "сейчас", "сегодня", "недорого", "вкусно",
+    "хочу", "хочется", "дай", "покажи", "подбери", "что", "нибудь",
+    "съесть", "заказать", "купить", "взять", "какой", "хороший", "большой",
+    "рядом", "сейчас", "сегодня", "недорого", "вкусно", "вкусное", "вкусный",
+    "найди", "посоветуй", "куда", "сходить", "пойти", "поесть", "покушать",
     "на", "в", "за", "с", "без", "и", "или", "не", "но", "по", "из",
     "для", "до", "от", "при", "под", "над",
 }
@@ -44,10 +45,13 @@ def filter_venues_by_radius(
 def extract_keywords(query: str) -> list[str]:
     """Extract meaningful search keywords from user query."""
     words = re.findall(r"[а-яёА-ЯЁa-zA-Z]+", query.lower())
-    return [w for w in words if len(w) > 2 and w not in _STOP_WORDS]
+    # For short queries (1-3 meaningful words), keep 2-letter words too
+    meaningful = [w for w in words if w not in _STOP_WORDS]
+    min_len = 2 if len(meaningful) <= 3 else 3
+    return [w for w in meaningful if len(w) >= min_len]
 
 
-def _score_dish(dish: dict, keywords: list[str], budget_max: int) -> float:
+def _score_dish(dish: dict, keywords: list[str], budget_max: int, query_phrase: str = "") -> float:
     name = (dish.get("name") or "").lower()
     desc = (dish.get("description") or "").lower()
     category = (dish.get("category") or "").lower()
@@ -67,6 +71,10 @@ def _score_dish(dish: dict, keywords: list[str], budget_max: int) -> float:
     # Bonus: all keywords matched in dish name = exact dish match
     if len(keywords) > 1 and name_hits == len(keywords):
         score += 3.0  # "манго шейк" → "Манговый шейк" gets +3 bonus
+
+    # Phrase bonus: full query phrase found in dish name (e.g. "фо бо" in "Фо Бо с говядиной")
+    if query_phrase and len(query_phrase) >= 3 and query_phrase in name:
+        score += 5.0  # very strong signal for exact phrase match
 
     if budget_max and price > budget_max:
         score -= 1.0  # soft penalty, не жёсткий блок
@@ -97,8 +105,9 @@ def search_dishes(
             dishes = []
 
         if keywords:
+            phrase = query.lower().strip()
             scored = sorted(
-                ((d, _score_dish(d, keywords, budget_max)) for d in dishes),
+                ((d, _score_dish(d, keywords, budget_max, query_phrase=phrase)) for d in dishes),
                 key=lambda x: -x[1],
             )
             matched = [d for d, s in scored if s > 0][:top_per_venue]

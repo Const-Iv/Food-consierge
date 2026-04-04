@@ -604,9 +604,10 @@ def rank_venues(
         # Find matched dishes using venue_filter scoring
         best_dish_score = 0.0
         kw_coverage = 1.0
+        query_phrase = query.lower().strip()
         if keywords:
             scored_dishes = sorted(
-                ((d, _score_dish(d, keywords, budget_max)) for d in dishes),
+                ((d, _score_dish(d, keywords, budget_max, query_phrase=query_phrase)) for d in dishes),
                 key=lambda x: -x[1],
             )
             matched = [d for d, s in scored_dishes if s > 0][:6]
