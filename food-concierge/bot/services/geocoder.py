@@ -1,6 +1,17 @@
 import asyncio
+import logging
 import httpx
 import config
+
+logger = logging.getLogger(__name__)
+
+# Kirov city bounding box — reject anything outside
+KIROV_BBOX = {"lat_min": 58.3, "lat_max": 58.8, "lon_min": 49.3, "lon_max": 50.1}
+
+
+def _in_kirov_bbox(lat: float, lon: float) -> bool:
+    return (KIROV_BBOX["lat_min"] <= lat <= KIROV_BBOX["lat_max"]
+            and KIROV_BBOX["lon_min"] <= lon <= KIROV_BBOX["lon_max"])
 
 
 async def _nominatim_search(query: str) -> tuple[float, float, str] | None:
@@ -23,7 +34,11 @@ async def _nominatim_search(query: str) -> tuple[float, float, str] | None:
         if not results:
             return None
         r = results[0]
-        return float(r["lat"]), float(r["lon"]), r.get("display_name", query)
+        lat, lon = float(r["lat"]), float(r["lon"])
+        if not _in_kirov_bbox(lat, lon):
+            logger.warning("Geocode result outside Kirov bbox: %.4f,%.4f for %r", lat, lon, query)
+            return None
+        return lat, lon, r.get("display_name", query)
     except Exception:
         return None
 

@@ -1,9 +1,12 @@
 # DB query functions do not catch exceptions.
 # Callers (pipeline, handlers) are responsible for handling aiosqlite errors.
 
+import logging
 import aiosqlite
 from datetime import datetime, timezone
 from bot.db.database import get_db_path
+
+logger = logging.getLogger(__name__)
 
 
 async def get_or_create_user_by_platform(platform: str, platform_id: str, username: str = None) -> dict:
@@ -118,6 +121,9 @@ async def save_feedback(user_id: int, venue_name: str, rating: int, request_text
         await db.commit()
 
 
+KIROV_BBOX = {"lat_min": 58.3, "lat_max": 58.8, "lon_min": 49.3, "lon_max": 50.1}
+
+
 async def upsert_venue(
     name: str,
     address: str,
@@ -129,6 +135,13 @@ async def upsert_venue(
     maps_url: str,
     dishes_json: str,
 ) -> int:
+    # Reject coordinates outside Kirov
+    if lat is not None and lon is not None:
+        if not (KIROV_BBOX["lat_min"] <= lat <= KIROV_BBOX["lat_max"]
+                and KIROV_BBOX["lon_min"] <= lon <= KIROV_BBOX["lon_max"]):
+            logger.warning("upsert_venue: coords outside Kirov (%.4f,%.4f) for %r — setting to None", lat, lon, name)
+            lat, lon = None, None
+
     # Set menu_updated_at when we have actual dishes data
     menu_updated_at = None
     if dishes_json and dishes_json not in ("[]", "null", ""):
