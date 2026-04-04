@@ -16,8 +16,25 @@ jobs:
           command_timeout: 2m
           script: |
             cd /root/food-concierge
-            echo "=== DRY RUN ==="
-            python3 -m scripts.cleanup_far_venues --dry-run
-            echo ""
-            echo "=== EXECUTING ==="
-            python3 -m scripts.cleanup_far_venues
+            python3 -c "
+            import math, sqlite3
+            KIROV_LAT, KIROV_LON, MAX_R = 58.6035, 49.6668, 15
+            def hav(la1,lo1,la2,lo2):
+                R=6371; dl=math.radians(la2-la1); dn=math.radians(lo2-lo1)
+                a=math.sin(dl/2)**2+math.cos(math.radians(la1))*math.cos(math.radians(la2))*math.sin(dn/2)**2
+                return R*2*math.asin(math.sqrt(a))
+            conn=sqlite3.connect('food_concierge.db'); conn.row_factory=sqlite3.Row; cur=conn.cursor()
+            cur.execute('SELECT id,name,address,lat,lon FROM venues WHERE is_active=1')
+            far=[]; noc=[]
+            for r in cur.fetchall():
+                if r['lat'] is None or r['lon'] is None: noc.append(r['id']); print(f'  NO COORDS: [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]}'); continue
+                d=hav(KIROV_LAT,KIROV_LON,r['lat'],r['lon'])
+                if d>MAX_R: far.append(r['id']); print(f'  FAR ({round(d)}km): [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]}')
+            ids=far+noc
+            print(f'Total far: {len(far)}, no coords: {len(noc)}, deactivating: {len(ids)}')
+            if ids:
+                ph=','.join(['?']*len(ids))
+                cur.execute(f'UPDATE venues SET is_active=0 WHERE id IN ({ph})', ids)
+                conn.commit(); print(f'Deactivated {cur.rowcount}')
+            conn.close()
+            "
