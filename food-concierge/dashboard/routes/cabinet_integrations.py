@@ -152,15 +152,14 @@ async def venue_delivery_links_post(
     links: list[dict] = []
     idx = 0
     while True:
-        name = form.get(f"link_name_{idx}", "").strip()
-        url = form.get(f"link_url_{idx}", "").strip()
-        if name is None and url is None:
+        name_key = f"link_name_{idx}"
+        url_key = f"link_url_{idx}"
+        if name_key not in form and url_key not in form:
             break
+        name = (form.get(name_key) or "").strip()
+        url = (form.get(url_key) or "").strip()
         if name or url:
             links.append({"name": name, "url": url})
-        # Stop when no more keys exist
-        if f"link_name_{idx}" not in form and f"link_url_{idx}" not in form:
-            break
         idx += 1
 
     links_json = json.dumps(links, ensure_ascii=False)

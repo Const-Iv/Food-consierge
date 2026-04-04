@@ -80,7 +80,9 @@ def require_role(*allowed_roles: str) -> Callable:
             uid = read_session_cookie(cabinet_session)
 
         # 2. Plain dashboard_user_id cookie or header
-        if uid is None:
+        #    SECURITY: venue_owner role requires signed cabinet_session only —
+        #    skip unsigned fallback to prevent auth bypass via forged cookie.
+        if uid is None and "venue_owner" not in allowed:
             uid_raw = dashboard_user_id or x_dashboard_user_id
             if uid_raw:
                 try:
