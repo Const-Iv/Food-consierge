@@ -283,6 +283,10 @@ def compute_occasion_scores(venue: dict[str, Any]) -> dict[str, float]:
 def get_occasion_score(venue: dict[str, Any], occasion: str) -> float:
     """Return the suitability score for a single occasion type.
 
+    Combines Layer 3 (inferred from tags/type/description) with
+    Layer 2 (mined from reviews, stored in occasion_json column).
+    Formula: max(inferred, review_score) with 60/40 blend when both exist.
+
     Args:
         venue: dict with venue data.
         occasion: one of OCCASION_TYPES (e.g. "romantic", "business").
@@ -295,4 +299,25 @@ def get_occasion_score(venue: dict[str, Any], occasion: str) -> float:
         return 0.0
     tags = _parse_tags(venue)
     name, desc = _text_fields(venue)
-    return _clamp(scorer(venue, tags, name, desc))
+    inferred = _clamp(scorer(venue, tags, name, desc))
+
+    # Layer 2: review-mined occasion scores (from mine_reviews_occasions.py)
+    review_score = 0.0
+    occasion_raw = venue.get("occasion_json")
+    if occasion_raw:
+        try:
+            occasion_data = json.loads(occasion_raw) if isinstance(occasion_raw, str) else occasion_raw
+            if isinstance(occasion_data, dict):
+                review_score = float(occasion_data.get(occasion, 0.0))
+        except (json.JSONDecodeError, TypeError, ValueError):
+            pass
+
+    if review_score > 0 and inferred > 0:
+        # Both signals: blend 60% inferred + 40% review
+        return _clamp(0.6 * inferred + 0.4 * review_score)
+    elif review_score > 0:
+        # Only review data (no venue tags) — trust reviews
+        return _clamp(review_score)
+    else:
+        # Only inferred (no reviews) — use as-is
+        return inferred
