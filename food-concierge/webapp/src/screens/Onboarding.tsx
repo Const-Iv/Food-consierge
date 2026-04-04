@@ -8,7 +8,23 @@ const AI_SUGGESTION_TAGS = [
   'Без орехов', 'Халяль', 'Люблю завтраки', 'Морепродукты',
 ]
 
-type Step = 'phone' | 'consents' | 'ai-input' | 'profile-review'
+const VALUE_PROPS = [
+  { icon: 'psychology', title: 'Память о вас', desc: 'Не придётся вводить одно и то же' },
+  { icon: 'target', title: 'Точные рекомендации', desc: 'Подбор с учётом ваших предпочтений' },
+  { icon: 'speed', title: 'Быстрее результат', desc: 'Меньше вопросов — больше ответов' },
+]
+
+const CONSENT_ITEMS = [
+  { id: 'terms', label: 'Принимаю пользовательское соглашение', tag: 'обязательно', required: true, desc: 'Мы используем их, чтобы сделать ваш опыт лучше и безопаснее.' },
+  { id: 'data', label: 'Соглашаюсь на обработку персональных данных', tag: 'обязательно', required: true, desc: 'Что мы сохраняем: аллергии, пожелания, любимые заведения.' },
+  { id: 'food', label: 'Разрешаю учитывать пожелания и ограничения', tag: 'рекомендуется', required: false, desc: 'Это позволит подбирать точнее.' },
+  { id: 'marketing', label: 'Получать рекомендации и обновления', tag: 'по желанию', required: false, desc: 'Необязательно, но полезно.' },
+] as const
+
+type Step = 'welcome' | 'phone' | 'consents' | 'ai-input' | 'profile-review'
+
+const STEP_INDEX: Record<Step, number> = { welcome: 0, phone: 1, consents: 2, 'ai-input': 3, 'profile-review': 4 }
+const TOTAL_STEPS = 5
 
 interface Props {
   onComplete: () => void
@@ -19,23 +35,43 @@ function getTgWebApp(): any {
   try { return (window as any).Telegram?.WebApp } catch { return null }
 }
 
+function StepIndicator({ step }: { step: Step }) {
+  const idx = STEP_INDEX[step]
+  return (
+    <div className="flex items-center gap-1.5 mb-6">
+      {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+        <div
+          key={i}
+          className={`h-1 rounded-full transition-all ${
+            i === idx ? 'w-8 bg-[#cefc20]' : i < idx ? 'w-5 bg-[#cefc20]/40' : 'w-5 bg-[#262626]'
+          }`}
+        />
+      ))}
+      <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">
+        {idx + 1} из {TOTAL_STEPS}
+      </span>
+    </div>
+  )
+}
+
 export default function Onboarding({ onComplete, skipPhone = false }: Props) {
-  const [step, setStep] = useState<Step>(skipPhone ? 'consents' : 'phone')
+  const [step, setStep] = useState<Step>('welcome')
   const [phoneLoading, setPhoneLoading] = useState(false)
   const [phoneError, setPhoneError] = useState('')
   const [manualPhone, setManualPhone] = useState('')
   const [showManual, setShowManual] = useState(false)
 
-  const [consentTerms, setConsentTerms] = useState(false)
-  const [consentData, setConsentData] = useState(false)
-  const [consentFood, setConsentFood] = useState(false)
-  const [consentMarketing, setConsentMarketing] = useState(false)
+  const [consents, setConsents] = useState<Record<string, boolean>>({
+    terms: true, data: true, food: true, marketing: false,
+  })
   const [consentSaving, setConsentSaving] = useState(false)
 
   const [aiInput, setAiInput] = useState('')
   const [parsing, setParsing] = useState(false)
   const [parsedProfile, setParsedProfile] = useState<ParsedProfile | null>(null)
   const [profileSaving, setProfileSaving] = useState(false)
+
+  const toggleConsent = (id: string) => setConsents(prev => ({ ...prev, [id]: !prev[id] }))
 
   const handleRequestPhone = () => {
     const tg = getTgWebApp()
@@ -94,14 +130,22 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     onComplete()
   }
 
+  const handleStartFull = () => {
+    if (skipPhone) {
+      setStep('consents')
+    } else {
+      setStep('phone')
+    }
+  }
+
   const handleConsents = async () => {
     setConsentSaving(true)
     try {
       await updateProfile({
-        consent_terms: consentTerms ? 1 : 0,
-        consent_data: consentData ? 1 : 0,
-        consent_food_prefs: consentFood ? 1 : 0,
-        consent_marketing: consentMarketing ? 1 : 0,
+        consent_terms: consents.terms ? 1 : 0,
+        consent_data: consents.data ? 1 : 0,
+        consent_food_prefs: consents.food ? 1 : 0,
+        consent_marketing: consents.marketing ? 1 : 0,
       })
     } catch { /* best-effort */ }
     setStep('ai-input')
@@ -141,21 +185,22 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     onComplete()
   }
 
-  // Auto-trigger phone request on Telegram WebApp mount
+  // Auto-trigger phone request when entering phone step in Telegram
   useEffect(() => {
-    if (skipPhone) return
+    if (step !== 'phone') return
     const tg = getTgWebApp()
     if (tg?.requestContact) {
       handleRequestPhone()
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [step])
 
-  // ── Phone step ──
-  if (step === 'phone') {
+  // ── Welcome step ──
+  if (step === 'welcome') {
     return (
       <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_60%,rgba(121,89,0,0.08),transparent_50%)] pointer-events-none" />
 
         <header className="absolute top-0 w-full flex justify-center items-center px-6 h-20">
           <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#131313]/60 backdrop-blur-md">
@@ -175,6 +220,77 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               </p>
             </div>
 
+            {/* Value props */}
+            <div className="grid grid-cols-2 gap-2 mb-8">
+              {VALUE_PROPS.map((prop, i) => (
+                <div
+                  key={prop.icon}
+                  className={`rounded-xl bg-white/5 border border-white/5 p-3 ${i === 2 ? 'col-span-2' : ''}`}
+                >
+                  <span className="material-symbols-outlined text-[#cefc20] text-xl mb-1 block">{prop.icon}</span>
+                  <p className="text-white text-xs font-semibold">{prop.title}</p>
+                  <p className="text-[#ababab] text-[10px] mt-0.5">{prop.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <button
+                onClick={handleStartFull}
+                className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#cefc20]/30 text-[#cefc20] font-bold text-lg shadow-lg active:scale-[0.98] transition-all"
+              >
+                <div className="flex flex-col items-start text-left">
+                  <span className="text-lg font-bold">Настроить точнее</span>
+                  <span className="text-xs font-normal text-[#cefc20]/60">Сохранить профиль для точных рекомендаций</span>
+                </div>
+                <span className="material-symbols-outlined text-3xl">settings_heart</span>
+              </button>
+
+              <button
+                onClick={handleGuestSkip}
+                className="flex items-center justify-between p-5 rounded-xl border border-white/10 bg-white/5 text-white font-bold text-lg active:scale-[0.98] transition-all"
+              >
+                <div className="flex flex-col items-start text-left">
+                  <span className="text-lg font-bold">Попробовать сейчас</span>
+                  <span className="text-xs font-normal text-[#ababab]">Быстрый запрос без регистрации</span>
+                </div>
+                <span className="material-symbols-outlined text-3xl text-[#ababab]">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+
+          <StepIndicator step="welcome" />
+        </main>
+      </div>
+    )
+  }
+
+  // ── Phone step ──
+  if (step === 'phone') {
+    return (
+      <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
+
+        <header className="absolute top-0 w-full flex justify-center items-center px-6 h-20">
+          <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#131313]/60 backdrop-blur-md">
+            <span className="material-symbols-outlined text-[#cefc20] text-xl">restaurant_menu</span>
+            <span className="font-['Manrope'] text-lg font-bold text-white">Food Concierge</span>
+          </div>
+        </header>
+
+        <main className="relative z-10 px-5 py-24 w-full max-w-sm mx-auto">
+          <StepIndicator step="phone" />
+
+          <div className="glass-panel p-8 rounded-2xl shadow-2xl">
+            <div className="space-y-4 mb-8 text-center">
+              <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">
+                Войти через Telegram
+              </h2>
+              <p className="text-[#ababab] text-base leading-relaxed">
+                Сохраним профиль — рекомендации станут точнее.
+              </p>
+            </div>
+
             <div className="flex flex-col gap-4">
               {!showManual ? (
                 <button
@@ -184,9 +300,9 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                 >
                   <div className="flex flex-col items-start text-left">
                     <span className="text-lg font-bold">
-                      {phoneLoading ? 'Ожидание...' : 'Войти через Telegram'}
+                      {phoneLoading ? 'Ожидание...' : 'Поделиться номером'}
                     </span>
-                    <span className="text-xs font-normal text-[#cefc20]/60">Поделиться номером телефона</span>
+                    <span className="text-xs font-normal text-[#cefc20]/60">Через Telegram</span>
                   </div>
                   <span className="material-symbols-outlined text-3xl">smartphone</span>
                 </button>
@@ -209,17 +325,6 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                   </button>
                 </div>
               )}
-
-              <button
-                onClick={handleGuestSkip}
-                className="flex items-center justify-between p-5 rounded-xl border border-white/10 bg-white/5 text-white font-bold text-lg active:scale-[0.98] transition-all"
-              >
-                <div className="flex flex-col items-start text-left">
-                  <span className="text-lg font-bold">Попробовать сейчас</span>
-                  <span className="text-xs font-normal text-[#ababab]">Без сохранения профиля</span>
-                </div>
-                <span className="material-symbols-outlined text-3xl text-[#ababab]">arrow_forward</span>
-              </button>
             </div>
 
             {phoneError && (
@@ -237,13 +342,6 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               </button>
             )}
           </div>
-
-          <div className="mt-6 flex justify-center gap-2">
-            <div className="w-8 h-1 bg-[#cefc20] rounded-full" />
-            <div className="w-2 h-1 bg-white/20 rounded-full" />
-            <div className="w-2 h-1 bg-white/20 rounded-full" />
-            <div className="w-2 h-1 bg-white/20 rounded-full" />
-          </div>
         </main>
       </div>
     )
@@ -251,16 +349,11 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
   // ── Consents step ──
   if (step === 'consents') {
+    const requiredMet = CONSENT_ITEMS.filter(c => c.required).every(c => consents[c.id])
     return (
       <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-32">
+        <StepIndicator step="consents" />
         <div className="mb-8">
-          <div className="flex items-center gap-1.5 mb-4">
-            <div className="h-1 w-5 bg-[#262626] rounded-full" />
-            <div className="h-1 w-8 bg-[#cefc20] rounded-full" />
-            <div className="h-1 w-5 bg-[#262626] rounded-full" />
-            <div className="h-1 w-5 bg-[#262626] rounded-full" />
-            <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">Шаг 2 из 4</span>
-          </div>
           <h2 className="font-['Manrope'] text-3xl font-bold text-white mb-2">
             Ваши согласия
           </h2>
@@ -268,37 +361,35 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         </div>
 
         <div className="space-y-3 mb-8">
-          {([
-            { label: 'Принимаю пользовательское соглашение', val: consentTerms, set: setConsentTerms, required: true },
-            { label: 'Соглашаюсь на обработку данных для работы сервиса', val: consentData, set: setConsentData, required: true },
-            { label: 'Разрешаю учитывать мои пожелания по еде', val: consentFood, set: setConsentFood, required: false },
-            { label: 'Хочу получать рекомендации и обновления', val: consentMarketing, set: setConsentMarketing, required: false },
-          ] as { label: string; val: boolean; set: (v: boolean) => void; required: boolean }[]).map(({ label, val, set, required }) => (
+          {CONSENT_ITEMS.map(item => (
             <div
-              key={label}
-              onClick={() => set(!val)}
+              key={item.id}
+              onClick={() => toggleConsent(item.id)}
               className={`flex items-start gap-4 p-4 rounded-xl cursor-pointer transition-colors ${
-                val ? 'bg-[#cefc20]/10 border border-[#cefc20]/20' : 'bg-[#262626]'
+                consents[item.id] ? 'bg-[#cefc20]/10 border border-[#cefc20]/20' : 'bg-[#262626] border border-transparent'
               }`}
             >
               <div
                 className={`mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                  val ? 'bg-[#cefc20] border-[#cefc20]' : 'border-[#262626]'
+                  consents[item.id] ? 'bg-[#cefc20] border-[#cefc20]' : 'border-[#ababab]/30'
                 }`}
               >
-                {val && <span className="material-symbols-outlined text-[#506500] text-sm ms-fill">check</span>}
+                {consents[item.id] && <span className="material-symbols-outlined text-[#506500] text-sm">check</span>}
               </div>
-              <span className="text-sm text-[#ababab] leading-snug">
-                {label}
-                {required && <span className="text-red-400 ml-1">*</span>}
-              </span>
+              <div className="flex-1 min-w-0">
+                <span className="text-sm text-white leading-snug block">{item.label}</span>
+                <span className={`text-[10px] mt-0.5 block ${item.required ? 'text-red-400' : 'text-[#ababab]'}`}>
+                  ({item.tag})
+                </span>
+                <span className="text-xs text-[#ababab]/70 mt-1 block">{item.desc}</span>
+              </div>
             </div>
           ))}
         </div>
 
         <button
           onClick={handleConsents}
-          disabled={!consentTerms || !consentData || consentSaving}
+          disabled={!requiredMet || consentSaving}
           className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-40"
         >
           {consentSaving ? 'Сохраняю...' : 'Продолжить'}
@@ -315,13 +406,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
     return (
       <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
-        <div className="flex items-center gap-1.5 mb-8">
-          <div className="h-1 w-5 bg-[#262626] rounded-full" />
-          <div className="h-1 w-5 bg-[#262626] rounded-full" />
-          <div className="h-1 w-8 bg-[#cefc20] rounded-full" />
-          <div className="h-1 w-5 bg-[#262626] rounded-full" />
-          <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">Шаг 3 из 4</span>
-        </div>
+        <StepIndicator step="ai-input" />
 
         <section className="mb-8">
           <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Ваши предпочтения</p>
@@ -385,13 +470,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Profile Review step ──
   return (
     <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
-      <div className="flex items-center gap-1.5 mb-8">
-        <div className="h-1 w-5 bg-[#262626] rounded-full" />
-        <div className="h-1 w-5 bg-[#262626] rounded-full" />
-        <div className="h-1 w-5 bg-[#262626] rounded-full" />
-        <div className="h-1 w-8 bg-[#cefc20] rounded-full" />
-        <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">Шаг 4 из 4</span>
-      </div>
+      <StepIndicator step="profile-review" />
 
       <section className="mb-8">
         <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Готово</p>

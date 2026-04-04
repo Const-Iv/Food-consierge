@@ -9,7 +9,22 @@ import History from './screens/History'
 import Onboarding from './screens/Onboarding'
 import Events from './screens/Events'
 import Venues from './screens/Venues'
+import SurveyModal from './components/SurveyModal'
 import { getProfile, NotFoundError, recommend } from './api/client'
+
+interface SurveyIntent {
+  venueId: number
+  venueName: string
+  timestamp: number
+}
+
+function shouldShowSurvey(intent: SurveyIntent): boolean {
+  const now = new Date()
+  const hour = now.getHours()
+  if (hour < 9 || hour >= 22) return false
+  const elapsedHours = (Date.now() - intent.timestamp) / 3_600_000
+  return elapsedHours >= 4
+}
 
 type Tab = 'search' | 'venues' | 'events' | 'history' | 'profile'
 type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'feedback'
@@ -32,6 +47,7 @@ export default function App() {
   const [isGuest, setIsGuest] = useState(false)
   const [homeQuery, setHomeQuery] = useState('')
   const [clarifierQuery, setClarifierQuery] = useState('')
+  const [surveyIntent, setSurveyIntent] = useState<SurveyIntent | null>(null)
 
   useEffect(() => {
     getProfile()
@@ -47,6 +63,18 @@ export default function App() {
         if (err instanceof NotFoundError) setNeedsOnboarding(true)
         setAuthChecked(true)
       })
+  }, [])
+
+  // Check for pending survey intent
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('fc_pending_intent')
+      if (!raw) return
+      const intent: SurveyIntent = JSON.parse(raw)
+      if (shouldShowSurvey(intent)) setSurveyIntent(intent)
+    } catch {
+      localStorage.removeItem('fc_pending_intent')
+    }
   }, [])
 
   const doSearch = async (query: string, lat: number, lon: number) => {
@@ -85,6 +113,11 @@ export default function App() {
   const handleOpenVenue = (venueId: number, card?: any) => {
     setSelectedVenue({ id: venueId, card })
     setScreen('venue-detail')
+    // Save intent for post-visit survey
+    if (card?.name) {
+      const intent: SurveyIntent = { venueId, venueName: card.name, timestamp: Date.now() }
+      localStorage.setItem('fc_pending_intent', JSON.stringify(intent))
+    }
   }
 
   const handleOpenFeedback = (venueName: string) => {
@@ -207,9 +240,16 @@ export default function App() {
 
   const showNav = !needsOnboarding && authChecked
 
+  const handleSurveyClose = () => {
+    localStorage.removeItem('fc_pending_intent')
+    setSurveyIntent(null)
+  }
+
   return (
     <div className="min-h-screen bg-[#0e0e0e]">
       <div className="pb-32">{renderContent()}</div>
+
+      {surveyIntent && <SurveyModal intent={surveyIntent} onClose={handleSurveyClose} />}
 
       {showNav && (
         <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] z-50 flex justify-around items-center h-18 px-4 bg-[#131313]/70 backdrop-blur-2xl rounded-full shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
