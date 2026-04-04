@@ -1,0 +1,190 @@
+{% extends "cabinet/base.html" %}
+{% block title %}
+  {% if is_new %}Новое событие{% else %}{{ event.title }}{% endif %} — Food Concierge
+{% endblock %}
+
+{% block content %}
+{% set form_action = '/cabinet/venues/' ~ venue.id ~ ('/events/new' if is_new else '/events/' ~ event.id ~ '/edit') %}
+
+<div class="flex items-center gap-3 mb-6">
+  <a href="/cabinet/venues/{{ venue.id }}/events"
+     class="text-gray-400 hover:text-gray-600 transition-colors">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+    </svg>
+  </a>
+  <h1 class="text-2xl font-bold text-gray-900">
+    {% if is_new %}Новое событие / акция{% else %}Изменить событие{% endif %}
+  </h1>
+</div>
+
+{% if request.query_params.get('success') %}
+<div class="mb-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700">
+  Изменения сохранены.
+</div>
+{% endif %}
+{% if request.query_params.get('error') == 'bad_format' %}
+<div class="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+  Формат файла не поддерживается. Используйте JPG, PNG или WebP.
+</div>
+{% endif %}
+
+<form method="post" action="{{ form_action }}" class="space-y-5 max-w-2xl">
+
+  {# Title #}
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Название <span class="text-red-500">*</span></label>
+    <input type="text" name="title" required
+           value="{{ event.title if event else '' }}"
+           placeholder="Живая музыка, Бизнес-ланч, Скидка 20%…"
+           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+  </div>
+
+  {# Description #}
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Описание</label>
+    <textarea name="description" rows="4" maxlength="1000"
+              placeholder="Подробности мероприятия или условия акции…"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none">{{ event.description if event else '' }}</textarea>
+    <p class="text-xs text-gray-400 mt-1">Максимум 1000 символов</p>
+  </div>
+
+  {# Type + Category row #}
+  <div class="grid grid-cols-2 gap-4">
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Тип</label>
+      <select name="event_type"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        <option value="event"    {{ 'selected' if (event and event.type == 'event')    else '' }}>Мероприятие</option>
+        <option value="promo"    {{ 'selected' if (event and event.type == 'promo')    else '' }}>Акция</option>
+        <option value="discount" {{ 'selected' if (event and event.type == 'discount') else '' }}>Скидка</option>
+        <option value="lunch"    {{ 'selected' if (event and event.type == 'lunch')    else '' }}>Бизнес-ланч</option>
+        <option value="regular"  {{ 'selected' if (event and event.type == 'regular')  else '' }}>Регулярное</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Категория</label>
+      <input type="text" name="category"
+             value="{{ event.category if event else '' }}"
+             placeholder="концерт, джаз, скидка для студентов…"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+    </div>
+  </div>
+
+  {# Price #}
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Цена / условия</label>
+    <input type="text" name="price"
+           value="{{ event.price if event else '' }}"
+           placeholder="500 руб, бесплатно, скидка 15%…"
+           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+  </div>
+
+  {# Date + Time row #}
+  <div class="grid grid-cols-2 gap-4">
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Дата</label>
+      <input type="date" name="event_date"
+             value="{{ event.event_date if event else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Время начала</label>
+      <input type="time" name="event_time"
+             value="{{ event.event_time if event else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+    </div>
+  </div>
+
+  {# Recurring #}
+  <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
+    <label class="flex items-center gap-3 cursor-pointer mb-3">
+      <input type="checkbox" name="is_recurring" value="1" id="recurring_toggle"
+             {{ 'checked' if (event and event.is_recurring) else '' }}
+             class="w-4 h-4 text-indigo-600 rounded"
+             onchange="document.getElementById('dow_section').classList.toggle('hidden', !this.checked)"/>
+      <span class="text-sm font-medium text-gray-800">Регулярное событие (повторяется еженедельно)</span>
+    </label>
+
+    <div id="dow_section" class="{{ '' if (event and event.is_recurring) else 'hidden' }}">
+      <p class="text-xs text-gray-500 mb-2">Выберите дни недели:</p>
+      <div class="flex flex-wrap gap-2">
+        {% set saved_dow = (event.day_of_week if event else '') or '' %}
+        {% for label in day_labels %}
+        {% set i = loop.index0 %}
+        <label class="flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" name="dow_{{ i }}" value="{{ i }}"
+                 {{ 'checked' if (i | string) in saved_dow.split(',') else '' }}
+                 class="dow-checkbox w-3.5 h-3.5 text-indigo-600 rounded"/>
+          <span class="text-xs text-gray-700">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="day_of_week" id="day_of_week_hidden"
+             value="{{ event.day_of_week if event else '' }}"/>
+    </div>
+  </div>
+
+  {# Status #}
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Статус</label>
+    <select name="status"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+      <option value="draft"    {{ 'selected' if (event and event.status == 'draft')    else '' }}>Черновик</option>
+      <option value="active"   {{ 'selected' if (not event or event.status == 'active') else '' }}>Активно</option>
+      <option value="finished" {{ 'selected' if (event and event.status == 'finished') else '' }}>Завершено</option>
+    </select>
+  </div>
+
+  {# Buttons #}
+  <div class="flex items-center gap-3 pt-2">
+    <button type="submit"
+            class="px-5 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
+      Сохранить
+    </button>
+    <a href="/cabinet/venues/{{ venue.id }}/events"
+       class="px-5 py-2.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+      Отмена
+    </a>
+  </div>
+
+</form>
+
+{# ── Image upload (edit mode only) ────────────────────────────────────────── #}
+{% if not is_new %}
+<div class="mt-8 max-w-2xl border-t border-gray-200 pt-6">
+  <h2 class="text-base font-semibold text-gray-800 mb-3">Изображение события</h2>
+
+  {% if event.image_url %}
+  <div class="mb-3">
+    <img src="{{ event.image_url }}" alt="Изображение"
+         class="w-48 h-32 object-cover rounded-lg border border-gray-200"/>
+  </div>
+  {% endif %}
+
+  <form method="post"
+        action="/cabinet/venues/{{ venue.id }}/events/{{ event.id }}/upload-image"
+        enctype="multipart/form-data"
+        class="flex items-center gap-3">
+    <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp"
+           class="text-sm text-gray-600"/>
+    <button type="submit"
+            class="px-4 py-2 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 transition-colors">
+      Загрузить
+    </button>
+  </form>
+  <p class="text-xs text-gray-400 mt-1">JPG, PNG или WebP. Рекомендуется 1200×628 px.</p>
+</div>
+{% endif %}
+
+<script>
+// Collect checked day-of-week checkboxes into hidden input before submit
+document.querySelector('form')?.addEventListener('submit', function() {
+  const checks = document.querySelectorAll('.dow-checkbox:checked');
+  const vals = Array.from(checks).map(c => c.value);
+  const hidden = document.getElementById('day_of_week_hidden');
+  if (hidden) hidden.value = vals.join(',');
+});
+</script>
+
+{% endblock %}

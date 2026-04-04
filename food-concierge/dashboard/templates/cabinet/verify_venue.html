@@ -1,0 +1,144 @@
+{% extends "cabinet/base.html" %}
+
+{% block title %}Привязать заведение — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="max-w-xl">
+  <h1 class="text-2xl font-bold text-gray-800 mb-1">Привязать заведение</h1>
+  <p class="text-sm text-gray-500 mb-6">
+    Найдите своё заведение в базе и подтвердите владение по SMS на номер телефона из карточки.
+  </p>
+
+  {% if error %}
+  <div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">
+    {{ error }}
+  </div>
+  {% endif %}
+
+  {% if not sms_sent %}
+  {# ── Step 1: Search ──────────────────────────────────────── #}
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
+    <h2 class="text-sm font-semibold text-gray-700 mb-3">
+      <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-indigo-600
+                   text-white text-xs font-bold mr-1.5">1</span>
+      Найдите своё заведение
+    </h2>
+    <form method="get" action="/cabinet/verify-venue" class="flex gap-2">
+      <input
+        name="q"
+        type="text"
+        value="{{ q or '' }}"
+        placeholder="Название или адрес"
+        autofocus
+        class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm
+               focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+      <button type="submit"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium
+                     px-4 py-2 rounded-lg transition-colors">
+        Найти
+      </button>
+    </form>
+  </div>
+
+  {# ── Step 2: Results ──────────────────────────────────────── #}
+  {% if results is not none %}
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <h2 class="text-sm font-semibold text-gray-700 mb-3">
+      <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-indigo-600
+                   text-white text-xs font-bold mr-1.5">2</span>
+      Результаты поиска
+      <span class="text-gray-400 font-normal ml-1">({{ results | length }})</span>
+    </h2>
+
+    {% if results %}
+    <ul class="space-y-2">
+      {% for r in results %}
+      <li class="flex items-center justify-between gap-3 py-2.5 border-b border-gray-50 last:border-0">
+        <div class="min-w-0">
+          <p class="text-sm font-medium text-gray-800 truncate">{{ r.name }}</p>
+          <p class="text-xs text-gray-400 truncate">{{ r.address or '—' }}</p>
+          {% if r.phone %}
+          <p class="text-xs text-gray-400">
+            Тел: {{ r.phone[:4] ~ '***' ~ r.phone[-2:] if r.phone | length > 6 else r.phone }}
+          </p>
+          {% else %}
+          <p class="text-xs text-orange-400">Телефон не указан</p>
+          {% endif %}
+        </div>
+        {% if r.phone %}
+        <form method="post" action="/cabinet/verify-venue/send-code" class="shrink-0">
+          <input type="hidden" name="venue_id" value="{{ r.id }}"/>
+          <button type="submit"
+                  class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white
+                         font-medium px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
+            Это моё
+          </button>
+        </form>
+        {% else %}
+        <span class="text-xs text-gray-300 italic shrink-0">Нет телефона</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-gray-400">
+      По запросу <strong>«{{ q }}»</strong> ничего не найдено.
+      Попробуйте другое название или адрес.
+    </p>
+    {% endif %}
+  </div>
+
+  {% elif q %}
+  {# query was submitted but results is None — shouldn't normally happen #}
+  <p class="text-sm text-gray-400">Введите запрос и нажмите «Найти».</p>
+  {% endif %}
+
+  {% else %}
+  {# ── Step 3: SMS code ─────────────────────────────────────── #}
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <h2 class="text-sm font-semibold text-gray-700 mb-1">
+      <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-indigo-600
+                   text-white text-xs font-bold mr-1.5">3</span>
+      Введите код из SMS
+    </h2>
+    <p class="text-sm text-gray-500 mb-5">
+      Мы отправили 4-значный код на номер
+      <span class="font-semibold text-gray-700">{{ masked_phone }}</span>,
+      указанный в карточке заведения.
+    </p>
+    <form method="post" action="/cabinet/verify-venue/confirm" class="space-y-4">
+      <input type="hidden" name="venue_id" value="{{ venue_id }}"/>
+      <div>
+        <label for="code" class="block text-sm font-medium text-gray-700 mb-1">Код подтверждения</label>
+        <input
+          id="code"
+          name="code"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]{4}"
+          maxlength="4"
+          required
+          autofocus
+          placeholder="1234"
+          class="w-36 rounded-lg border border-gray-300 px-3 py-2 text-sm text-center tracking-widest
+                 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="submit"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium
+                       px-5 py-2 rounded-lg transition-colors">
+          Подтвердить
+        </button>
+        <a href="/cabinet/verify-venue"
+           class="text-sm text-gray-400 hover:text-gray-600 transition-colors">
+          Отмена
+        </a>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
