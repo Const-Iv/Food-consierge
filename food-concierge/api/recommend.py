@@ -530,4 +530,5 @@ async def run_recommendation(
         cards=venue_cards,
         response_text=_build_response_text(cards),
         venues_count=len(venue_cards),
+        primary_count=min(3, len(venue_cards)),
     )
