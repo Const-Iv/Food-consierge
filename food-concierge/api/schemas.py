@@ -49,6 +49,7 @@ class VenueCardOut(BaseModel):
     venue_id: int | None = None
     name: str
     address: str | None = None
+    description: str | None = None
     cuisine: str | None = None
     avg_check: int | None = None
     distance_km: float | None = None
