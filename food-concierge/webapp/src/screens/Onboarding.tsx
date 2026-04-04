@@ -64,8 +64,9 @@ function getTgLocationManager(): any {
 }
 
 export default function Onboarding({ onComplete, skipPhone = false }: Props) {
-  const [step, setStep] = useState<Step>('welcome')
-  const [flow, setFlow] = useState<'quick' | 'full'>('quick')
+  // skipPhone=true means user already authorized → skip welcome, go straight to profile setup
+  const [step, setStep] = useState<Step>(skipPhone ? 'consents' : 'welcome')
+  const [flow, setFlow] = useState<'quick' | 'full'>(skipPhone ? 'full' : 'quick')
   const [phoneLoading, setPhoneLoading] = useState(false)
   const [phoneError, setPhoneError] = useState('')
   const [manualPhone, setManualPhone] = useState('')

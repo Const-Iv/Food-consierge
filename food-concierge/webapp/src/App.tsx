@@ -53,8 +53,10 @@ export default function App() {
     getProfile()
       .then((profile) => {
         if (profile.is_guest === 1) setIsGuest(true)
-        if (!profile.onboarding_done) {
-          setSkipPhone(true)
+        // Show onboarding if not done, OR if guest without preferences filled
+        const profileEmpty = !profile.preferred_cuisines?.length && !profile.restrictions?.length && !profile.profile_notes
+        if (!profile.onboarding_done || (profile.is_guest === 1 && profileEmpty)) {
+          setSkipPhone(!!profile.phone || profile.is_guest === 1)
           setNeedsOnboarding(true)
         }
         setAuthChecked(true)
