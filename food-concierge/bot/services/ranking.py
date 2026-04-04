@@ -183,35 +183,92 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
     query_lower = (context.get("query") or "").lower()
     bonus = 0.0
 
-    if query_lower:
-        # Parse tags_json for structured tag data
-        tags_json_raw = venue.get("tags_json", "{}")
-        if isinstance(tags_json_raw, str):
-            try:
-                tags_json = json.loads(tags_json_raw)
-            except Exception:
-                tags_json = {}
-        else:
-            tags_json = tags_json_raw if isinstance(tags_json_raw, dict) else {}
+    # Parse tags_json for structured tag data
+    tags_json_raw = venue.get("tags_json", "{}")
+    if isinstance(tags_json_raw, str):
+        try:
+            tags_json = json.loads(tags_json_raw)
+        except Exception:
+            tags_json = {}
+    else:
+        tags_json = tags_json_raw if isinstance(tags_json_raw, dict) else {}
 
-        description_lower = (venue.get("description") or "").lower()
+    description_lower = (venue.get("description") or "").lower()
 
-        # Business lunch
-        if "бизнес" in query_lower or "ланч" in query_lower or "business_lunch" in query_lower:
+    if query_lower or occasion:
+        # Business lunch / meeting
+        is_business = occasion == "meeting" or "бизнес" in query_lower or "ланч" in query_lower
+        if is_business:
             if tags_json.get("business_lunch"):
-                bonus += 0.3
+                bonus += 0.4
             elif any(kw in description_lower for kw in ["бизнес-ланч", "бизнес ланч", "деловой обед"]):
-                bonus += 0.15
+                bonus += 0.2
+            # Meetings prefer reliable, quiet venues with reservation
+            if tags_json.get("reservation"):
+                bonus += 0.1
+            if tags_json.get("wifi"):
+                bonus += 0.05
 
-        # Romantic
-        if (occasion == "date") or "роман" in query_lower or "свидан" in query_lower:
+        # Romantic / date
+        is_date = occasion == "date" or "роман" in query_lower or "свидан" in query_lower or "свечах" in query_lower
+        if is_date:
             if tags_json.get("romantic") or "роман" in description_lower:
-                bonus += 0.3
+                bonus += 0.4
+            if tags_json.get("wine_list") or "винн" in description_lower:
+                bonus += 0.15
+            if tags_json.get("reservation"):
+                bonus += 0.1
+            if tags_json.get("vip_room"):
+                bonus += 0.1
+            if tags_json.get("live_music"):
+                bonus += 0.05
+            # Penalty for noisy/casual places on dates
+            if tags_json.get("karaoke") or tags_json.get("dance_floor"):
+                bonus -= 0.15
 
         # Family / children
-        if "дет" in query_lower or "семь" in query_lower or "ребен" in query_lower:
-            if tags_json.get("kids_friendly") or "детск" in description_lower or "детская комната" in description_lower:
+        is_family = occasion == "family" or "дет" in query_lower or "семь" in query_lower or "ребен" in query_lower
+        if is_family:
+            if tags_json.get("kids_room") or "детская комната" in description_lower:
+                bonus += 0.4
+            elif tags_json.get("kids_menu") or "детское меню" in description_lower:
+                bonus += 0.2
+            elif tags_json.get("kids_friendly") or "детск" in description_lower:
+                bonus += 0.15
+
+        # Celebration (birthday, party)
+        is_celebration = occasion == "celebration" or "день рождени" in query_lower or "праздник" in query_lower
+        if is_celebration:
+            if tags_json.get("banquet_hall") or "банкет" in description_lower:
+                bonus += 0.4
+            if tags_json.get("vip_room"):
+                bonus += 0.15
+            if tags_json.get("reservation"):
+                bonus += 0.1
+            if tags_json.get("live_music"):
+                bonus += 0.1
+
+        # Friends / after work
+        is_social = occasion in ("friends", "after_work") or "друзь" in query_lower or "компани" in query_lower
+        if is_social:
+            if tags_json.get("hookah"):
+                bonus += 0.1
+            if tags_json.get("live_music") or tags_json.get("karaoke"):
+                bonus += 0.15
+            if tags_json.get("dance_floor"):
+                bonus += 0.1
+            if tags_json.get("tv_screens"):
+                bonus += 0.05
+
+        # Terrace / outdoor
+        if "терраc" in query_lower or "веранд" in query_lower or "на улице" in query_lower:
+            if tags_json.get("terrace"):
                 bonus += 0.3
+
+        # Wine
+        if "вин" in query_lower:
+            if tags_json.get("wine_list"):
+                bonus += 0.2
 
     return _clamp(base + bonus)
 

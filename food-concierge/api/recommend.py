@@ -316,6 +316,8 @@ async def run_recommendation(
         context_flags["service_mode"] = resolved_service_mode
     if parsed_req.goal_type:
         context_flags["goal_type"] = parsed_req.goal_type
+    if parsed_req.party_size:
+        context_flags["party_size"] = parsed_req.party_size
 
     # 1. Get venues
     all_venues = await get_venues_all()

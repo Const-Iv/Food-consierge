@@ -91,11 +91,20 @@ SERVICE_MODE_RULES: list[tuple[str, str]] = [
 
 OCCASION_RULES: list[tuple[str, str]] = [
     (r"деловая встреча|деловой|переговоры|с клиент|бизнес", "meeting"),
-    (r"с детьми|с ребёнком|детское меню|семья", "family"),
-    (r"свидани|романтич", "date"),
-    (r"один|одна|сам|сама", "solo"),
-    (r"с друзьями|компани|коллег", "friends"),
-    (r"после работы|отдохнуть|расслабиться", "after_work"),
+    (r"с детьми|с ребёнком|с ребенком|детское меню|семь[яёе]|семейн", "family"),
+    (r"свидани|романтич|при свечах|с женой|с мужем|с девушкой|с парнем|вдвоём|вдвоем|интимн", "date"),
+    (r"день рождени|юбилей|праздник|отмечать|отметить|банкет|корпоратив", "celebration"),
+    (r"\bодин\b|\bодна\b|\bсам\b|\bсама\b|в одиночестве", "solo"),
+    (r"с друзьями|компани[яией]|коллег|посидеть с|собраться", "friends"),
+    (r"после работы|отдохнуть|расслабиться|отдых", "after_work"),
+]
+
+PARTY_SIZE_PATTERNS: list[tuple[str, object]] = [
+    (r"на двоих|вдвоём|вдвоем|на 2\b", lambda m: 2),
+    (r"на троих|втроём|втроем|на 3\b", lambda m: 3),
+    (r"на четверых|на 4\b", lambda m: 4),
+    (r"на (\d+)\s*(?:человек|персон|гостей|чел)", lambda m: int(m.group(1))),
+    (r"большая компания|много людей", lambda m: 10),
 ]
 
 NUTRITION_RULES: list[tuple[str, str]] = [
@@ -169,6 +178,8 @@ def _count_signals(req: RecommendationRequest) -> int:
         count += 1
     if req.goal_type is not None:
         count += 1
+    if req.party_size is not None:
+        count += 1
     if req.soft_exclusions:
         count += 1
     return count
@@ -230,6 +241,15 @@ def _parse_text(text: str, req: RecommendationRequest) -> int:
         for pattern, occasion in OCCASION_RULES:
             if re.search(pattern, t):
                 req.occasion_type = occasion
+                signals += 1
+                break
+
+    # Party size
+    if req.party_size is None:
+        for pattern, extractor in PARTY_SIZE_PATTERNS:
+            m = re.search(pattern, t)
+            if m:
+                req.party_size = extractor(m)
                 signals += 1
                 break
 

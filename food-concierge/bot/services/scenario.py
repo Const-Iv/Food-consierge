@@ -111,6 +111,46 @@ SCENARIOS = {
         "label": "Бюджетный",
         "description": "Максимум вкуса за минимум денег",
     },
+    "celebration": {
+        "keywords": [
+            "день рождени", "юбилей", "праздник", "отметить", "банкет",
+            "корпоратив",
+        ],
+        "time_range": None,
+        "weights": {
+            "distance": 0.10,
+            "budget_fit": 0.10,
+            "context_fit": 0.25,    # venue atmosphere critical
+            "menu_coverage": 0.10,
+            "restriction_safety": 0.10,
+            "preference_match": 0.05,
+            "reliability": 0.15,    # must be reliable for events
+            "service_fit": 0.05,
+            "personal_affinity": 0.10,
+        },
+        "label": "Праздник / событие",
+        "description": "Банкетный зал, бронирование, атмосфера",
+    },
+    "date": {
+        "keywords": [
+            "свидани", "при свечах", "с женой", "с девушкой",
+            "вдвоём", "вдвоем",
+        ],
+        "time_range": None,
+        "weights": {
+            "distance": 0.10,
+            "budget_fit": 0.10,
+            "context_fit": 0.25,    # romantic atmosphere is key
+            "menu_coverage": 0.10,
+            "restriction_safety": 0.10,
+            "preference_match": 0.10,
+            "reliability": 0.10,
+            "service_fit": 0.05,
+            "personal_affinity": 0.10,
+        },
+        "label": "Свидание",
+        "description": "Романтика, винная карта, бронирование",
+    },
 }
 
 
