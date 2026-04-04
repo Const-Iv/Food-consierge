@@ -15,6 +15,16 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           command_timeout: 2m
           script: |
+            echo "=== Find all food_concierge.db ==="
+            find / -name "food_concierge.db" -type f 2>/dev/null
+            echo "=== Check running process ==="
+            ps aux | grep -i food | grep -v grep
+            echo "=== Check docker ==="
+            docker ps 2>/dev/null | grep -i food || echo "no docker"
+            echo "=== Check DB size ==="
+            for f in $(find / -name "food_concierge.db" -type f 2>/dev/null); do echo "$f: $(sqlite3 $f 'SELECT COUNT(*) FROM venues WHERE is_active=1') active venues"; done
+            echo "=== Full venue list from largest DB ==="
+            DBPATH=$(find / -name "food_concierge.db" -type f 2>/dev/null | head -1)
             cd /root/food-concierge
             python3 -c "
             import math, sqlite3
@@ -23,7 +33,11 @@ jobs:
                 R=6371; dl=math.radians(la2-la1); dn=math.radians(lo2-lo1)
                 a=math.sin(dl/2)**2+math.cos(math.radians(la1))*math.cos(math.radians(la2))*math.sin(dn/2)**2
                 return R*2*math.asin(math.sqrt(a))
-            conn=sqlite3.connect('food_concierge.db'); conn.row_factory=sqlite3.Row; cur=conn.cursor()
+            import glob,os
+            dbs=glob.glob('/root/**/food_concierge.db',recursive=True)+glob.glob('/opt/**/food_concierge.db',recursive=True)+['food_concierge.db']
+            dbpath=max([d for d in dbs if os.path.exists(d)], key=lambda d: os.path.getsize(d))
+            print(f'Using DB: {dbpath} ({os.path.getsize(dbpath)//1024}KB)')
+            conn=sqlite3.connect(dbpath); conn.row_factory=sqlite3.Row; cur=conn.cursor()
             cur.execute('SELECT id,name,address,lat,lon FROM venues WHERE is_active=1')
             total=0
             for r in cur.fetchall():
