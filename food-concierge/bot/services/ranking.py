@@ -216,10 +216,16 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
     return _clamp(base + bonus)
 
 
-def menu_coverage_score(matched_dishes: list, total_dishes: int, best_dish_score: float = 0.0) -> float:
-    """Score based on dish matches: count + quality of best match.
+def menu_coverage_score(
+    matched_dishes: list,
+    total_dishes: int,
+    best_dish_score: float = 0.0,
+    keyword_coverage: float = 1.0,
+) -> float:
+    """Score based on dish matches: count, quality, and keyword coverage.
 
-    1.0 if 3+ matches or a single high-quality match (score >= 5).
+    keyword_coverage: fraction of query keywords matched by at least one dish (0-1).
+    A venue matching only 1 of 2 keywords scores lower than one matching both.
     """
     if total_dishes == 0:
         return 0.3  # no menu data — low but not zero
@@ -230,8 +236,10 @@ def menu_coverage_score(matched_dishes: list, total_dishes: int, best_dish_score
     count_score = n / 3.0
     # Quality-based: best match score >= 5 means exact dish name hit
     quality_score = min(1.0, best_dish_score / 5.0) if best_dish_score > 0 else 0.0
-    # Take the better of count vs quality
-    return _clamp(max(count_score, quality_score))
+    # Take the better of count vs quality, then scale by keyword coverage
+    raw = max(count_score, quality_score)
+    # Penalize partial keyword coverage: only "манго" without "шейк" = 50% coverage
+    return _clamp(raw * (0.5 + 0.5 * keyword_coverage))
 
 
 def restriction_safety_score(
@@ -595,6 +603,7 @@ def rank_venues(
 
         # Find matched dishes using venue_filter scoring
         best_dish_score = 0.0
+        kw_coverage = 1.0
         if keywords:
             scored_dishes = sorted(
                 ((d, _score_dish(d, keywords, budget_max)) for d in dishes),
@@ -603,6 +612,17 @@ def rank_venues(
             matched = [d for d, s in scored_dishes if s > 0][:6]
             if scored_dishes and scored_dishes[0][1] > 0:
                 best_dish_score = scored_dishes[0][1]
+            # Compute keyword coverage: what fraction of keywords are covered by any matched dish
+            if len(keywords) > 1 and matched:
+                covered = set()
+                for d in matched:
+                    dname = (d.get("name") or "").lower()
+                    ddesc = (d.get("description") or "").lower()
+                    dcat = (d.get("category") or "").lower()
+                    for kw in keywords:
+                        if kw in dname or kw in ddesc or kw in dcat:
+                            covered.add(kw)
+                kw_coverage = len(covered) / len(keywords)
         else:
             matched = []
 
@@ -615,7 +635,7 @@ def rank_venues(
             distance=distance_score(dist_km),
             budget_fit=budget_fit_score(venue.get("avg_check"), budget_min, budget_max),
             context_fit=context_fit_score(venue, context_flags),
-            menu_coverage=menu_coverage_score(matched, len(dishes), best_dish_score),
+            menu_coverage=menu_coverage_score(matched, len(dishes), best_dish_score, kw_coverage),
             restriction_safety=restriction_safety_score(
                 matched if matched else dishes[:10],  # check matched or sample
                 user_restrictions,
