@@ -16,6 +16,7 @@ from bot.db.cabinet_queries import (
     get_venue_hours, upsert_venue_hours,
 )
 from bot.db.audit import log_audit
+from api.schemas import VENUE_TYPE_LABELS
 import config
 
 router = APIRouter(prefix="/cabinet", tags=["cabinet"])
@@ -30,6 +31,7 @@ def _cabinet_context(request: Request, user: dict, venues: list, **extra) -> dic
         "request": request,
         "user": user,
         "venues": venues,
+        "venue_type_labels": VENUE_TYPE_LABELS,
         "current_venue_id": extra.get("current_venue_id"),
         "page": extra.get("page", ""),
         **extra,
