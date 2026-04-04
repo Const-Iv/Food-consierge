@@ -78,33 +78,8 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
       }
     }).catch(() => {})
 
-    // Silently refresh GPS coordinates in background if we have cached ones
-    if (savedGeo) {
-      const lm = getTgLocationManager()
-      if (lm) {
-        const tryRefresh = () => {
-          lm.getLocation((loc: any) => {
-            if (loc) {
-              const coords = { lat: loc.latitude, lon: loc.longitude }
-              setGeoCoords(coords)
-              try { localStorage.setItem('fc_geo_coords', JSON.stringify(coords)) } catch {}
-            }
-          })
-        }
-        if (lm.isInited) tryRefresh()
-        else lm.init(() => tryRefresh())
-      } else if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const coords = { lat: pos.coords.latitude, lon: pos.coords.longitude }
-            setGeoCoords(coords)
-            try { localStorage.setItem('fc_geo_coords', JSON.stringify(coords)) } catch {}
-          },
-          () => {},
-          { timeout: 10000 },
-        )
-      }
-    }
+    // Use cached GPS coordinates — don't re-request permission on every page load.
+    // Coordinates are refreshed only when user explicitly taps "Рядом со мной".
   }, [])
 
   // Sync initialQuery when it changes (e.g., from history repeat)
