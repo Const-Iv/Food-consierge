@@ -370,6 +370,25 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
           </div>
         </section>
 
+        {/* CTA — primary action */}
+        <button
+          onClick={handleSubmit}
+          disabled={geocoding}
+          className="w-full h-14 rounded-full bg-[#cefc20] text-[#506500] font-['Manrope'] font-extrabold text-lg shadow-[0_20px_50px_rgba(206,252,32,0.15)] active:scale-95 transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-50"
+        >
+          {geocoding ? (
+            <>
+              <div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" />
+              Поиск адреса...
+            </>
+          ) : (
+            <>
+              <span>Найти варианты</span>
+              <span className="material-symbols-outlined">arrow_forward</span>
+            </>
+          )}
+        </button>
+
         {/* Quick scenario chips */}
         <section>
           <p className="text-[11px] font-bold uppercase tracking-[0.1rem] text-[#ababab] mb-3">Быстрый выбор</p>
@@ -455,24 +474,6 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
           </div>
         </section>
 
-        {/* CTA */}
-        <button
-          onClick={handleSubmit}
-          disabled={geocoding}
-          className="w-full h-14 rounded-full bg-[#cefc20] text-[#506500] font-['Manrope'] font-extrabold text-lg shadow-[0_20px_50px_rgba(206,252,32,0.15)] active:scale-95 transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-50"
-        >
-          {geocoding ? (
-            <>
-              <div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" />
-              Поиск адреса...
-            </>
-          ) : (
-            <>
-              <span>Найти варианты</span>
-              <span className="material-symbols-outlined">arrow_forward</span>
-            </>
-          )}
-        </button>
       </main>
     </div>
   )
