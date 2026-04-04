@@ -133,11 +133,15 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
     """Check venue tags against context flags.
 
     Context dict optional keys: dog_friendly, occasion, party_size, service_mode, query.
-    Returns 1.0 if all requested flags match, penalty per miss.
-    Semantic tag matching adds bonus score for business lunch, romantic, etc.
+    Returns 0.0–1.0: base tag-match ratio + occasion bonus from venue_occasion module.
     """
     if not context:
         return 1.0  # no context requirements — full score
+
+    # Lazy import to avoid circular dependency
+    from bot.services.venue_occasion import get_occasion_score
+
+    import re
 
     try:
         tags = json.loads(venue.get("tags") or "[]")
@@ -145,6 +149,17 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
         tags = []
     tags_lower = {t.lower() for t in tags}
 
+    # Parse tags_json for direct tag checks (terrace, wine_list)
+    tags_json_raw = venue.get("tags_json", "{}")
+    if isinstance(tags_json_raw, str):
+        try:
+            tags_json = json.loads(tags_json_raw)
+        except Exception:
+            tags_json = {}
+    else:
+        tags_json = tags_json_raw if isinstance(tags_json_raw, dict) else {}
+
+    # ---- Base score: hard context flags ----
     checks = 0
     matches = 0
 
@@ -154,7 +169,7 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
         if "dog_friendly" in tags_lower or "с животными" in tags_lower:
             matches += 1
 
-    # occasion (e.g. "romantic", "business", "family")
+    # occasion tag in venue tags (simple text match)
     occasion = context.get("occasion")
     if occasion:
         checks += 1
@@ -177,138 +192,56 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
         if mode_l in tags_lower or any(mode_l in t for t in tags_lower):
             matches += 1
 
-    if checks == 0:
-        base = 1.0
-    else:
-        base = _clamp(matches / checks)
+    base = 1.0 if checks == 0 else _clamp(matches / checks)
 
-    # --- Semantic tag matching (bonus on top of base score) ---
+    # ---- Detect occasion type from explicit flag + query keywords ----
     query_lower = (context.get("query") or "").lower()
-    bonus = 0.0
 
-    # Parse tags_json for structured tag data
-    tags_json_raw = venue.get("tags_json", "{}")
-    if isinstance(tags_json_raw, str):
-        try:
-            tags_json = json.loads(tags_json_raw)
-        except Exception:
-            tags_json = {}
-    else:
-        tags_json = tags_json_raw if isinstance(tags_json_raw, dict) else {}
+    # Map explicit occasion context to canonical occasion type
+    _occasion_map: dict[str, str] = {
+        "meeting": "business",
+        "date": "romantic",
+        "family": "family",
+        "celebration": "celebration",
+        "friends": "friends",
+        "solo": "solo",
+        "after_work": "after_work",
+    }
+    detected_occasion = _occasion_map.get(occasion, "") if occasion else ""
 
-    description_lower = (venue.get("description") or "").lower()
+    # Infer occasion from query keywords if not explicitly set
+    if not detected_occasion and query_lower:
+        _keyword_patterns: list[tuple[str, str]] = [
+            (r"роман|свидан|свечах|с женой|с девушкой", "romantic"),
+            (r"бизнес|ланч|делов", "business"),
+            (r"дет|ребен|семь", "family"),
+            (r"день рождени|праздник|банкет|корпоратив", "celebration"),
+            (r"друзь|компани", "friends"),
+        ]
+        for pattern, occ_type in _keyword_patterns:
+            if re.search(pattern, query_lower):
+                detected_occasion = occ_type
+                break
 
-    if query_lower or occasion:
-        # Business lunch / meeting
-        is_business = occasion == "meeting" or "бизнес" in query_lower or "ланч" in query_lower
-        if is_business:
-            venue_name_lower = (venue.get("name") or "").lower()
-            has_business_signal = False
-            if tags_json.get("business_lunch"):
-                bonus += 0.4
-                has_business_signal = True
-            elif any(kw in description_lower for kw in ["бизнес-ланч", "бизнес ланч", "деловой обед"]):
-                bonus += 0.2
-                has_business_signal = True
-            if tags_json.get("reservation"):
-                bonus += 0.1
-                has_business_signal = True
-            if tags_json.get("wifi"):
-                bonus += 0.05
-            if (venue.get("venue_type") or "") == "restaurant":
-                bonus += 0.1
-                has_business_signal = True
-            # Penalty for casual/street food
-            _casual = ["шашлык", "шаурма", "фаст", "столовая", "пельмен",
-                       "блинная", "чебурек", "хот-дог", "фуд-корт"]
-            if any(w in venue_name_lower or w in description_lower for w in _casual):
-                bonus -= 0.3
-            elif not has_business_signal:
-                bonus -= 0.1
+    # ---- Occasion bonus via venue_occasion module ----
+    occasion_bonus = 0.0
+    if detected_occasion:
+        occasion_bonus = get_occasion_score(venue, detected_occasion) * 0.6
 
-        # Romantic / date
-        is_date = occasion == "date" or "роман" in query_lower or "свидан" in query_lower or "свечах" in query_lower
-        if is_date:
-            venue_name_lower = (venue.get("name") or "").lower()
-            venue_type = (venue.get("venue_type") or "").lower()
-            has_romantic_signal = False
-
-            if tags_json.get("romantic") or "роман" in description_lower:
-                bonus += 0.4
-                has_romantic_signal = True
-            if tags_json.get("wine_list") or "винн" in description_lower:
-                bonus += 0.15
-                has_romantic_signal = True
-            if tags_json.get("reservation"):
-                bonus += 0.1
-                has_romantic_signal = True
-            if tags_json.get("vip_room"):
-                bonus += 0.1
-                has_romantic_signal = True
-            if tags_json.get("live_music"):
-                bonus += 0.05
-            # Restaurant type is more fitting for dates than cafe/delivery
-            if venue_type == "restaurant":
-                bonus += 0.1
-                has_romantic_signal = True
-
-            # Penalty for clearly unromantic venues
-            if tags_json.get("karaoke") or tags_json.get("dance_floor"):
-                bonus -= 0.2
-            _unromantic = ["шашлык", "шаурма", "фаст", "fast food", "столовая",
-                           "пельмен", "блинная", "чебурек", "пирожк", "хот-дог",
-                           "фуд-корт", "food court", "бистро"]
-            if any(w in venue_name_lower or w in description_lower for w in _unromantic):
-                bonus -= 0.4
-            elif not has_romantic_signal:
-                # No romantic features at all — mild penalty
-                bonus -= 0.15
-
-        # Family / children
-        is_family = occasion == "family" or "дет" in query_lower or "семь" in query_lower or "ребен" in query_lower
-        if is_family:
-            if tags_json.get("kids_room") or "детская комната" in description_lower:
-                bonus += 0.4
-            elif tags_json.get("kids_menu") or "детское меню" in description_lower:
-                bonus += 0.2
-            elif tags_json.get("kids_friendly") or "детск" in description_lower:
-                bonus += 0.15
-
-        # Celebration (birthday, party)
-        is_celebration = occasion == "celebration" or "день рождени" in query_lower or "праздник" in query_lower
-        if is_celebration:
-            if tags_json.get("banquet_hall") or "банкет" in description_lower:
-                bonus += 0.4
-            if tags_json.get("vip_room"):
-                bonus += 0.15
-            if tags_json.get("reservation"):
-                bonus += 0.1
-            if tags_json.get("live_music"):
-                bonus += 0.1
-
-        # Friends / after work
-        is_social = occasion in ("friends", "after_work") or "друзь" in query_lower or "компани" in query_lower
-        if is_social:
-            if tags_json.get("hookah"):
-                bonus += 0.1
-            if tags_json.get("live_music") or tags_json.get("karaoke"):
-                bonus += 0.15
-            if tags_json.get("dance_floor"):
-                bonus += 0.1
-            if tags_json.get("tv_screens"):
-                bonus += 0.05
-
+    # ---- Direct tag bonuses for non-occasion query hints ----
+    tag_bonus = 0.0
+    if query_lower:
         # Terrace / outdoor
-        if "терраc" in query_lower or "веранд" in query_lower or "на улице" in query_lower:
+        if re.search(r"веранд|террас|на улице", query_lower):
             if tags_json.get("terrace"):
-                bonus += 0.3
+                tag_bonus += 0.3
 
         # Wine
         if "вин" in query_lower:
             if tags_json.get("wine_list"):
-                bonus += 0.2
+                tag_bonus += 0.2
 
-    return _clamp(base + bonus)
+    return _clamp(base + occasion_bonus + tag_bonus)
 
 
 def menu_coverage_score(
