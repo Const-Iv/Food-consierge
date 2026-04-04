@@ -5,6 +5,9 @@ Each option is a set of 1-3 dishes with a role (lighter/filling/safest).
 
 from dataclasses import dataclass, field
 
+from bot.services.dietary import canonicalize_restrictions, dish_conflicts_with_restriction
+from bot.services.dish_matcher import is_exact_match, score_dish_for_request
+
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
@@ -39,38 +42,10 @@ ROLE_LABELS = {
     "budget": "Экономный",
     "premium": "На максимум",
     "query_match": "По вашему запросу",
-}
-
-RESTRICTION_ALLERGEN_MAP = {
-    "no_dairy": [
-        "молоко", "сливки", "сыр", "масло сливочное", "творог",
-        "dairy", "milk", "cheese",
-    ],
-    "no_gluten": [
-        "пшеница", "мука", "глютен", "хлеб",
-        "gluten", "wheat",
-    ],
-    "no_nuts": [
-        "орех", "фундук", "миндаль", "кешью", "арахис",
-        "nuts", "peanut",
-    ],
-    "no_seafood": [
-        "рыба", "креветка", "морепродукт",
-        "fish", "shrimp", "seafood",
-    ],
-    "no_eggs": ["яйцо", "яйца", "eggs"],
-    "vegetarian": [
-        "мясо", "курица", "свинина", "говядина",
-        "meat", "chicken", "pork", "beef",
-    ],
-    "vegan": [
-        "мясо", "молоко", "яйцо", "сыр", "масло сливочное", "мёд",
-        "meat", "dairy", "eggs", "honey",
-    ],
-    "no_alcohol": [
-        "вино", "пиво", "коньяк", "водка", "виски",
-        "wine", "beer", "alcohol",
-    ],
+    "protein_first": "Белковый",
+    "low_sugar": "С меньшим сахаром",
+    "kid_safe": "Для ребёнка",
+    "meeting_safe": "Для встречи",
 }
 
 # Category keywords for role-based selection
@@ -129,25 +104,7 @@ def _matches_any(text: str, keywords: list[str]) -> bool:
 
 def _dish_violates_restrictions(dish: dict, restrictions: list[str]) -> bool:
     """Return True if the dish conflicts with any user restriction."""
-    allergens = _safe_allergens(dish)
-    name_lower = _safe_name(dish).lower()
-    cat_lower = _safe_category(dish)
-
-    for restriction in restrictions:
-        bad_keywords = RESTRICTION_ALLERGEN_MAP.get(restriction, [])
-        if not bad_keywords:
-            continue
-        # Check allergens field
-        for allergen in allergens:
-            allergen_lower = allergen.lower()
-            for kw in bad_keywords:
-                if kw in allergen_lower:
-                    return True
-        # Check dish name for restriction keywords
-        for kw in bad_keywords:
-            if kw in name_lower or kw in cat_lower:
-                return True
-    return False
+    return any(dish_conflicts_with_restriction(dish, restriction) for restriction in restrictions)
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +113,7 @@ def _dish_violates_restrictions(dish: dict, restrictions: list[str]) -> bool:
 
 def _filter_safe_dishes(dishes: list[dict], restrictions: list[str]) -> list[dict]:
     """Filter dishes that are safe for user's dietary restrictions."""
+    restrictions = canonicalize_restrictions(restrictions)
     if not restrictions:
         return list(dishes)
     return [d for d in dishes if not _dish_violates_restrictions(d, restrictions)]
@@ -175,6 +133,7 @@ def _select_dishes_for_role(
     role: str,
     budget_max: int,
     count: int = 2,
+    request_context: dict | None = None,
 ) -> list[dict]:
     """
     Select dishes for a given role, respecting budget.
@@ -193,11 +152,30 @@ def _select_dishes_for_role(
     if not food_only:
         food_only = priced  # fallback: venue has only drinks in menu
 
-    if role in ("lighter", "budget"):
+    if role == "query_match":
+        context = request_context or {}
+        keywords = context.get("keywords") or []
+        goal_tags = context.get("goal_tags") or []
+        soft_exclusions = context.get("soft_exclusions") or []
+        exact_dish = context.get("exact_dish")
+        pool = sorted(
+            food_only,
+            key=lambda d: -score_dish_for_request(
+                d,
+                keywords,
+                budget_max=budget_max,
+                goal_tags=goal_tags,
+                soft_exclusions=soft_exclusions,
+                exact_dish=exact_dish,
+            ),
+        )
+    elif role in ("lighter", "budget"):
         # Prefer lighter categories, then sort by kcal (if available) or price ASC
         light = [d for d in food_only if _matches_any(_safe_category(d), _LIGHTER_CATEGORIES)]
         pool = light if light else food_only
         pool = sorted(pool, key=lambda d: (_safe_kcal(d) or _safe_price(d), _safe_price(d)))
+        if role == "budget":
+            pool = sorted(pool, key=lambda d: (_safe_price(d), _safe_kcal(d) or 0))
     elif role in ("filling", "premium"):
         # Prefer filling categories, then sort by kcal DESC or price DESC
         heavy = [d for d in food_only if _matches_any(_safe_category(d), _FILLING_CATEGORIES)]
@@ -206,6 +184,27 @@ def _select_dishes_for_role(
     elif role == "safest":
         # Prefer dishes with most complete allergen data
         pool = sorted(food_only, key=lambda d: -len(_safe_allergens(d)))
+    elif role == "protein_first":
+        pool = sorted(food_only, key=lambda d: (-(d.get("protein_g") or 0), _safe_price(d)))
+    elif role == "low_sugar":
+        pool = sorted(food_only, key=lambda d: ((d.get("carbs_g") or 999), _safe_price(d)))
+    elif role == "kid_safe":
+        pool = sorted(
+            food_only,
+            key=lambda d: (
+                not any(token in _safe_name(d).lower() for token in ("суп", "каша", "паста", "рис", "котлет")),
+                _safe_price(d),
+            ),
+        )
+    elif role == "meeting_safe":
+        pool = sorted(
+            food_only,
+            key=lambda d: (
+                any(token in _safe_name(d).lower() for token in ("бургер", "шаурм", "крылышк")),
+                _safe_price(d),
+                _safe_kcal(d) or 0,
+            ),
+        )
     else:
         pool = sorted(food_only, key=lambda d: _safe_price(d))
 
@@ -221,6 +220,45 @@ def _select_dishes_for_role(
                 break
 
     return selected
+
+
+def _resolve_roles(
+    request_context: dict | None,
+    has_restrictions: bool,
+    has_matches: bool,
+) -> tuple[str, str]:
+    request_context = request_context or {}
+    goal_tags = set(request_context.get("goal_tags") or [])
+    request_family = request_context.get("request_family")
+
+    if has_matches and request_context.get("exact_dish"):
+        return "query_match", "budget"
+    if has_matches:
+        if "high_protein" in goal_tags:
+            return "query_match", "protein_first"
+        if "low_sugar" in goal_tags or "low_carb" in goal_tags:
+            return "query_match", "low_sugar"
+        if has_restrictions or "safe" in goal_tags or request_family == "T04":
+            return "query_match", "safest"
+        return "query_match", "filling"
+
+    if has_restrictions or "safe" in goal_tags or request_family == "T04":
+        return "safest", "lighter"
+    if request_family == "T02":
+        return "budget", "lighter"
+    if request_family == "T05" or "high_protein" in goal_tags:
+        return "protein_first", "lighter"
+    if request_family == "T07" or "low_sugar" in goal_tags or "low_carb" in goal_tags:
+        return "low_sugar", "protein_first"
+    if request_family == "T12":
+        return "kid_safe", "lighter"
+    if request_family == "T10":
+        return "meeting_safe", "lighter"
+    if request_family == "T06" or "light" in goal_tags:
+        return "lighter", "filling"
+    if request_family == "T01" or "fast" in goal_tags:
+        return "budget", "query_match" if has_matches else "lighter"
+    return "lighter", "filling"
 
 
 def _try_add_drink(
@@ -299,6 +337,8 @@ def generate_menu_options(
     user_restrictions: list[str],
     budget_max: int,
     matched_dishes: list[dict] | None = None,
+    request_context: dict | None = None,
+    soft_exclusions: list[str] | None = None,
 ) -> list[MenuOption]:
     """
     Generate exactly 2 MenuOption objects for a venue.
@@ -316,6 +356,8 @@ def generate_menu_options(
         return []
 
     # 1. Filter out dishes violating restrictions
+    user_restrictions = canonicalize_restrictions(user_restrictions)
+    soft_exclusions = soft_exclusions or []
     safe_dishes = _filter_safe_dishes(dishes, user_restrictions)
     has_restrictions = bool(user_restrictions)
 
@@ -327,28 +369,22 @@ def generate_menu_options(
     if not safe_dishes:
         safe_dishes = dishes
 
-    # 2. Option 1 — show matched query dishes directly (if any), else lighter combo
-    if safe_matched:
-        # Show the actual query-matched dishes (up to 3), then optionally a drink
-        # Prefer food over drinks; drinks-only fallback only if nothing else available
-        food_matched = [d for d in safe_matched if _safe_price(d) > 0
-                        and not _matches_any(_safe_category(d), _DRINK_CATEGORIES)]
-        opt1_dishes = food_matched[:3] if food_matched else [d for d in safe_matched if _safe_price(d) > 0][:3]
-        if not opt1_dishes:
-            opt1_dishes = safe_matched[:3]
+    effective_context = {
+        **(request_context or {}),
+        "soft_exclusions": soft_exclusions,
+    }
+    role1, role2 = _resolve_roles(effective_context, has_restrictions, bool(safe_matched))
+
+    source_pool1 = safe_matched if role1 == "query_match" and safe_matched else safe_dishes
+    opt1_dishes = _select_dishes_for_role(source_pool1, role1, budget_max, count=2, request_context=effective_context)
+    if role1 == "query_match" and effective_context.get("exact_dish"):
+        exact_matches = [dish for dish in opt1_dishes if is_exact_match(dish, effective_context["exact_dish"])]
+        if exact_matches:
+            opt1_dishes = exact_matches[:2]
+    if opt1_dishes:
         remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
         opt1_dishes = _try_add_drink(opt1_dishes, safe_dishes, remaining)
-        opt1_role = "query_match"
-    else:
-        opt1_dishes = _select_dishes_for_role(safe_dishes, "lighter", budget_max, count=2)
-        if opt1_dishes:
-            remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
-            opt1_dishes = _try_add_drink(opt1_dishes, safe_dishes, remaining)
-        opt1_role = "lighter"
-        if has_restrictions and opt1_dishes and all(
-            not _dish_violates_restrictions(d, user_restrictions) for d in opt1_dishes
-        ):
-            opt1_role = "safest"
+    opt1_role = role1
 
     option1 = _build_option(opt1_dishes, opt1_role) if opt1_dishes else None
 
@@ -358,18 +394,23 @@ def generate_menu_options(
     if len(remaining_pool) < 2:
         remaining_pool = safe_dishes
 
-    opt2_dishes = _select_dishes_for_role(remaining_pool, "filling", budget_max, count=2)
+    source_pool2 = safe_matched if role2 == "query_match" and safe_matched else remaining_pool
+    opt2_dishes = _select_dishes_for_role(source_pool2, role2, budget_max, count=2, request_context=effective_context)
     if opt2_dishes:
         remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
         opt2_dishes = _try_add_drink(opt2_dishes, remaining_pool, remaining)
         remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
         opt2_dishes = _try_add_dessert(opt2_dishes, remaining_pool, remaining)
 
-    opt2_role = "filling"
-    if has_restrictions and opt2_dishes and all(
-        not _dish_violates_restrictions(d, user_restrictions) for d in opt2_dishes
-    ):
-        opt2_role = "safest"
+    if opt2_dishes and {_safe_name(d) for d in opt2_dishes} == opt1_names:
+        fallback_pool = [d for d in remaining_pool if _safe_name(d) not in opt1_names]
+        if fallback_pool:
+            opt2_dishes = _select_dishes_for_role(fallback_pool, "filling", budget_max, count=2, request_context=effective_context)
+            if opt2_dishes:
+                remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
+                opt2_dishes = _try_add_drink(opt2_dishes, fallback_pool, remaining)
+
+    opt2_role = role2
 
     option2 = _build_option(opt2_dishes, opt2_role) if opt2_dishes else None
 
@@ -377,7 +418,7 @@ def generate_menu_options(
     options: list[MenuOption] = []
     if option1:
         options.append(option1)
-    if option2:
+    if option2 and (option1 is None or option2.items != option1.items):
         options.append(option2)
 
     return options

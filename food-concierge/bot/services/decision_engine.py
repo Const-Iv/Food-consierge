@@ -1,0 +1,579 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+
+from bot.services.composer import RecommendationCard, compose_recommendations
+from bot.services.confidence import ConfidenceLevel, VenueConfidence, calculate_confidence
+from bot.services.dietary import canonicalize_restrictions
+from bot.services.dish_matcher import is_exact_match
+from bot.services.menu_options import generate_menu_options
+from bot.services.ranking import ScoredVenue, rank_venues
+from bot.services.request_parser import RecommendationRequest, parse_request
+from bot.services.venue_filter import haversine_km, is_venue_valid
+
+
+@dataclass
+class EtaConstraint:
+    max_minutes: int | None = None
+    mode: str = "unknown"            # unknown/limit/minimize
+    route_mode: bool = False
+    return_required: bool = False
+
+
+@dataclass
+class BudgetConstraint:
+    max_rub: int | None = None
+    scope: str = "unknown"           # per_person/total/per_option/unknown
+    strict: bool = False
+
+
+@dataclass
+class NormalizedRequest:
+    query_text: str | None
+    location: tuple[float, float] | None = None
+    location_source: str | None = None
+    anchor_type: str | None = None
+    eta_constraint: EtaConstraint = field(default_factory=EtaConstraint)
+    budget_constraint: BudgetConstraint = field(default_factory=BudgetConstraint)
+    service_mode_required: str | None = None
+    service_mode_preferred: str | None = None
+    occasion: str | None = None
+    party_profile: dict = field(default_factory=dict)
+    hard_restrictions: list[str] = field(default_factory=list)
+    soft_exclusions: list[str] = field(default_factory=list)
+    goal_tags: list[str] = field(default_factory=list)
+    familiarity_bias: str | None = None
+    clarify_flags: list[str] = field(default_factory=list)
+    parser_level_used: str = "structured"
+    parser_confidence: float = 1.0
+    request_family: str | None = None
+    exact_dish: str | None = None
+    cuisine_bias: str | None = None
+
+
+@dataclass
+class DecisionCard:
+    card: RecommendationCard
+    option_roles: list[str] = field(default_factory=list)
+    exact_match: bool = False
+
+
+@dataclass
+class DecisionOutcome:
+    status: str                        # full/partial/clarify_required/empty
+    normalized_request: NormalizedRequest
+    cards: list[RecommendationCard] = field(default_factory=list)
+    decision_cards: list[DecisionCard] = field(default_factory=list)
+    scored_venues: list[ScoredVenue] = field(default_factory=list)
+    confidences: dict[int, VenueConfidence] = field(default_factory=dict)
+    partial_reason: str | None = None
+    response_text: str | None = None
+
+
+@dataclass
+class GoldenCase:
+    test_id: str
+    type_id: str
+    query: str
+    parse_target: str
+
+
+REQUEST_FAMILY_WEIGHTS: dict[str, dict[str, float]] = {
+    "T01": {"distance": 0.24, "service_fit": 0.18, "budget_fit": 0.14, "menu_coverage": 0.16, "restriction_safety": 0.1},
+    "T02": {"budget_fit": 0.32, "menu_coverage": 0.15, "distance": 0.15},
+    "T04": {"restriction_safety": 0.30, "reliability": 0.15, "menu_coverage": 0.15},
+    "T05": {"menu_coverage": 0.2, "budget_fit": 0.14, "restriction_safety": 0.12},
+    "T06": {"menu_coverage": 0.18, "budget_fit": 0.12, "distance": 0.18},
+    "T07": {"menu_coverage": 0.2, "restriction_safety": 0.18, "reliability": 0.1},
+    "T08": {"context_fit": 0.18, "distance": 0.18},
+    "T09": {"distance": 0.25, "service_fit": 0.12},
+    "T10": {"context_fit": 0.22, "reliability": 0.18, "distance": 0.12},
+    "T11": {"context_fit": 0.22, "preference_match": 0.14, "budget_fit": 0.1},
+    "T12": {"restriction_safety": 0.24, "context_fit": 0.18},
+    "T14": {"preference_match": 0.18, "menu_coverage": 0.18},
+    "T15": {"menu_coverage": 0.24, "distance": 0.14},
+    "T16": {"personal_affinity": 0.14},
+    "T17": {"service_fit": 0.16, "context_fit": 0.16},
+    "T18": {"menu_coverage": 0.18, "restriction_safety": 0.15},
+    "T19": {"restriction_safety": 0.2, "menu_coverage": 0.18, "context_fit": 0.15, "budget_fit": 0.15},
+}
+
+
+BLOCKING_CLARIFY_FLAGS: set[str] = {
+    "hard_or_soft",
+    "which_allergy",
+    "which_hard",
+    "format_priority",
+    "which_dish",
+    "goal_required",
+    "missing_core_fields",
+    "criteria_required",
+    "anchor",
+    "budget_priority",
+    "time_of_day",
+    "occasion",
+    "budget_scope",
+    "actual_party",
+}
+
+
+def _midpoint(a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float]:
+    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+
+def _looks_fast(query_text: str | None) -> bool:
+    text = (query_text or "").lower()
+    return any(token in text for token in ("быстро", "срочно", "между встреч", "не опоздать", "без очеред"))
+
+
+def _has_distance_based_eta(query_text: str | None) -> bool:
+    text = (query_text or "").lower()
+    return any(token in text for token in ("радиус", "метр", "км", "пешком"))
+
+
+def normalize_request(parsed: RecommendationRequest, user: dict | None = None) -> NormalizedRequest:
+    user = user or {}
+    user_restrictions = canonicalize_restrictions(_load_json_list(user.get("restrictions")))
+    hard_restrictions = canonicalize_restrictions(user_restrictions + parsed.hard_allergens)
+    soft_exclusions = list(parsed.soft_exclusions)
+    for restriction in hard_restrictions:
+        if restriction in soft_exclusions:
+            soft_exclusions.remove(restriction)
+
+    location = parsed.location
+    location_source = parsed.location_source
+    anchor_type = parsed.anchor_type
+
+    if anchor_type == "home" and user.get("home_lat") is not None and user.get("home_lon") is not None:
+        location = (float(user["home_lat"]), float(user["home_lon"]))
+        location_source = "home"
+    elif anchor_type == "office" and user.get("work_lat") is not None and user.get("work_lon") is not None:
+        location = (float(user["work_lat"]), float(user["work_lon"]))
+        location_source = "work"
+    elif anchor_type == "route":
+        home = None
+        work = None
+        if user.get("home_lat") is not None and user.get("home_lon") is not None:
+            home = (float(user["home_lat"]), float(user["home_lon"]))
+        if user.get("work_lat") is not None and user.get("work_lon") is not None:
+            work = (float(user["work_lat"]), float(user["work_lon"]))
+        if home and work:
+            location = _midpoint(home, work)
+            location_source = "route"
+
+    eta_mode = "limit" if parsed.time_budget_min else "unknown"
+    if _looks_fast(parsed.query_text):
+        eta_mode = "minimize" if parsed.time_budget_min is None else "limit"
+
+    budget_scope = parsed.budget_scope or "unknown"
+    if parsed.budget_limit_rub is not None and budget_scope == "unknown":
+        budget_scope = "per_person"
+
+    familiarity_bias = parsed.familiarity_bias
+    if familiarity_bias is None:
+        discovery_pref = user.get("discovery_pref")
+        if discovery_pref == "more_new":
+            familiarity_bias = "prefer_new"
+        elif discovery_pref == "more_familiar":
+            familiarity_bias = "prefer_familiar"
+
+    return NormalizedRequest(
+        query_text=parsed.query_text,
+        location=location,
+        location_source=location_source,
+        anchor_type=anchor_type,
+        eta_constraint=EtaConstraint(
+            max_minutes=parsed.time_budget_min,
+            mode=eta_mode,
+            route_mode=anchor_type == "route",
+            return_required="вернуться" in (parsed.query_text or "").lower(),
+        ),
+        budget_constraint=BudgetConstraint(
+            max_rub=parsed.budget_limit_rub,
+            scope=budget_scope,
+            strict=parsed.request_family in {"T02", "T04", "T07", "T15", "T19"},
+        ),
+        service_mode_required=parsed.service_mode_required,
+        service_mode_preferred=parsed.service_mode_preferred,
+        occasion=parsed.occasion_type,
+        party_profile={
+            "size": parsed.party_size or 1,
+            "has_child": parsed.occasion_type == "family" or "family" in (parsed.request_family or ""),
+        },
+        hard_restrictions=hard_restrictions,
+        soft_exclusions=soft_exclusions,
+        goal_tags=list(parsed.goal_tags),
+        familiarity_bias=familiarity_bias,
+        clarify_flags=list(parsed.clarify_flags),
+        parser_level_used=parsed.parser_level_used,
+        parser_confidence=parsed.parser_confidence,
+        request_family=parsed.request_family,
+        exact_dish=parsed.exact_dish,
+        cuisine_bias=parsed.cuisine_bias,
+    )
+
+
+def _load_json_list(raw: object) -> list[str]:
+    if isinstance(raw, list):
+        return [str(item) for item in raw]
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return [str(item) for item in parsed]
+        except Exception:
+            return [raw]
+    return []
+
+
+def _user_for_ranking(user: dict | None, normalized: NormalizedRequest) -> dict:
+    base = dict(user or {})
+    base.setdefault("preferred_cuisines", "[]")
+    base["restrictions"] = json.dumps(normalized.hard_restrictions, ensure_ascii=False)
+    if normalized.budget_constraint.max_rub is not None:
+        base["budget_max"] = normalized.budget_constraint.max_rub
+    return base
+
+
+def _context_flags(normalized: NormalizedRequest) -> dict:
+    return {
+        "time_budget_minutes": normalized.eta_constraint.max_minutes,
+        "occasion": normalized.occasion,
+        "party_size": normalized.party_profile.get("size"),
+        "service_mode": normalized.service_mode_required or normalized.service_mode_preferred,
+        "query": normalized.query_text or "",
+        "goal_tags": normalized.goal_tags,
+        "soft_exclusions": normalized.soft_exclusions,
+        "exact_dish": normalized.exact_dish,
+    }
+
+
+def _discovery_pref(normalized: NormalizedRequest, user: dict | None) -> str:
+    if normalized.familiarity_bias == "prefer_new":
+        return "more_new"
+    if normalized.familiarity_bias in {"prefer_familiar", "trust"}:
+        return "more_familiar"
+    return (user or {}).get("discovery_pref") or "balanced"
+
+
+def _supports_service_mode(venue: dict, service_mode: str | None) -> bool:
+    if service_mode is None:
+        return True
+    raw = venue.get("tags_json") or venue.get("tags") or "{}"
+    try:
+        tags = json.loads(raw) if isinstance(raw, str) else (raw or {})
+    except Exception:
+        tags = {}
+
+    if service_mode == "delivery":
+        return (
+            tags.get("delivery") is True
+            or bool(tags.get("chibbis_url"))
+            or bool(tags.get("yandex_eda_url"))
+            or venue.get("venue_type") == "delivery"
+        )
+    if service_mode == "takeaway":
+        return tags.get("takeaway") is not False
+    if service_mode == "dine_in":
+        return tags.get("dine_in") is not False and venue.get("venue_type") != "delivery"
+    return True
+
+
+def _load_venue_tags(venue: dict) -> tuple[set[str], dict]:
+    raw_tags = venue.get("tags") or "[]"
+    try:
+        tags_list = json.loads(raw_tags) if isinstance(raw_tags, str) else (raw_tags or [])
+    except Exception:
+        tags_list = []
+    raw_tags_json = venue.get("tags_json") or "{}"
+    try:
+        tags_json = json.loads(raw_tags_json) if isinstance(raw_tags_json, str) else (raw_tags_json or {})
+    except Exception:
+        tags_json = {}
+    return {str(tag).lower() for tag in tags_list}, tags_json if isinstance(tags_json, dict) else {}
+
+
+def _effective_eta_minutes(scored: ScoredVenue, normalized: NormalizedRequest) -> int:
+    eta = int(scored.eta_minutes or 0)
+    if eta <= 0:
+        return eta
+
+    tags, tags_json = _load_venue_tags(scored.venue)
+    description = (scored.venue.get("description") or "").lower()
+
+    reduction = 0
+    if "fast" in tags or "grab-and-go" in description or "быстро" in description:
+        reduction += 5
+    if tags_json.get("takeaway") is True or "takeaway" in tags:
+        reduction += 3
+    if normalized.service_mode_required == "takeaway" and tags_json.get("takeaway") is True:
+        reduction += 2
+    if normalized.service_mode_required == "delivery" and tags_json.get("delivery") is True:
+        reduction += 2
+    if scored.distance_km <= 0.35:
+        reduction += 1
+
+    penalty = 0
+    if "slow" in tags or scored.venue.get("venue_type") == "fine_dining":
+        penalty += 6
+
+    return max(5, eta - reduction + penalty)
+
+
+def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor_location: tuple[float, float] | None) -> list[dict]:
+    filtered: list[dict] = []
+    for venue in venues:
+        if not venue.get("is_active", 1):
+            continue
+        if not is_venue_valid(venue):
+            continue
+        tags, tags_json = _load_venue_tags(venue)
+        if (
+            normalized.service_mode_required is None
+            and (
+                venue.get("venue_type") == "delivery"
+                or (
+                    tags_json.get("dine_in") is False
+                    and (
+                        normalized.party_profile.get("size", 1) > 1
+                        or normalized.request_family in {"T10", "T11", "T12", "T13"}
+                        or normalized.occasion in {"meeting", "date", "family", "pair", "friends"}
+                    )
+                )
+            )
+            and (
+                normalized.party_profile.get("size", 1) > 1
+                or normalized.request_family in {"T10", "T11", "T12", "T13"}
+                or normalized.occasion in {"meeting", "date", "family", "pair", "friends"}
+            )
+        ):
+            continue
+        if not _supports_service_mode(venue, normalized.service_mode_required):
+            continue
+        if anchor_location and venue.get("lat") is not None and venue.get("lon") is not None:
+            distance = haversine_km(anchor_location[0], anchor_location[1], float(venue["lat"]), float(venue["lon"]))
+            max_radius = 15.0
+            if normalized.eta_constraint.max_minutes and normalized.eta_constraint.max_minutes <= 15:
+                max_radius = 2.5
+            elif normalized.anchor_type in {"home", "office", "route", "metro"}:
+                max_radius = 6.0
+            if distance > max_radius:
+                continue
+        filtered.append(venue)
+    return filtered
+
+
+def _confidence_reject(confidence: VenueConfidence, normalized: NormalizedRequest) -> bool:
+    if normalized.request_family != "T04" and "safe" not in normalized.goal_tags and not normalized.hard_restrictions:
+        return confidence.level == ConfidenceLevel.INSUFFICIENT
+    if confidence.level not in {ConfidenceLevel.HIGH, ConfidenceLevel.MEDIUM}:
+        return True
+    return any(risk.severity == "critical" for risk in confidence.risks)
+
+
+def _menu_request_context(normalized: NormalizedRequest) -> dict:
+    keywords = [word for word in (normalized.query_text or "").lower().split() if len(word) > 2]
+    return {
+        "goal_tags": normalized.goal_tags,
+        "request_family": normalized.request_family,
+        "exact_dish": normalized.exact_dish,
+        "keywords": keywords,
+    }
+
+
+def _format_cards_text(cards: list[RecommendationCard], status: str, reason: str | None = None) -> str:
+    if not cards:
+        if status == "clarify_required":
+            return "Нужно уточнение по запросу, чтобы не придумывать неподходящий вариант."
+        if reason:
+            return reason
+        return "Подходящих вариантов сейчас не нашлось."
+
+    lines = []
+    for index, card in enumerate(cards, start=1):
+        line = f"{index}. {card.relationship_label}: {card.venue.get('name', '')}"
+        if card.fit_explanation:
+            line += f"\n   {card.fit_explanation}"
+        lines.append(line)
+    if status == "partial" and reason:
+        lines.append(f"\n{reason}")
+    return "\n\n".join(lines)
+
+
+def _requires_clarifier(normalized: NormalizedRequest) -> bool:
+    if normalized.request_family == "T20":
+        return True
+    return bool(set(normalized.clarify_flags) & BLOCKING_CLARIFY_FLAGS)
+
+
+async def run_decision_engine(
+    *,
+    query: str,
+    lat: float | None,
+    lon: float | None,
+    user: dict | None,
+    venues: list[dict],
+    affinities: dict[int, dict] | None = None,
+    clarifier_data: dict | None = None,
+) -> DecisionOutcome:
+    parsed = await parse_request(
+        query_text=query,
+        lat=lat,
+        lon=lon,
+        budget_max=(user or {}).get("budget_max"),
+        user_profile=user,
+        clarifier_data=clarifier_data,
+    )
+    normalized = normalize_request(parsed, user)
+
+    if _requires_clarifier(normalized):
+        return DecisionOutcome(
+            status="clarify_required",
+            normalized_request=normalized,
+            partial_reason="Запрос противоречивый или неполный; нужен clarifier.",
+            response_text=_format_cards_text([], "clarify_required"),
+        )
+
+    anchor_location = normalized.location
+    filtered_venues = _pre_filter_venues(venues, normalized, anchor_location)
+    if not filtered_venues or anchor_location is None:
+        return DecisionOutcome(
+            status="empty",
+            normalized_request=normalized,
+            partial_reason="Недостаточно данных для детерминированного подбора.",
+            response_text=_format_cards_text([], "empty", "Недостаточно данных для подбора."),
+        )
+
+    user_for_ranking = _user_for_ranking(user, normalized)
+    weights = REQUEST_FAMILY_WEIGHTS.get(normalized.request_family or "", None)
+    scored = rank_venues(
+        venues=filtered_venues,
+        user_lat=anchor_location[0],
+        user_lon=anchor_location[1],
+        user=user_for_ranking,
+        query=query,
+        context_flags=_context_flags(normalized),
+        affinities=affinities or {},
+        weights=weights,
+        budget_max_override=normalized.budget_constraint.max_rub,
+    )
+
+    confidences: dict[int, VenueConfidence] = {}
+    options_by_venue: dict[int, list[dict]] = {}
+    menu_context = _menu_request_context(normalized)
+    hard_restrictions = normalized.hard_restrictions
+
+    for sv in scored:
+        venue_id = sv.venue.get("id")
+        if venue_id is None:
+            continue
+        sv.eta_minutes = _effective_eta_minutes(sv, normalized)
+
+        confidence = calculate_confidence(sv.venue, hard_restrictions, sv.matched_dishes)
+        confidences[venue_id] = confidence
+
+        if _confidence_reject(confidence, normalized):
+            sv.rejection_reason = sv.rejection_reason or "low_confidence"
+            continue
+
+        if normalized.exact_dish and not any(is_exact_match(d, normalized.exact_dish) for d in sv.matched_dishes):
+            sv.rejection_reason = sv.rejection_reason or "exact_dish_missing"
+            continue
+
+        if (
+            normalized.eta_constraint.max_minutes
+            and not _has_distance_based_eta(normalized.query_text)
+            and sv.eta_minutes > normalized.eta_constraint.max_minutes
+        ):
+            sv.rejection_reason = sv.rejection_reason or "too_slow"
+            continue
+
+        raw_dishes = sv.venue.get("dishes_json") or sv.venue.get("delivery_dishes_json") or "[]"
+        try:
+            dishes = json.loads(raw_dishes)
+        except Exception:
+            dishes = []
+
+        options = generate_menu_options(
+            dishes=dishes,
+            user_restrictions=hard_restrictions,
+            budget_max=normalized.budget_constraint.max_rub or user_for_ranking.get("budget_max") or 2000,
+            matched_dishes=sv.matched_dishes,
+            request_context=menu_context,
+            soft_exclusions=normalized.soft_exclusions,
+        )
+        if len(options) < 2:
+            sv.rejection_reason = sv.rejection_reason or "insufficient_menu_options"
+            continue
+
+        if normalized.budget_constraint.strict and normalized.budget_constraint.max_rub is not None:
+            if any(option.total_price > normalized.budget_constraint.max_rub for option in options):
+                sv.rejection_reason = sv.rejection_reason or "budget_miss"
+                continue
+
+        options_by_venue[venue_id] = [
+            {
+                "role": option.role,
+                "role_label": option.role_label,
+                "items": [{"name": item.dish_name, "price": item.price} for item in option.items],
+                "total_price": option.total_price,
+            }
+            for option in options
+        ]
+
+    cards = compose_recommendations(
+        scored_venues=scored[:12],
+        confidences=confidences,
+        user_query=query,
+        discovery_pref=_discovery_pref(normalized, user),
+    )
+
+    decision_cards: list[DecisionCard] = []
+    hydrated_cards: list[RecommendationCard] = []
+    for card in cards:
+        venue_id = card.venue.get("id")
+        if venue_id is None or venue_id not in options_by_venue:
+            continue
+        card.menu_options = options_by_venue[venue_id]
+        hydrated_cards.append(card)
+        decision_cards.append(
+            DecisionCard(
+                card=card,
+                option_roles=[option["role"] for option in card.menu_options],
+                exact_match=bool(
+                    normalized.exact_dish
+                    and any(
+                        is_exact_match({"name": item["name"]}, normalized.exact_dish)
+                        for option in card.menu_options
+                        for item in option["items"]
+                    )
+                ),
+            )
+        )
+
+    if not hydrated_cards:
+        return DecisionOutcome(
+            status="empty",
+            normalized_request=normalized,
+            scored_venues=scored,
+            confidences=confidences,
+            partial_reason="Сильных валидных карточек не нашлось.",
+            response_text=_format_cards_text([], "empty", "Сильных валидных карточек не нашлось."),
+        )
+
+    status = "full" if len(hydrated_cards) >= 3 else "partial"
+    reason = None
+    if status == "partial":
+        reason = "Нашлись только частично подходящие варианты, без мусорного добивания выдачи."
+
+    return DecisionOutcome(
+        status=status,
+        normalized_request=normalized,
+        cards=hydrated_cards,
+        decision_cards=decision_cards,
+        scored_venues=scored,
+        confidences=confidences,
+        partial_reason=reason,
+        response_text=_format_cards_text(hydrated_cards, status, reason),
+    )

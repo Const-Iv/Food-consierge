@@ -21,6 +21,7 @@ from bot.services.venue_filter import detect_dog_request, two_stage_filter, is_v
 from bot.services.ranking import rank_venues, ScoredVenue
 from bot.services.confidence import calculate_confidence
 from bot.services.composer import compose_recommendations, RecommendationCard
+from bot.services.decision_engine import run_decision_engine
 from bot.services.menu_options import generate_menu_options, format_menu_options_text
 from bot.services.prompt_builder import build_structured_system_prompt, build_structured_user_context
 from bot.services.claude_client import get_recommendation
@@ -80,8 +81,6 @@ async def run_recommendation_pipeline(
     # 2. Get venues and user data
     all_venues = await get_venues_all()
     food_query = context.user_data.get("food_query", "посоветуй что поесть")
-    restrictions = json.loads(user.get("restrictions") or "[]")
-
     # 2b. Two-stage radius filter: extend from primary to 5 km if not enough valid venues
     nearby_venues = two_stage_filter(all_venues, lat, lon, primary_km=config.VENUE_RADIUS_KM, extended_km=5.0)
     valid = [v for v in nearby_venues if is_venue_valid(v)]
@@ -105,58 +104,22 @@ async def run_recommendation_pipeline(
     affinities_list = await get_user_affinities(user["id"])
     affinities = {a["venue_id"]: a for a in affinities_list}
 
-    # 3b. Load A/B experiment variants
-    experiment_variants = await get_experiment_variants(user["id"])
-
-    # 3c. Detect scenario and get tuned weights
-    scenario_weights, scenario_label = get_scenario_weights(food_query)
-
-    # 4. RANK venues (deterministic scoring)
-    context_flags = {"dog_friendly": detect_dog_request(food_query), "experiments": experiment_variants}
-    scored = rank_venues(
-        venues=valid,
-        user_lat=lat, user_lon=lon,
-        user=user,
+    # 3b. Shared deterministic engine
+    outcome = await run_decision_engine(
         query=food_query,
-        context_flags=context_flags,
+        lat=lat,
+        lon=lon,
+        user=user,
+        venues=nearby_venues,
         affinities=affinities,
-        weights=scenario_weights,
     )
-
-    # 5. CONFIDENCE assessment for top candidates
-    confidences = {}
-    for sv in scored[:10]:
-        conf = calculate_confidence(sv.venue, restrictions, sv.matched_dishes)
-        confidences[sv.venue["id"]] = conf
-
-    # 6. COMPOSE recommendation cards (familiar/new balance)
-    discovery_pref = user.get("discovery_pref") or "balanced"
-    cards = compose_recommendations(scored[:10], confidences, food_query, discovery_pref=discovery_pref)
+    cards = outcome.cards
+    scored = outcome.scored_venues
 
     if not cards:
         await log_event("empty_response", user_id=user["id"], payload={"query": food_query, "lat": lat, "lon": lon})
-        await update.message.reply_text("Не нашёл подходящих заведений \U0001f614 Попробуй другой запрос.")
+        await update.message.reply_text(outcome.response_text or "Не нашёл подходящих заведений \U0001f614 Попробуй другой запрос.")
         return ConversationHandler.END
-
-    # 7. GENERATE menu options for each card
-    for card in cards:
-        dishes_raw = card.venue.get("dishes_json") or "[]"
-        try:
-            dishes = json.loads(dishes_raw)
-        except Exception:
-            dishes = []
-        options = generate_menu_options(
-            dishes, restrictions, user.get("budget_max") or 2000, card.matched_dishes
-        )
-        card.menu_options = [
-            {
-                "role": o.role,
-                "role_label": o.role_label,
-                "items": [{"name": i.dish_name, "price": i.price} for i in o.items],
-                "total_price": o.total_price,
-            }
-            for o in options
-        ]
 
     # 8. CLAUDE enrichment (personal insights only)
     claude_start = time.monotonic()
@@ -197,13 +160,17 @@ async def run_recommendation_pipeline(
     # 9. SAVE recommendation snapshot
     context_snapshot = {
         "cuisines": json.loads(user.get("preferred_cuisines") or "[]"),
-        "restrictions": restrictions,
+        "restrictions": outcome.normalized_request.hard_restrictions,
         "budget_max": user.get("budget_max"),
         "venue_count": len(nearby_venues),
         "valid_count": len(valid),
-        "scenario": scenario_label,
+        "scenario": outcome.normalized_request.request_family,
         "degraded": degraded,
-        **context_flags,
+        "parser_level": outcome.normalized_request.parser_level_used,
+        "parser_confidence": round(outcome.normalized_request.parser_confidence, 2),
+        "goal_tags": outcome.normalized_request.goal_tags,
+        "anchor_type": outcome.normalized_request.anchor_type,
+        "status": outcome.status,
     }
     request_id = await save_recommendation_request(
         user["id"], food_query, lat, lon, json.dumps(context_snapshot, ensure_ascii=False),
@@ -277,6 +244,10 @@ async def run_recommendation_pipeline(
         await log_event("degraded_response", user_id=user["id"], payload={"valid_count": len(valid), "query": food_query})
         await update.message.reply_text(
             f"Нашёл только {len(valid)} подходящих мест. Для большего выбора попробуй другой запрос."
+        )
+    elif outcome.status == "partial":
+        await update.message.reply_text(
+            outcome.partial_reason or "Ответ частичный: сильных вариантов меньше обычного, но без мусорного добивания."
         )
 
     # Soft-conversion for guest users

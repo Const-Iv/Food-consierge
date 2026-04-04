@@ -9,6 +9,8 @@ import json
 import math
 from dataclasses import dataclass, field, asdict
 
+from bot.services.dietary import canonicalize_restrictions, dish_conflicts_with_restriction
+from bot.services.dish_matcher import score_dish_for_request
 from bot.services.venue_filter import haversine_km, extract_keywords, extract_modifier_tags, _score_dish
 
 
@@ -22,6 +24,7 @@ class ScoreBreakdown:
     budget_fit: float = 0.0         # 0-1, within budget is better
     context_fit: float = 0.0        # 0-1, matches occasion/time/party
     menu_coverage: float = 0.0      # 0-1, has dishes matching query
+    menu_goal_fit: float = 0.0      # 0-1, matched dishes align with request goal
     restriction_safety: float = 0.0 # 0-1, safe for user restrictions
     preference_match: float = 0.0   # 0-1, matches cuisine prefs
     reliability: float = 0.0        # 0-1, data quality/freshness
@@ -347,18 +350,11 @@ def restriction_safety_score(
     if not venue_dishes:
         return 0.5  # no dish data — uncertain
 
-    restrictions_lower = {r.lower() for r in user_restrictions}
+    restrictions = canonicalize_restrictions(user_restrictions)
     safe_count = 0
 
     for dish in venue_dishes:
-        allergens_raw = dish.get("allergens") or []
-        if isinstance(allergens_raw, str):
-            try:
-                allergens_raw = json.loads(allergens_raw)
-            except Exception:
-                allergens_raw = [allergens_raw]
-        allergens_lower = {a.lower() for a in allergens_raw}
-        if not allergens_lower & restrictions_lower:
+        if not any(dish_conflicts_with_restriction(dish, restriction) for restriction in restrictions):
             safe_count += 1
 
     return _clamp(safe_count / len(venue_dishes))
@@ -432,8 +428,9 @@ def preference_match_score(
 def reliability_score(venue: dict) -> float:
     """Data quality score based on available information.
 
-    Each of 4 base factors adds 0.2 (max 0.8), plus +0.2 bonus if venue has
-    5+ reviews (from _review_count). Total is capped at 1.0.
+    Four base factors together produce the full 1.0 score:
+    menu data, prices, ratings, and contact data.
+    Recent reviews keep the score strong when base data is slightly incomplete.
     """
     score = 0.0
 
@@ -441,25 +438,25 @@ def reliability_score(venue: dict) -> float:
     try:
         dishes = json.loads(venue.get("dishes_json") or venue.get("delivery_dishes_json") or "[]")
         if dishes:
-            score += 0.2
+            score += 0.25
     except Exception:
         pass
 
     # Has prices (avg_check)
     if venue.get("avg_check") and venue["avg_check"] > 0:
-        score += 0.2
+        score += 0.25
 
     # Has ratings (any)
     if venue.get("rating_2gis") or venue.get("rating_yandex"):
-        score += 0.2
+        score += 0.25
 
-    # Has phone
-    if venue.get("phone"):
-        score += 0.2
+    # Has contact path
+    if venue.get("phone") or venue.get("maps_url") or venue.get("url_2gis") or venue.get("url_yandex"):
+        score += 0.25
 
     # Bonus: has recent reviews (5+)
-    if venue.get("_review_count", 0) >= 5:
-        score += 0.2
+    if venue.get("_review_count", 0) >= 5 and score < 1.0:
+        score += 0.1
 
     return _clamp(score)
 
@@ -656,6 +653,7 @@ def rank_venues(
         user_restrictions = json.loads(user.get("restrictions") or "[]")
     except Exception:
         user_restrictions = []
+    user_restrictions = canonicalize_restrictions(user_restrictions)
 
     budget_min = user.get("budget_min") or 0
     budget_max = budget_max_override or user.get("budget_max") or 99999
@@ -667,6 +665,9 @@ def rank_venues(
         context_flags = {}
     context_flags.setdefault("query", query)
     time_budget = context_flags.get("time_budget_minutes")
+    goal_tags = context_flags.get("goal_tags") or []
+    soft_exclusions = context_flags.get("soft_exclusions") or []
+    exact_dish = context_flags.get("exact_dish")
 
     results: list[ScoredVenue] = []
 
@@ -700,13 +701,26 @@ def rank_venues(
         query_phrase = query.lower().strip()
         if keywords:
             scored_dishes = sorted(
-                ((d, _score_dish(d, keywords, budget_max, query_phrase=query_phrase, modifier_tags=modifier_tags or None)) for d in dishes),
+                (
+                    (
+                        d,
+                        score_dish_for_request(
+                            d,
+                            keywords,
+                            budget_max=budget_max,
+                            goal_tags=goal_tags,
+                            soft_exclusions=soft_exclusions,
+                            exact_dish=exact_dish,
+                        ),
+                    )
+                    for d in dishes
+                ),
                 key=lambda x: -x[1],
             )
             matched = [d for d, s in scored_dishes if s > 0][:6]
+            goal_fit = sum(max(s, 0.0) for _, s in scored_dishes[:3]) / 9.0 if scored_dishes else 0.0
             if scored_dishes and scored_dishes[0][1] > 0:
                 best_dish_score = scored_dishes[0][1]
-            # Compute keyword coverage: what fraction of keywords are covered by any matched dish
             if len(keywords) > 1 and matched:
                 covered = set()
                 for d in matched:
@@ -719,6 +733,7 @@ def rank_venues(
                 kw_coverage = len(covered) / len(keywords)
         else:
             matched = []
+            goal_fit = 0.0
 
         # Get affinity record
         venue_id = venue.get("id")
@@ -730,6 +745,7 @@ def rank_venues(
             budget_fit=budget_fit_score(venue.get("avg_check"), budget_min, budget_max),
             context_fit=context_fit_score(venue, context_flags),
             menu_coverage=menu_coverage_score(matched, len(dishes), best_dish_score, kw_coverage),
+            menu_goal_fit=_clamp(goal_fit),
             restriction_safety=restriction_safety_score(
                 matched if matched else dishes[:10],  # check matched or sample
                 user_restrictions,

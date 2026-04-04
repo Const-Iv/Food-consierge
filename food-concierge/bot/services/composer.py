@@ -371,14 +371,11 @@ def compose_recommendations(
     familiar_cards.sort(key=lambda c: -c.total_score)
     new_cards.sort(key=lambda c: -c.total_score)
 
-    primary = familiar_cards + new_cards
-
-    # Build extra cards (beyond primary TARGET_CARDS)
-    extra_cards: list[RecommendationCard] = []
-    for sv in extras:
-        venue_id = sv.venue.get("id")
+    if discovery_pref == "more_familiar" and not familiar_cards and familiar:
+        preferred = familiar[0]
+        venue_id = preferred.venue.get("id")
         conf = confidences.get(venue_id) if venue_id else None
-        rel_type = "familiar" if sv.is_familiar else "new"
-        extra_cards.append(_build_card(sv, conf, rel_type))
+        familiar_cards = [_build_card(preferred, conf, "familiar")]
+        new_cards = new_cards[: max(0, TARGET_CARDS - 1)]
 
-    return primary + extra_cards
+    return familiar_cards + new_cards
