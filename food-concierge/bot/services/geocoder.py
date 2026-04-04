@@ -6,7 +6,15 @@ import config
 async def _nominatim_search(query: str) -> tuple[float, float, str] | None:
     """Single Nominatim lookup. Returns (lat, lon, display_name) or None."""
     headers = {"User-Agent": config.NOMINATIM_USER_AGENT}
-    params = {"q": query, "format": "json", "limit": 1, "addressdetails": 0}
+    params = {
+        "q": query,
+        "format": "json",
+        "limit": 1,
+        "addressdetails": 0,
+        "countrycodes": "ru",
+        "viewbox": "49.0,58.8,50.3,58.4",
+        "bounded": 1,
+    }
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.get(config.NOMINATIM_URL, params=params, headers=headers)
