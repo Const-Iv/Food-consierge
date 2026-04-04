@@ -102,7 +102,7 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
         <div className="w-10" />
       </header>
 
-      <main className="px-5 pb-32 pt-6 space-y-7">
+      <main className="px-5 pb-24 pt-6 space-y-7">
         {/* Venue card */}
         <section className="bg-[#262626] rounded-xl p-4 flex items-center gap-4">
           <div className="w-10 h-10 rounded-lg bg-[#131313] flex items-center justify-center shrink-0">
@@ -207,7 +207,7 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
       </main>
 
       {/* Footer actions */}
-      <footer className="fixed bottom-0 left-0 w-full px-5 pt-4 pb-32 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent flex flex-col gap-3">
+      <footer className="fixed bottom-0 left-0 w-full px-5 pt-4 pb-24 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent flex flex-col gap-3">
         <button
           onClick={handleSubmit}
           disabled={!overall || sending}

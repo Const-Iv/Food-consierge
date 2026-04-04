@@ -57,12 +57,13 @@ function getTgLocationManager(): any {
 
 export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: HomeProps) {
   const [query, setQuery] = useState(initialQuery)
-  const [timeChip, setTimeChip] = useState<string | null>(null)
+  const [timeChip, setTimeChip] = useState<string | null>(() => localStorage.getItem('fc_time_preference'))
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [locationMode, setLocationMode] = useState<LocationMode>('auto')
   const [manualAddress, setManualAddress] = useState('')
-  const [geoState, setGeoState] = useState<'idle' | 'loading' | 'granted' | 'error'>('idle')
-  const [geoCoords, setGeoCoords] = useState<{ lat: number; lon: number } | null>(null)
+  const savedGeo = (() => { try { const r = localStorage.getItem('fc_geo_coords'); return r ? JSON.parse(r) as { lat: number; lon: number } : null } catch { return null } })()
+  const [geoState, setGeoState] = useState<'idle' | 'loading' | 'granted' | 'error'>(savedGeo ? 'granted' : 'idle')
+  const [geoCoords, setGeoCoords] = useState<{ lat: number; lon: number } | null>(savedGeo)
   const [geocoding, setGeocoding] = useState(false)
   const [geoError, setGeoError] = useState('')
   const [weather, setWeather] = useState<WeatherData | null>(null)
@@ -98,6 +99,7 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
           if (loc) {
             setGeoState('granted')
             setGeoCoords({ lat: loc.latitude, lon: loc.longitude })
+            try { localStorage.setItem('fc_geo_coords', JSON.stringify({ lat: loc.latitude, lon: loc.longitude })) } catch {}
             onSuccess(loc.latitude, loc.longitude)
           } else {
             setGeoState('error')
@@ -112,6 +114,7 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
         pos => {
           setGeoState('granted')
           setGeoCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+          try { localStorage.setItem('fc_geo_coords', JSON.stringify({ lat: pos.coords.latitude, lon: pos.coords.longitude })) } catch {}
           onSuccess(pos.coords.latitude, pos.coords.longitude)
         },
         () => {
@@ -187,7 +190,7 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
   const hasWork = !!profile?.work_address
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e] pb-32">
+    <div className="min-h-screen bg-[#0e0e0e] pb-24">
       {/* Header */}
       <header className="fixed top-0 w-full z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
         <span className="material-symbols-outlined text-[#cefc20]">restaurant_menu</span>

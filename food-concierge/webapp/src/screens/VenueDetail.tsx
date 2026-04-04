@@ -146,7 +146,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e] pb-32">
+    <div className="min-h-screen bg-[#0e0e0e] pb-24">
       {/* Fixed Top AppBar */}
       <header className="fixed top-0 w-full z-50 flex justify-between items-center px-5 h-16 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
         <button
