@@ -42,6 +42,7 @@
    - вливает задачу в удалённый `main`;
    - дожидается post-merge checks или auto-deploy на `main`, если scope затронул runtime-пути;
    - подтягивает локальный `main`.
+   - для PR automation берёт GitHub auth из `--github-token`, `GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_PAT` или из настроенного `git credential helper` для `github.com`.
 4. После успешного publish `task:finish` удаляет локальный worktree и локальную ветку.
 5. Если publish или QA падают, cleanup не выполняется: worktree, ветка и task-state сохраняются для продолжения работы.
 
