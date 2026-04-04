@@ -21,10 +21,12 @@ const CONSENT_ITEMS = [
   { id: 'marketing', label: 'Получать рекомендации и обновления', tag: 'по желанию', required: false, desc: 'Необязательно, но полезно.' },
 ] as const
 
-type Step = 'welcome' | 'phone' | 'consents' | 'ai-input' | 'profile-review'
+type Step = 'welcome' | 'geo' | 'time' | 'phone' | 'consents' | 'ai-input' | 'profile-review'
 
-const STEP_INDEX: Record<Step, number> = { welcome: 0, phone: 1, consents: 2, 'ai-input': 3, 'profile-review': 4 }
-const TOTAL_STEPS = 5
+// Quick flow: welcome → geo → time → done (3 steps)
+// Full flow:  welcome → phone → consents → ai-input → profile-review (5 steps)
+const QUICK_STEPS: Step[] = ['welcome', 'geo', 'time']
+const FULL_STEPS: Step[] = ['welcome', 'phone', 'consents', 'ai-input', 'profile-review']
 
 interface Props {
   onComplete: () => void
@@ -35,11 +37,14 @@ function getTgWebApp(): any {
   try { return (window as any).Telegram?.WebApp } catch { return null }
 }
 
-function StepIndicator({ step }: { step: Step }) {
-  const idx = STEP_INDEX[step]
+function StepIndicator({ step, flow }: { step: Step; flow: 'quick' | 'full' }) {
+  const steps = flow === 'quick' ? QUICK_STEPS : FULL_STEPS
+  const idx = steps.indexOf(step)
+  const total = steps.length
+  if (idx < 0) return null
   return (
     <div className="flex items-center gap-1.5 mb-6">
-      {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+      {steps.map((_, i) => (
         <div
           key={i}
           className={`h-1 rounded-full transition-all ${
@@ -48,18 +53,29 @@ function StepIndicator({ step }: { step: Step }) {
         />
       ))}
       <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">
-        {idx + 1} из {TOTAL_STEPS}
+        {idx + 1} из {total}
       </span>
     </div>
   )
 }
 
+function getTgLocationManager(): any {
+  try { return (window as any).Telegram?.WebApp?.LocationManager } catch { return null }
+}
+
 export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   const [step, setStep] = useState<Step>('welcome')
+  const [flow, setFlow] = useState<'quick' | 'full'>('quick')
   const [phoneLoading, setPhoneLoading] = useState(false)
   const [phoneError, setPhoneError] = useState('')
   const [manualPhone, setManualPhone] = useState('')
   const [showManual, setShowManual] = useState(false)
+
+  // Geo state
+  const [geoState, setGeoState] = useState<'idle' | 'loading' | 'granted' | 'error'>('idle')
+  const [geoError, setGeoError] = useState('')
+  // Time state
+  const [timeChoice, setTimeChoice] = useState<string | null>(null)
 
   const [consents, setConsents] = useState<Record<string, boolean>>({
     terms: true, data: true, food: true, marketing: false,
@@ -120,7 +136,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     setPhoneLoading(false)
   }
 
-  const handleGuestSkip = async () => {
+  const finishAsGuest = async () => {
     try {
       const tg = getTgWebApp()
       const tgId = tg?.initDataUnsafe?.user?.id?.toString() ?? '0'
@@ -130,12 +146,56 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     onComplete()
   }
 
+  const handleQuickStart = () => {
+    setFlow('quick')
+    setStep('geo')
+  }
+
   const handleStartFull = () => {
+    setFlow('full')
     if (skipPhone) {
       setStep('consents')
     } else {
       setStep('phone')
     }
+  }
+
+  const requestGeo = () => {
+    setGeoState('loading')
+    setGeoError('')
+
+    const lm = getTgLocationManager()
+    if (lm) {
+      const tryGet = () => {
+        lm.getLocation((loc: any) => {
+          if (loc) {
+            setGeoState('granted')
+          } else {
+            setGeoState('error')
+            setGeoError('Геолокация недоступна')
+          }
+        })
+      }
+      if (lm.isInited) tryGet()
+      else lm.init(() => tryGet())
+    } else if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        () => setGeoState('granted'),
+        () => { setGeoState('error'); setGeoError('Геолокация недоступна — укажите адрес на экране поиска') },
+        { timeout: 10000 },
+      )
+    } else {
+      setGeoState('error')
+      setGeoError('Геолокация не поддерживается')
+    }
+  }
+
+  const handleGeoNext = () => {
+    setStep('time')
+  }
+
+  const handleTimeNext = () => {
+    finishAsGuest()
   }
 
   const handleConsents = async () => {
@@ -247,7 +307,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               </button>
 
               <button
-                onClick={handleGuestSkip}
+                onClick={handleQuickStart}
                 className="flex items-center justify-between p-5 rounded-xl border border-white/10 bg-white/5 text-white font-bold text-lg active:scale-[0.98] transition-all"
               >
                 <div className="flex flex-col items-start text-left">
@@ -258,9 +318,137 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               </button>
             </div>
           </div>
-
-          <StepIndicator step="welcome" />
         </main>
+      </div>
+    )
+  }
+
+  // ── Geo Permission step (quick flow) ──
+  if (step === 'geo') {
+    return (
+      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
+        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+            <span className="material-symbols-outlined">arrow_back</span>
+          </button>
+          <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+          <div className="w-6" />
+        </header>
+
+        <main className="flex-1 flex flex-col items-center justify-center px-5 pb-32">
+          <StepIndicator step="geo" flow={flow} />
+
+          <div className="w-full max-w-sm text-center space-y-6">
+            <div className="w-20 h-20 rounded-full bg-[#cefc20]/10 flex items-center justify-center mx-auto">
+              <span className="material-symbols-outlined text-[#cefc20] text-4xl">my_location</span>
+            </div>
+
+            <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">
+              Показывать места рядом с вами?
+            </h2>
+            <p className="text-[#ababab] text-base leading-relaxed">
+              Это нужно, чтобы искать заведения рядом и считать время до них.
+            </p>
+
+            {geoError && (
+              <div className="px-4 py-3 rounded-xl bg-red-900/20 border border-red-500/20 text-red-400 text-sm">
+                {geoError}
+              </div>
+            )}
+
+            <button
+              onClick={requestGeo}
+              disabled={geoState === 'loading'}
+              className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.15)] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2 uppercase tracking-widest text-sm"
+            >
+              {geoState === 'loading' ? (
+                <><div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" /> Определяю...</>
+              ) : geoState === 'granted' ? (
+                <><span className="material-symbols-outlined text-lg">check_circle</span> Геолокация определена</>
+              ) : 'Разрешить геолокацию'}
+            </button>
+
+            <button
+              onClick={handleGeoNext}
+              className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#cefc20] transition-colors"
+            >
+              {geoState === 'granted' ? 'Продолжить' : 'Указать адрес вручную'}
+            </button>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  // ── Time Selection step (quick flow) ──
+  if (step === 'time') {
+    return (
+      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
+        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep('geo')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+            <span className="material-symbols-outlined">arrow_back</span>
+          </button>
+          <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+          <div className="w-6" />
+        </header>
+
+        <main className="flex-1 px-5 pt-8 pb-32">
+          <StepIndicator step="time" flow={flow} />
+
+          <div className="max-w-sm mx-auto text-center mb-10">
+            <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight mb-3">
+              Сколько у вас времени?
+            </h2>
+            <p className="text-[#ababab] text-base">
+              Мы подберём места, где вы точно успеете поесть.
+            </p>
+          </div>
+
+          <div className="max-w-sm mx-auto space-y-4">
+            <button
+              onClick={() => setTimeChoice('45')}
+              className={`w-full p-6 rounded-xl text-left transition-all active:scale-[0.98] ${
+                timeChoice === '45'
+                  ? 'bg-[#262626] border-2 border-[#cefc20]/60'
+                  : 'bg-[#262626] border-2 border-transparent hover:border-[#cefc20]/20'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '45' ? 'text-[#cefc20]' : 'text-white'}`}>45 мин</span>
+                <span className="material-symbols-outlined text-[#ababab] text-3xl">schedule</span>
+              </div>
+              <span className="font-semibold text-lg text-white block">Быстрый перекус</span>
+              <span className="text-sm text-[#ababab]">Идеально для тех, кто спешит</span>
+            </button>
+
+            <button
+              onClick={() => setTimeChoice('60+')}
+              className={`w-full p-6 rounded-xl text-left transition-all active:scale-[0.98] ${
+                timeChoice === '60+'
+                  ? 'bg-[#262626] border-2 border-[#cefc20]/60'
+                  : 'bg-[#262626] border-2 border-transparent hover:border-[#cefc20]/20'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '60+' ? 'text-[#cefc20]' : 'text-white'}`}>60+ мин</span>
+                <span className="material-symbols-outlined text-[#ababab] text-3xl">restaurant</span>
+              </div>
+              <span className="font-semibold text-lg text-white block">Спокойный обед</span>
+              <span className="text-sm text-[#ababab]">Для полноценного отдыха и вкуса</span>
+            </button>
+          </div>
+        </main>
+
+        <footer className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent">
+          <button
+            onClick={handleTimeNext}
+            disabled={!timeChoice}
+            className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.15)] active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+          >
+            Показать варианты
+            <span className="material-symbols-outlined">chevron_right</span>
+          </button>
+        </footer>
       </div>
     )
   }
@@ -279,7 +467,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         </header>
 
         <main className="relative z-10 px-5 py-24 w-full max-w-sm mx-auto">
-          <StepIndicator step="phone" />
+          <StepIndicator step="phone" flow={flow} />
 
           <div className="glass-panel p-8 rounded-2xl shadow-2xl">
             <div className="space-y-4 mb-8 text-center">
@@ -352,7 +540,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     const requiredMet = CONSENT_ITEMS.filter(c => c.required).every(c => consents[c.id])
     return (
       <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-32">
-        <StepIndicator step="consents" />
+        <StepIndicator step="consents" flow={flow} />
         <div className="mb-8">
           <h2 className="font-['Manrope'] text-3xl font-bold text-white mb-2">
             Ваши согласия
@@ -406,7 +594,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
     return (
       <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
-        <StepIndicator step="ai-input" />
+        <StepIndicator step="ai-input" flow={flow} />
 
         <section className="mb-8">
           <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Ваши предпочтения</p>
@@ -470,7 +658,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Profile Review step ──
   return (
     <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
-      <StepIndicator step="profile-review" />
+      <StepIndicator step="profile-review" flow={flow} />
 
       <section className="mb-8">
         <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Готово</p>
