@@ -1,0 +1,219 @@
+{% extends "cabinet/base.html" %}
+{% block title %}Статистика — {{ venue.name }} — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-gray-900">Статистика</h1>
+  <p class="text-sm text-gray-500 mt-0.5">{{ venue.name }}</p>
+</div>
+
+{# ── Period selector ───────────────────────────────────────────────────────── #}
+<div class="flex gap-2 mb-6">
+  {% for p, label in [('today', 'Сегодня'), ('week', 'Неделя'), ('month', 'Месяц')] %}
+  <a href="?period={{ p }}"
+     class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
+            {{ 'bg-indigo-600 text-white' if period == p else 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50' }}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</div>
+
+{# ── Metric cards ──────────────────────────────────────────────────────────── #}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+
+  <div class="bg-white border border-gray-200 rounded-2xl p-5">
+    <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Показы</p>
+    <p class="text-3xl font-bold text-gray-900">{{ stats.recommendations }}</p>
+    <p class="text-xs text-gray-400 mt-1">раз в подборке</p>
+    {% if stats.avg_rank is not none %}
+    <p class="text-xs text-indigo-500 mt-0.5">средн. позиция {{ stats.avg_rank }}</p>
+    {% endif %}
+  </div>
+
+  <div class="bg-white border border-gray-200 rounded-2xl p-5">
+    <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Просмотры</p>
+    <p class="text-3xl font-bold text-gray-900">{{ stats.views }}</p>
+    <p class="text-xs text-gray-400 mt-1">открытий карточки</p>
+  </div>
+
+  <div class="bg-white border border-gray-200 rounded-2xl p-5">
+    <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Переходы</p>
+    <p class="text-3xl font-bold text-gray-900">{{ stats.clicks }}</p>
+    <p class="text-xs text-gray-400 mt-1">кликов по ссылкам</p>
+  </div>
+
+  <div class="bg-white border border-gray-200 rounded-2xl p-5">
+    <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Визиты</p>
+    <p class="text-3xl font-bold text-gray-900">{{ stats.visits }}</p>
+    <p class="text-xs text-gray-400 mt-1">подтверждённых визитов</p>
+  </div>
+
+</div>
+
+{# ── Conversion funnel ─────────────────────────────────────────────────────── #}
+<div class="bg-white border border-gray-200 rounded-2xl p-6 mb-6">
+  <h2 class="text-base font-semibold text-gray-900 mb-4">Воронка конверсии</h2>
+
+  {% set funnel = [
+    ('Показы',    stats.recommendations, 'bg-indigo-400'),
+    ('Просмотры', stats.views,           'bg-blue-400'),
+    ('Переходы',  stats.clicks,          'bg-sky-400'),
+    ('Визиты',    stats.visits,          'bg-teal-400'),
+  ] %}
+  {% set max_val = [stats.recommendations, 1] | max %}
+
+  <div class="space-y-3">
+    {% for label, value, color in funnel %}
+    {% set pct = ((value / max_val) * 100) | round | int %}
+    <div class="flex items-center gap-3">
+      <span class="w-24 text-sm text-gray-500 shrink-0 text-right">{{ label }}</span>
+      <div class="flex-1 bg-gray-100 rounded-full h-5 overflow-hidden">
+        <div class="{{ color }} h-5 rounded-full transition-all"
+             style="width: {{ pct }}%"></div>
+      </div>
+      <span class="w-10 text-sm font-semibold text-gray-700 text-right">{{ value }}</span>
+      {% if not loop.first and funnel[loop.index0 - 1][1] > 0 %}
+      <span class="w-12 text-xs text-gray-400 text-right">
+        {{ ((value / funnel[loop.index0 - 1][1]) * 100) | round | int }}%
+      </span>
+      {% else %}
+      <span class="w-12"></span>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{# ── Daily chart ───────────────────────────────────────────────────────────── #}
+<div class="bg-white border border-gray-200 rounded-2xl p-6 mb-6">
+  <h2 class="text-base font-semibold text-gray-900 mb-4">Динамика по дням</h2>
+  <div class="relative h-56">
+    <canvas id="dailyChart"></canvas>
+  </div>
+</div>
+
+{# ── Top queries ───────────────────────────────────────────────────────────── #}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+  <div class="bg-white border border-gray-200 rounded-2xl p-6">
+    <h2 class="text-base font-semibold text-gray-900 mb-4">Популярные запросы</h2>
+    {% if top_queries %}
+    <ul class="divide-y divide-gray-100">
+      {% for item in top_queries %}
+      <li class="py-2 flex items-center justify-between gap-3">
+        <span class="text-sm text-gray-700 truncate">{{ item.query or '—' }}</span>
+        <span class="shrink-0 text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+          {{ item.count }}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-gray-400 italic">Данных пока нет.</p>
+    {% endif %}
+  </div>
+
+  {# ── Reviews ─────────────────────────────────────────────────────────────── #}
+  <div class="bg-white border border-gray-200 rounded-2xl p-6">
+    <h2 class="text-base font-semibold text-gray-900 mb-4">Отзывы гостей</h2>
+    {% if reviews %}
+    <ul class="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+      {% for r in reviews %}
+      <li class="py-3">
+        <div class="flex items-center gap-2 mb-1">
+          {% if r.rating %}
+          <div class="flex gap-0.5">
+            {% for i in range(1, 6) %}
+            <svg class="w-3.5 h-3.5 {{ 'text-amber-400' if i <= r.rating else 'text-gray-200' }}"
+                 fill="currentColor" viewBox="0 0 20 20">
+              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+            </svg>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <span class="text-xs text-gray-400">
+            {{ r.created_at[:10] if r.created_at else '' }}
+          </span>
+          {% if r.survey_result %}
+          <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">{{ r.survey_result }}</span>
+          {% endif %}
+        </div>
+        {% if r.comment %}
+        <p class="text-sm text-gray-700">{{ r.comment }}</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-gray-400 italic">Отзывов пока нет.</p>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  const daily = {{ daily_json | safe }};
+
+  // Build a unified set of all days across both series
+  const daySet = new Set();
+  (daily.recommendations || []).forEach(d => daySet.add(d.day));
+  (daily.views || []).forEach(d => daySet.add(d.day));
+  const labels = Array.from(daySet).sort();
+
+  function buildSeries(data) {
+    const map = {};
+    (data || []).forEach(d => { map[d.day] = d.count; });
+    return labels.map(day => map[day] || 0);
+  }
+
+  const recsData  = buildSeries(daily.recommendations);
+  const viewsData = buildSeries(daily.views);
+
+  const ctx = document.getElementById('dailyChart');
+  if (!ctx) return;
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels.length ? labels : ['—'],
+      datasets: [
+        {
+          label: 'Показы',
+          data: recsData,
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.08)',
+          tension: 0.3,
+          fill: true,
+          pointRadius: 3,
+        },
+        {
+          label: 'Просмотры',
+          data: viewsData,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56,189,248,0.08)',
+          tension: 0.3,
+          fill: true,
+          pointRadius: 3,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 12 } } },
+        tooltip: { mode: 'index', intersect: false },
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0 } },
+        x: { ticks: { font: { size: 11 } } },
+      },
+    },
+  });
+})();
+</script>
+{% endblock %}

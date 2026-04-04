@@ -1,0 +1,86 @@
+{% extends "cabinet/base.html" %}
+
+{% block title %}Мои заведения — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold text-gray-800">Мои заведения</h1>
+  <a href="/cabinet/verify-venue"
+     class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white
+            text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+    </svg>
+    Привязать заведение
+  </a>
+</div>
+
+{% if venues %}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  {% for v in venues %}
+  <a href="/cabinet/venues/{{ v.id }}/card"
+     class="group block bg-white rounded-2xl shadow-sm border border-gray-100
+            hover:shadow-md hover:border-indigo-200 transition-all overflow-hidden">
+
+    {# Cover image #}
+    <div class="h-36 bg-gray-100 overflow-hidden">
+      {% if v.cover_photo_url %}
+      <img src="{{ v.cover_photo_url }}" alt="{{ v.name }}"
+           class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"/>
+      {% else %}
+      <div class="w-full h-full flex items-center justify-center text-gray-300">
+        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14
+                   m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+      </div>
+      {% endif %}
+    </div>
+
+    {# Info #}
+    <div class="p-4">
+      <div class="flex items-start justify-between gap-2">
+        <h2 class="font-semibold text-gray-800 leading-snug">{{ v.name }}</h2>
+        {% if v.is_active %}
+        <span class="shrink-0 inline-block w-2 h-2 rounded-full bg-green-400 mt-1.5" title="Активно"></span>
+        {% else %}
+        <span class="shrink-0 inline-block w-2 h-2 rounded-full bg-gray-300 mt-1.5" title="Неактивно"></span>
+        {% endif %}
+      </div>
+      {% if v.address %}
+      <p class="text-xs text-gray-500 mt-1 truncate">{{ v.address }}</p>
+      {% endif %}
+      {% if v.venue_type %}
+      <p class="text-xs text-indigo-500 mt-1.5 font-medium">{{ v.venue_type }}</p>
+      {% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% else %}
+{# Empty state #}
+<div class="flex flex-col items-center justify-center py-24 text-center">
+  <div class="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mb-5">
+    <svg class="w-10 h-10 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+            d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1
+               m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+    </svg>
+  </div>
+  <h2 class="text-lg font-semibold text-gray-700 mb-2">Заведений пока нет</h2>
+  <p class="text-sm text-gray-400 mb-6 max-w-xs">
+    Привяжите своё заведение, чтобы управлять карточкой, меню и статистикой.
+  </p>
+  <a href="/cabinet/verify-venue"
+     class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white
+            font-medium text-sm px-5 py-2.5 rounded-lg transition-colors">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+    </svg>
+    Привязать заведение
+  </a>
+</div>
+{% endif %}
+{% endblock %}

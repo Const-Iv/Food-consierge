@@ -11,12 +11,40 @@ from typing import Callable
 from urllib.parse import parse_qs, unquote
 
 from fastapi import Cookie, Header, HTTPException, Request
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 
 # ── RBAC dependency ──────────────────────────────────────────────
 
 # All valid dashboard roles, ordered by privilege.
-VALID_ROLES = {"admin", "operator", "moderator", "analyst", "viewer", "user"}
+VALID_ROLES = {"admin", "operator", "moderator", "analyst", "viewer", "user", "venue_owner"}
+
+# ── Cabinet session cookies ──────────────────────────────────────
+
+_SESSION_MAX_AGE = 30 * 24 * 3600  # 30 days in seconds
+
+
+def _get_serializer() -> URLSafeTimedSerializer:
+    from config import SESSION_SECRET
+    return URLSafeTimedSerializer(SESSION_SECRET)
+
+
+def create_session_cookie(user_id: int) -> str:
+    """Sign and return a timed session token for the given user id."""
+    return _get_serializer().dumps(user_id)
+
+
+def read_session_cookie(token: str) -> int | None:
+    """
+    Verify and decode a session token.
+
+    Returns the user id (int) on success, None on expired / invalid token.
+    """
+    try:
+        user_id = _get_serializer().loads(token, max_age=_SESSION_MAX_AGE)
+        return int(user_id)
+    except (BadSignature, SignatureExpired, ValueError, TypeError):
+        return None
 
 # Viewer has implicit read-only access to all dashboard pages.
 _VIEWER_READABLE_ROLES = {"admin", "operator", "moderator", "analyst", "viewer"}
@@ -30,8 +58,9 @@ def require_role(*allowed_roles: str) -> Callable:
     checks their role against *allowed_roles*, and raises 403 on mismatch.
 
     User identification (checked in order):
-      1. ``dashboard_user_id`` cookie  (set after login)
-      2. ``X-Dashboard-User-Id`` header (for programmatic access)
+      1. ``cabinet_session`` cookie  (venue owner portal — signed token)
+      2. ``dashboard_user_id`` cookie  (set after login)
+      3. ``X-Dashboard-User-Id`` header (for programmatic access)
 
     The ``viewer`` role always gets read-only access (GET requests only)
     regardless of the *allowed_roles* list.
@@ -40,17 +69,27 @@ def require_role(*allowed_roles: str) -> Callable:
 
     async def _check(
         request: Request,
+        cabinet_session: str | None = Cookie(None),
         dashboard_user_id: str | None = Cookie(None),
         x_dashboard_user_id: str | None = Header(None),
     ) -> dict:
-        uid_raw = dashboard_user_id or x_dashboard_user_id
-        if not uid_raw:
-            raise HTTPException(status_code=401, detail="Dashboard authentication required")
+        uid: int | None = None
 
-        try:
-            uid = int(uid_raw)
-        except (ValueError, TypeError):
-            raise HTTPException(status_code=401, detail="Invalid user id")
+        # 1. Cabinet session cookie (signed, timed)
+        if cabinet_session:
+            uid = read_session_cookie(cabinet_session)
+
+        # 2. Plain dashboard_user_id cookie or header
+        if uid is None:
+            uid_raw = dashboard_user_id or x_dashboard_user_id
+            if uid_raw:
+                try:
+                    uid = int(uid_raw)
+                except (ValueError, TypeError):
+                    raise HTTPException(status_code=401, detail="Invalid user id")
+
+        if uid is None:
+            raise HTTPException(status_code=401, detail="Dashboard authentication required")
 
         # Import here to avoid circular imports at module level
         from bot.db.queries import get_user_role
