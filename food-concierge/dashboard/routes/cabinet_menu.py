@@ -380,7 +380,7 @@ async def dishes_bulk(
             pass
 
     if dish_ids and action:
-        await bulk_dishes_action(dish_ids, action, value=category_value)
+        await bulk_dishes_action(dish_ids, action, value=category_value, venue_id=venue_id)
         await log_audit(
             action=f"bulk_{action}",
             entity_type="dish",

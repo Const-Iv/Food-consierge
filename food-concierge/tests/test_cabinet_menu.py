@@ -222,7 +222,7 @@ async def test_bulk_dishes_action_hide(tmp_db):
     id2 = await create_dish(venue_id=venue_id, name="Блюдо 2", price=200.0, category="A")
     id3 = await create_dish(venue_id=venue_id, name="Блюдо 3", price=300.0, category="A")
 
-    await bulk_dishes_action([id1, id2], "hide")
+    await bulk_dishes_action([id1, id2], "hide", venue_id=venue_id)
 
     assert (await get_dish_by_id(id1))["is_hidden"] == 1
     assert (await get_dish_by_id(id2))["is_hidden"] == 1
@@ -240,7 +240,7 @@ async def test_bulk_dishes_action_delete(tmp_db):
     id1 = await create_dish(venue_id=venue_id, name="Удалить", price=100.0, category="X")
     id2 = await create_dish(venue_id=venue_id, name="Оставить", price=200.0, category="X")
 
-    await bulk_dishes_action([id1], "delete")
+    await bulk_dishes_action([id1], "delete", venue_id=venue_id)
 
     assert await get_dish_by_id(id1) is None
     assert await get_dish_by_id(id2) is not None

@@ -135,7 +135,7 @@ async def update_venue_card(venue_id: int, **fields) -> None:
         "avg_check", "cuisine", "tags_json", "instagram", "vk", "telegram",
         "website", "cover_photo_url", "gallery_json", "delivery_links_json",
     }
-    updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
+    updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return
     set_clause = ", ".join(f"{k} = ?" for k in updates)
@@ -266,39 +266,46 @@ async def bulk_dishes_action(
     dish_ids: list[int],
     action: str,
     value: str = "",
+    venue_id: int | None = None,
 ) -> None:
     """Apply a bulk action to multiple dishes.
 
     Actions: hide, stoplist, available, delete, category
+
+    When venue_id is provided, only dishes belonging to that venue are
+    affected (prevents cross-venue manipulation).
     """
     if not dish_ids:
         return
     placeholders = ", ".join("?" for _ in dish_ids)
+    # SECURITY: scope all mutations to the owner's venue
+    venue_clause = " AND venue_id = ?" if venue_id is not None else ""
+    venue_param = [venue_id] if venue_id is not None else []
     async with aiosqlite.connect(get_db_path()) as db:
         if action == "hide":
             await db.execute(
-                f"UPDATE dishes SET is_hidden = 1, updated_at = datetime('now') WHERE id IN ({placeholders})",
-                dish_ids,
+                f"UPDATE dishes SET is_hidden = 1, updated_at = datetime('now') WHERE id IN ({placeholders}){venue_clause}",
+                dish_ids + venue_param,
             )
         elif action == "stoplist":
             await db.execute(
-                f"UPDATE dishes SET is_available = 0, updated_at = datetime('now') WHERE id IN ({placeholders})",
-                dish_ids,
+                f"UPDATE dishes SET is_available = 0, updated_at = datetime('now') WHERE id IN ({placeholders}){venue_clause}",
+                dish_ids + venue_param,
             )
         elif action == "available":
             await db.execute(
-                f"UPDATE dishes SET is_available = 1, is_hidden = 0, updated_at = datetime('now') WHERE id IN ({placeholders})",
-                dish_ids,
+                f"UPDATE dishes SET is_available = 1, is_hidden = 0, updated_at = datetime('now') WHERE id IN ({placeholders}){venue_clause}",
+                dish_ids + venue_param,
             )
         elif action == "delete":
             await db.execute(
-                f"DELETE FROM dishes WHERE id IN ({placeholders})",
-                dish_ids,
+                f"DELETE FROM dishes WHERE id IN ({placeholders}){venue_clause}",
+                dish_ids + venue_param,
             )
         elif action == "category" and value:
             await db.execute(
-                f"UPDATE dishes SET category = ?, updated_at = datetime('now') WHERE id IN ({placeholders})",
-                [value] + dish_ids,
+                f"UPDATE dishes SET category = ?, updated_at = datetime('now') WHERE id IN ({placeholders}){venue_clause}",
+                [value] + dish_ids + venue_param,
             )
         await db.commit()
 
