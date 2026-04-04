@@ -2,6 +2,28 @@ import re
 from pydantic import BaseModel, field_validator
 
 
+VENUE_TYPE_LABELS: dict[str, str] = {
+    "restaurant": "Ресторан",
+    "cafe": "Кафе",
+    "bar": "Бар",
+    "fastfood": "Фастфуд",
+    "delivery": "Доставка",
+    "darkstore": "Даркстор",
+    "bakery": "Пекарня",
+    "canteen": "Столовая",
+    "shop": "Магазин",
+    "coffee": "Кофейня",
+    "pizzeria": "Пиццерия",
+}
+
+
+def venue_type_label(venue_type: str | None) -> str | None:
+    """Translate venue_type to Russian label."""
+    if not venue_type:
+        return None
+    return VENUE_TYPE_LABELS.get(venue_type, venue_type)
+
+
 class RecommendRequest(BaseModel):
     query: str = "посоветуй что поесть"
     lat: float
@@ -55,6 +77,8 @@ class VenueCardOut(BaseModel):
     name: str
     address: str | None = None
     description: str | None = None
+    venue_type: str | None = None
+    venue_type_label: str | None = None
     cuisine: str | None = None
     avg_check: int | None = None
     distance_km: float | None = None

@@ -24,8 +24,13 @@ const TYPE_LABELS: Record<string, string> = {
   cafe: 'Кафе',
   bar: 'Бар',
   coffee: 'Кофейня',
+  fastfood: 'Фастфуд',
   fast_food: 'Фастфуд',
+  delivery: 'Доставка',
+  darkstore: 'Даркстор',
   bakery: 'Пекарня',
+  canteen: 'Столовая',
+  shop: 'Магазин',
   pizzeria: 'Пиццерия',
 }
 

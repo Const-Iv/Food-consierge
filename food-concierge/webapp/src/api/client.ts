@@ -164,6 +164,7 @@ export interface CatalogVenue {
   cuisine: string[]
   avg_check: number | null
   venue_type: string | null
+  venue_type_label: string | null
   rating_2gis: number | null
   rating_yandex: number | null
   url_2gis: string | null

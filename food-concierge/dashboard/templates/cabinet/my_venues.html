@@ -52,7 +52,7 @@
       <p class="text-xs text-gray-500 mt-1 truncate">{{ v.address }}</p>
       {% endif %}
       {% if v.venue_type %}
-      <p class="text-xs text-indigo-500 mt-1.5 font-medium">{{ v.venue_type }}</p>
+      <p class="text-xs text-indigo-500 mt-1.5 font-medium">{{ venue_type_labels.get(v.venue_type, v.venue_type) }}</p>
       {% endif %}
     </div>
   </a>

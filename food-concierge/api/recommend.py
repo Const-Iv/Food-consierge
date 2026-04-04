@@ -5,6 +5,7 @@ Reuses the same services as the Telegram bot handler.
 
 import json
 import logging
+import math
 import time
 
 from bot.db.queries import (
@@ -22,11 +23,21 @@ from bot.services.scenario import get_scenario_weights
 from bot.services.venue_filter import detect_dog_request
 from api.schemas import (
     VenueCardOut, DeliverySourceOut, MenuOptionOut, MenuOptionItemOut,
-    MatchedDishOut, RecommendResponse,
+    MatchedDishOut, RecommendResponse, venue_type_label,
 )
 import config
 
 logger = logging.getLogger(__name__)
+
+MAX_RADIUS_KM = 15
+
+
+def _haversine_km(lat1, lon1, lat2, lon2):
+    R = 6371
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+    return R * 2 * math.asin(math.sqrt(a))
 
 
 def _parse_venue_tags(venue: dict) -> dict:
@@ -195,6 +206,8 @@ def _card_to_schema(card: RecommendationCard, is_open_now: bool | None = None) -
         name=venue.get("name", ""),
         address=venue.get("address"),
         description=venue.get("description"),
+        venue_type=venue.get("venue_type"),
+        venue_type_label=venue_type_label(venue.get("venue_type")),
         cuisine=_parse_cuisine(venue),
         avg_check=card.avg_check if card.avg_check else venue.get("avg_check"),
         distance_km=round(card.distance_km, 2) if card.distance_km else None,
@@ -292,7 +305,7 @@ async def run_recommendation(
     if parsed_req.time_budget_min:
         context_flags["time_budget_minutes"] = parsed_req.time_budget_min
     if parsed_req.occasion_type:
-        context_flags["occasion_type"] = parsed_req.occasion_type
+        context_flags["occasion"] = parsed_req.occasion_type
     # Resolve service_mode: explicit format > user service_pref > parsed from text
     resolved_service_mode = (
         service_format
@@ -306,6 +319,13 @@ async def run_recommendation(
 
     # 1. Get venues
     all_venues = await get_venues_all()
+
+    # Hard radius filter — drop venues beyond MAX_RADIUS_KM
+    all_venues = [
+        v for v in all_venues
+        if v.get("lat") and v.get("lon")
+        and _haversine_km(lat, lon, v["lat"], v["lon"]) <= MAX_RADIUS_KM
+    ]
 
     # 2. Get user affinities (skip for guest)
     affinities = {}

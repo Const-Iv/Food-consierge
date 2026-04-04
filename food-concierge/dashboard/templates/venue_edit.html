@@ -22,8 +22,9 @@
                     <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Venue Type</label>
                     <select name="venue_type" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
                         <option value="">-</option>
-                        {% for vt in ["restaurant", "cafe", "bar", "fastfood", "delivery", "darkstore", "bakery", "canteen"] %}
-                        <option value="{{ vt }}" {{ 'selected' if venue.venue_type == vt }}>{{ vt }}</option>
+                        {% set vt_labels = {"restaurant": "Ресторан", "cafe": "Кафе", "bar": "Бар", "fastfood": "Фастфуд", "delivery": "Доставка", "darkstore": "Даркстор", "bakery": "Пекарня", "canteen": "Столовая", "shop": "Магазин", "coffee": "Кофейня"} %}
+                        {% for vt in vt_labels %}
+                        <option value="{{ vt }}" {{ 'selected' if venue.venue_type == vt }}>{{ vt_labels[vt] }}</option>
                         {% endfor %}
                     </select>
                 </div>

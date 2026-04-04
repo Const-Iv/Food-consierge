@@ -27,6 +27,7 @@ from api.schemas import (
     AuthPhoneRequest, ProfileResponse, ProfileUpdate,
     ParseProfileRequest, ParseProfileResponse,
     EventRequest,
+    venue_type_label,
 )
 from api.recommend import run_recommendation
 from api.admin import router as admin_router
@@ -111,6 +112,7 @@ async def venues_catalog():
             "cuisine": cuisines,
             "avg_check": v.get("avg_check"),
             "venue_type": v.get("venue_type"),
+            "venue_type_label": venue_type_label(v.get("venue_type")),
             "rating_2gis": v.get("rating_2gis"),
             "rating_yandex": v.get("rating_yandex"),
             "url_2gis": v.get("url_2gis"),
@@ -165,6 +167,7 @@ async def get_venue(venue_id: int):
         "avg_check": venue.get("avg_check"),
         "phone": venue.get("phone"),
         "venue_type": venue.get("venue_type"),
+        "venue_type_label": venue_type_label(venue.get("venue_type")),
         "rating_2gis": venue.get("rating_2gis"),
         "rating_yandex": venue.get("rating_yandex"),
         "maps_url": venue.get("maps_url"),

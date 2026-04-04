@@ -129,8 +129,9 @@ def budget_fit_score(
 def context_fit_score(venue: dict, context: dict | None) -> float:
     """Check venue tags against context flags.
 
-    Context dict optional keys: dog_friendly, occasion, party_size, service_mode.
+    Context dict optional keys: dog_friendly, occasion, party_size, service_mode, query.
     Returns 1.0 if all requested flags match, penalty per miss.
+    Semantic tag matching adds bonus score for business lunch, romantic, etc.
     """
     if not context:
         return 1.0  # no context requirements — full score
@@ -174,8 +175,45 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
             matches += 1
 
     if checks == 0:
-        return 1.0
-    return _clamp(matches / checks)
+        base = 1.0
+    else:
+        base = _clamp(matches / checks)
+
+    # --- Semantic tag matching (bonus on top of base score) ---
+    query_lower = (context.get("query") or "").lower()
+    bonus = 0.0
+
+    if query_lower:
+        # Parse tags_json for structured tag data
+        tags_json_raw = venue.get("tags_json", "{}")
+        if isinstance(tags_json_raw, str):
+            try:
+                tags_json = json.loads(tags_json_raw)
+            except Exception:
+                tags_json = {}
+        else:
+            tags_json = tags_json_raw if isinstance(tags_json_raw, dict) else {}
+
+        description_lower = (venue.get("description") or "").lower()
+
+        # Business lunch
+        if "бизнес" in query_lower or "ланч" in query_lower or "business_lunch" in query_lower:
+            if tags_json.get("business_lunch"):
+                bonus += 0.3
+            elif any(kw in description_lower for kw in ["бизнес-ланч", "бизнес ланч", "деловой обед"]):
+                bonus += 0.15
+
+        # Romantic
+        if (occasion == "date") or "роман" in query_lower or "свидан" in query_lower:
+            if tags_json.get("romantic") or "роман" in description_lower:
+                bonus += 0.3
+
+        # Family / children
+        if "дет" in query_lower or "семь" in query_lower or "ребен" in query_lower:
+            if tags_json.get("kids_friendly") or "детск" in description_lower or "детская комната" in description_lower:
+                bonus += 0.3
+
+    return _clamp(base + bonus)
 
 
 def menu_coverage_score(matched_dishes: list, total_dishes: int) -> float:
@@ -519,7 +557,11 @@ def rank_venues(
     budget_max = budget_max_override or user.get("budget_max") or 99999
 
     keywords = extract_keywords(query)
-    time_budget = (context_flags or {}).get("time_budget_minutes")
+    # Inject query into context_flags so context_fit_score can do semantic matching
+    if context_flags is None:
+        context_flags = {}
+    context_flags.setdefault("query", query)
+    time_budget = context_flags.get("time_budget_minutes")
 
     results: list[ScoredVenue] = []
 
