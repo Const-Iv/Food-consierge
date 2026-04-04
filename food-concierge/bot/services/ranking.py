@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, field, asdict
+from datetime import datetime, timezone
 
 from bot.services.dietary import canonicalize_restrictions, dish_conflicts_with_restriction
 from bot.services.dish_matcher import score_dish_for_request
@@ -391,6 +392,20 @@ def reliability_score(venue: dict) -> float:
     if venue.get("_review_count", 0) >= 5 and score < 1.0:
         score += 0.1
 
+    # Menu freshness penalty: if menu_updated_at is older than 6 months,
+    # apply a light penalty (-0.15). No penalty if field is absent (unknown).
+    menu_updated_at = venue.get("menu_updated_at")
+    if menu_updated_at:
+        try:
+            updated_dt = datetime.fromisoformat(menu_updated_at)
+            if updated_dt.tzinfo is None:
+                updated_dt = updated_dt.replace(tzinfo=timezone.utc)
+            age_days = (datetime.now(timezone.utc) - updated_dt).days
+            if age_days > 180:
+                score -= 0.15
+        except (ValueError, TypeError):
+            pass  # unparseable date — skip penalty
+
     return _clamp(score)
 
 
@@ -420,28 +435,32 @@ def personal_affinity_score(affinity: dict | None) -> float:
 
     None = 0.5 (neutral, never visited).
     Uses visit_count and positive/negative feedback ratio.
+    Favorited venues get a +0.3 bonus.
     """
     if affinity is None:
         return 0.5
+
+    favorite_bonus = 0.3 if affinity.get("is_favorite") else 0.0
 
     visit_count = affinity.get("visit_count", 0)
     positive = affinity.get("positive_feedback_count", 0)
     negative = affinity.get("negative_feedback_count", 0)
 
     if visit_count == 0:
-        return 0.5
+        # No visits but possibly favorited
+        return _clamp(0.5 + favorite_bonus)
 
     total_feedback = positive + negative
     if total_feedback == 0:
         # Visited but no feedback — slightly positive (they came back or neutral)
-        return _clamp(0.5 + min(visit_count, 5) * 0.05)
+        return _clamp(0.5 + min(visit_count, 5) * 0.05 + favorite_bonus)
 
     ratio = positive / total_feedback
     # Scale: 0.0 (all negative) → 1.0 (all positive), with visit boost
     base = ratio
     # Boost for repeat visits (up to +0.15 for 5+ visits)
     visit_boost = min(visit_count, 5) * 0.03
-    return _clamp(base + visit_boost)
+    return _clamp(base + visit_boost + favorite_bonus)
 
 
 # ---------------------------------------------------------------------------

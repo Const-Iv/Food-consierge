@@ -11,6 +11,7 @@ import time
 from bot.db.queries import (
     get_venues_all,
     get_user_affinities,
+    get_favorite_venue_ids,
     save_recommendation_request,
     save_recommendation_response,
     save_recommendation_candidate,
@@ -298,6 +299,14 @@ async def run_recommendation(
         affinities_list = await get_user_affinities(engine_user["id"])
         affinities = {a["venue_id"]: a for a in affinities_list}
 
+        # Merge favorites into affinities so ranking can boost them
+        fav_ids = await get_favorite_venue_ids(engine_user["id"])
+        for vid in fav_ids:
+            if vid in affinities:
+                affinities[vid]["is_favorite"] = True
+            else:
+                affinities[vid] = {"venue_id": vid, "is_favorite": True}
+
     import asyncio as _asyncio
     from dataclasses import asdict as _asdict
 
@@ -314,6 +323,17 @@ async def run_recommendation(
                 v["_review_count"] = m.get("review_count", 0)
     except Exception as _e:
         logger.warning(f"Wiki meta preload failed: {_e}")
+
+    # Pre-load today's events for ranking boost
+    try:
+        from bot.services.venue_enricher import get_venue_events_today_batch
+        _events_map = await get_venue_events_today_batch(venue_ids_all)
+        for v in all_venues:
+            vid = v.get("id")
+            if vid:
+                v["_has_events_today"] = bool(_events_map.get(vid))
+    except Exception as _e:
+        logger.warning(f"Events preload failed: {_e}")
 
     # 3. Run shared deterministic engine
     outcome = await run_decision_engine(
