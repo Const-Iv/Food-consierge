@@ -194,6 +194,7 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
         venue_id=venue.get("id"),
         name=venue.get("name", ""),
         address=venue.get("address"),
+        description=venue.get("description"),
         cuisine=_parse_cuisine(venue),
         avg_check=card.avg_check if card.avg_check else venue.get("avg_check"),
         distance_km=round(card.distance_km, 2) if card.distance_km else None,
@@ -406,6 +407,7 @@ async def run_recommendation(
         cards_for_claude = [
             {
                 "venue_name": c.venue["name"],
+                "description": c.venue.get("description") or "",
                 "score": c.total_score,
                 "fit_bullets": c.fit_bullets,
                 "matched_dishes": [d.get("name", "") for d in (c.matched_dishes or [])[:3]],

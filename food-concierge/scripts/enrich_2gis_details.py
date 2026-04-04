@@ -39,6 +39,35 @@ _CATEGORY_RE = re.compile(
     r"Пекарня|Суши-бар|Фастфуд|Бистро|Шашлычная|Блинная|Пельменная|Чайхана)\b",
     re.IGNORECASE,
 )
+# Description extraction: "О компании" or similar section
+_DESCRIPTION_RE = re.compile(
+    r'(?:О компании|О заведении|Описание)\s*\n+([\s\S]{30,500}?)(?:\n\n|\n#|\n\*\*)',
+    re.IGNORECASE,
+)
+
+# Working hours extraction
+_HOURS_SINGLE_RE = re.compile(
+    r'(пн|вт|ср|чт|пт|сб|вс)[\s.:]*(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})',
+    re.IGNORECASE,
+)
+_HOURS_RANGE_RE = re.compile(
+    r'(пн|вт|ср|чт|пт|сб|вс)\s*[-–—]\s*(пн|вт|ср|чт|пт|сб|вс)[\s.:]*(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})',
+    re.IGNORECASE,
+)
+_HOURS_DAILY_RE = re.compile(
+    r'(?:ежедневно|круглосуточно|каждый день)[\s.:]*(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})',
+    re.IGNORECASE,
+)
+_HOURS_CLOSED_RE = re.compile(
+    r'(пн|вт|ср|чт|пт|сб|вс)[\s.:]*(?:выходной|закрыто)',
+    re.IGNORECASE,
+)
+_DAY_MAP = {
+    'пн': 0, 'вт': 1, 'ср': 2, 'чт': 3, 'пт': 4, 'сб': 5, 'вс': 6,
+    'понедельник': 0, 'вторник': 1, 'среда': 2, 'четверг': 3,
+    'пятница': 4, 'суббота': 5, 'воскресенье': 6,
+}
+
 # Address extraction: 2GIS embeds address as JSON field "addressName"
 _ADDR_JSON_RE = re.compile(r'"addressName"\s*:\s*"([^"]{5,80})"')
 # Fallback: plain text pattern like "Киров, ул. Ленина, 5" or "ул. Ленина, 5, Киров"
@@ -95,6 +124,59 @@ def parse_2gis_venue_page(md: str) -> dict:
         if addr_m:
             info["address"] = f"Киров, {addr_m.group(1).strip()}"
 
+    # Description extraction
+    desc_m = _DESCRIPTION_RE.search(md)
+    if desc_m:
+        desc_text = desc_m.group(1).strip()
+        # Clean up markdown artifacts
+        desc_text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', desc_text)  # links
+        desc_text = re.sub(r'\*+', '', desc_text)  # bold/italic
+        desc_text = desc_text.strip()
+        if len(desc_text) >= 30:
+            info["description_2gis"] = desc_text
+
+    # Working hours extraction
+    hours = []
+    seen_days = set()
+
+    # 1) Range patterns like "пн-пт 10:00–22:00"
+    for m in _HOURS_RANGE_RE.finditer(md):
+        day_from = _DAY_MAP.get(m.group(1).lower())
+        day_to = _DAY_MAP.get(m.group(2).lower())
+        if day_from is not None and day_to is not None:
+            d = day_from
+            while True:
+                if d not in seen_days:
+                    hours.append({"weekday": d, "open_time": m.group(3), "close_time": m.group(4)})
+                    seen_days.add(d)
+                if d == day_to:
+                    break
+                d = (d + 1) % 7
+
+    # 2) "ежедневно 10:00–22:00"
+    for m in _HOURS_DAILY_RE.finditer(md):
+        for d in range(7):
+            if d not in seen_days:
+                hours.append({"weekday": d, "open_time": m.group(1), "close_time": m.group(2)})
+                seen_days.add(d)
+
+    # 3) Single-day patterns "пн 10:00–22:00"
+    for m in _HOURS_SINGLE_RE.finditer(md):
+        d = _DAY_MAP.get(m.group(1).lower())
+        if d is not None and d not in seen_days:
+            hours.append({"weekday": d, "open_time": m.group(2), "close_time": m.group(3)})
+            seen_days.add(d)
+
+    # 4) Closed days "пн выходной"
+    for m in _HOURS_CLOSED_RE.finditer(md):
+        d = _DAY_MAP.get(m.group(1).lower())
+        if d is not None and d not in seen_days:
+            hours.append({"weekday": d, "open_time": None, "close_time": None, "is_closed": True})
+            seen_days.add(d)
+
+    if hours:
+        info["hours"] = sorted(hours, key=lambda h: h["weekday"])
+
     return info
 
 
@@ -103,15 +185,38 @@ async def main():
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
 
+    # Migration: add description_2gis column if missing
+    try:
+        cur.execute("ALTER TABLE venues ADD COLUMN description_2gis TEXT")
+        conn.commit()
+        logger.info("Added column: venues.description_2gis")
+    except sqlite3.OperationalError:
+        pass  # column already exists
+
+    # Ensure venue_hours table exists
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS venue_hours (
+            venue_id INTEGER NOT NULL,
+            weekday INTEGER NOT NULL CHECK(weekday BETWEEN 0 AND 6),
+            open_time TEXT,
+            close_time TEXT,
+            is_closed INTEGER DEFAULT 0,
+            PRIMARY KEY (venue_id, weekday),
+            FOREIGN KEY (venue_id) REFERENCES venues(id)
+        )
+    """)
+    conn.commit()
+
     # Get venues with 2GIS URL and missing cuisine OR phone OR avg_check OR placeholder address
     cur.execute("""
-        SELECT id, name, maps_url, cuisine, phone, avg_check, tags_json, rating_2gis, address, lat, lon
+        SELECT id, name, maps_url, cuisine, phone, avg_check, tags_json, rating_2gis,
+               address, lat, lon, description_2gis
         FROM venues
         WHERE maps_url IS NOT NULL AND maps_url LIKE '%2gis%'
         AND (
             cuisine IS NULL OR phone IS NULL OR avg_check IS NULL OR rating_2gis IS NULL
             OR address IS NULL OR address IN ('Киров', 'Киров (доставка)')
-            OR lat IS NULL
+            OR lat IS NULL OR description_2gis IS NULL
         )
         ORDER BY id
     """)
@@ -147,6 +252,9 @@ async def main():
         if info.get("rating_2gis") and not v["rating_2gis"]:
             updates.append("rating_2gis = ?")
             params.append(info["rating_2gis"])
+        if info.get("description_2gis") and not v["description_2gis"]:
+            updates.append("description_2gis = ?")
+            params.append(info["description_2gis"])
 
         # Update address if current one is a placeholder or NULL
         new_address = info.get("address")
@@ -199,6 +307,16 @@ async def main():
             else:
                 logger.warning("  %s: geocode FAILED for '%s'", v["name"], addr_for_geo)
 
+        # Save working hours
+        if info.get("hours"):
+            for h in info["hours"]:
+                cur.execute(
+                    "INSERT OR REPLACE INTO venue_hours (venue_id, weekday, open_time, close_time, is_closed) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (v["id"], h["weekday"], h.get("open_time"), h.get("close_time"), int(h.get("is_closed", False))),
+                )
+            logger.info("  %s: saved %d hours entries", v["name"], len(info["hours"]))
+
         # Commit every 10 venues
         if enriched % 10 == 0 and enriched > 0:
             conn.commit()
@@ -221,6 +339,10 @@ async def main():
     no_coords = cur.fetchone()[0]
     cur.execute("SELECT COUNT(*) FROM venues WHERE address IN ('Киров', 'Киров (доставка)') OR address IS NULL")
     placeholder_addrs = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM venues WHERE description_2gis IS NOT NULL AND description_2gis != ''")
+    with_desc = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(DISTINCT venue_id) FROM venue_hours")
+    with_hours = cur.fetchone()[0]
     conn.close()
 
     logger.info("=== DONE ===")
@@ -231,6 +353,8 @@ async def main():
     logger.info("With 2GIS rating: %d", with_rating)
     logger.info("Still no coordinates: %d", no_coords)
     logger.info("Still placeholder address: %d", placeholder_addrs)
+    logger.info("With 2GIS description: %d", with_desc)
+    logger.info("With working hours: %d", with_hours)
 
 
 if __name__ == "__main__":
