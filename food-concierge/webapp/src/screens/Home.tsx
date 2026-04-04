@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getProfile, geocodeAddress, getWeather } from '../api/client'
 import type { UserProfile, WeatherData } from '../api/client'
+import { quickScenarios } from '../data/scenarios'
 
 function getWeatherEmoji(condition: string, temp: number): string {
   if (condition === 'snowy') return '❄️'
@@ -364,6 +365,22 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
                 </span>
                 <span className={`font-medium text-sm ${timeChip === chip.value ? 'text-white' : 'text-white'}`}>{chip.label}</span>
                 <span className="text-[10px] text-[#ababab] mt-0.5">{chip.sub}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Quick scenario chips */}
+        <section>
+          <p className="text-[11px] font-bold uppercase tracking-[0.1rem] text-[#ababab] mb-3">Быстрый выбор</p>
+          <div className="flex flex-wrap gap-2">
+            {quickScenarios.map(label => (
+              <button
+                key={label}
+                onClick={() => setQuery(label)}
+                className="px-4 py-2 rounded-full text-sm font-medium bg-[#262626] text-[#ababab] border border-transparent hover:border-[#cefc20]/20 hover:text-[#cefc20] active:scale-95 transition-all"
+              >
+                {label}
               </button>
             ))}
           </div>
