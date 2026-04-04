@@ -144,6 +144,19 @@ async def history(
     user = await _get_user(tg_id)
 
     items = await get_user_history(user["id"], limit=limit)
+    # Enrich items with venue_names parsed from cards_json
+    import json as _json
+    for item in items:
+        cards_raw = item.pop("cards_json", None)
+        if cards_raw:
+            try:
+                cards = _json.loads(cards_raw)
+                if isinstance(cards, list):
+                    item["venue_names"] = ", ".join(
+                        c.get("venue_name", "") for c in cards if c.get("venue_name")
+                    )
+            except (_json.JSONDecodeError, TypeError):
+                pass
     return {"items": items}
 
 

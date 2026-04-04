@@ -47,6 +47,7 @@ class RecommendationCard:
 # ---------------------------------------------------------------------------
 
 TARGET_CARDS = 3
+DEFAULT_MAX_CARDS = 6
 MIN_CARDS = 2
 FAMILIAR_RATIO = 2 / 3         # 2 familiar + 1 new for 3 cards
 MIN_TOTAL_SCORE = 0.25          # below this — don't recommend
@@ -252,6 +253,7 @@ def compose_recommendations(
     confidences: dict[int, VenueConfidence],
     user_query: str,
     discovery_pref: str = "balanced",
+    max_cards: int = DEFAULT_MAX_CARDS,
 ) -> list[RecommendationCard]:
     """Select and compose the final set of recommendation cards.
 
@@ -339,6 +341,17 @@ def compose_recommendations(
                 diverse.append(sv)
                 used_ids.add(sv.venue.get("id"))
 
+    # --- Step 4b: backfill extras up to max_cards ---
+    used_ids = {sv.venue.get("id") for sv in diverse}
+    extras: list[ScoredVenue] = []
+    if max_cards > len(diverse):
+        for sv in pool:
+            if len(diverse) + len(extras) >= max_cards:
+                break
+            if sv.venue.get("id") not in used_ids:
+                extras.append(sv)
+                used_ids.add(sv.venue.get("id"))
+
     # --- Step 5: build cards and order ---
     familiar_cards: list[RecommendationCard] = []
     new_cards: list[RecommendationCard] = []
@@ -358,4 +371,14 @@ def compose_recommendations(
     familiar_cards.sort(key=lambda c: -c.total_score)
     new_cards.sort(key=lambda c: -c.total_score)
 
-    return familiar_cards + new_cards
+    primary = familiar_cards + new_cards
+
+    # Build extra cards (beyond primary TARGET_CARDS)
+    extra_cards: list[RecommendationCard] = []
+    for sv in extras:
+        venue_id = sv.venue.get("id")
+        conf = confidences.get(venue_id) if venue_id else None
+        rel_type = "familiar" if sv.is_familiar else "new"
+        extra_cards.append(_build_card(sv, conf, rel_type))
+
+    return primary + extra_cards

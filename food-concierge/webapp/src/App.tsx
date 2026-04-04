@@ -36,6 +36,7 @@ export default function App() {
     responseText: string
     venuesCount: number
     cards?: any[]
+    primaryCount?: number
     venues?: Array<{ id?: number; name: string }>
   } | null>(null)
   const locationRef = useRef<{ lat: number; lon: number } | null>(null)
@@ -88,6 +89,7 @@ export default function App() {
         responseText: data.response_text || data.text || 'Не удалось получить рекомендации',
         venuesCount: data.venues_count ?? data.cards?.length ?? data.venues?.length ?? 0,
         cards: data.cards,
+        primaryCount: data.primary_count ?? 3,
         venues: data.venues,
       })
       setScreen('results')
