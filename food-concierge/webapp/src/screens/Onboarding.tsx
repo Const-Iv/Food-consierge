@@ -2,23 +2,16 @@ import { useState, useEffect } from 'react'
 import { authPhone, updateProfile, parseProfileText } from '../api/client'
 import type { ParsedProfile } from '../api/client'
 
-/* ── Stitch Design Tokens ──
-   bg:      #fefccf (cream)
-   primary: #9f402d (terracotta)
-   primary-container: #e2725b
-   surface-container: #f2f0c4
-   surface-container-low: #f8f6c9
-   on-surface: #1d1d03
-   on-surface-variant: #56423e
-   outline: #89726d
-   headline font: Noto Serif
-   body font: Inter
-*/
-
 const AI_SUGGESTION_TAGS = [
   'Вегетарианец', 'Веган', 'Без глютена', 'Без лактозы',
   'Не ем острое', 'Люблю суши', 'Итальянская кухня', 'Грузинская кухня',
   'Без орехов', 'Халяль', 'Люблю завтраки', 'Морепродукты',
+]
+
+const VALUE_PROPS = [
+  { icon: 'psychology', title: 'Память о вас', desc: 'Не придётся вводить одно и то же' },
+  { icon: 'target', title: 'Точные рекомендации', desc: 'Подбор с учётом ваших предпочтений' },
+  { icon: 'speed', title: 'Быстрее результат', desc: 'Меньше вопросов — больше ответов' },
 ]
 
 const CONSENT_ITEMS = [
@@ -30,6 +23,9 @@ const CONSENT_ITEMS = [
 
 type Step = 'welcome' | 'phone' | 'consents' | 'ai-input' | 'profile-review'
 
+const STEP_INDEX: Record<Step, number> = { welcome: 0, phone: 1, consents: 2, 'ai-input': 3, 'profile-review': 4 }
+const TOTAL_STEPS = 5
+
 interface Props {
   onComplete: () => void
   skipPhone?: boolean
@@ -39,31 +35,22 @@ function getTgWebApp(): any {
   try { return (window as any).Telegram?.WebApp } catch { return null }
 }
 
-// ── Shared Layout Components ──
-
-function Header({ onBack }: { onBack?: () => void }) {
+function StepIndicator({ step }: { step: Step }) {
+  const idx = STEP_INDEX[step]
   return (
-    <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-[#fefccf]">
-      {onBack ? (
-        <button onClick={onBack} className="p-1 active:scale-95 transition-transform">
-          <span className="material-symbols-outlined text-[#9f402d]">arrow_back</span>
-        </button>
-      ) : <div className="w-8" />}
-      <h1 className="font-serif italic text-xl text-[#9f402d]">Тур-де-Кафе</h1>
-      <div className="w-8" />
-    </header>
-  )
-}
-
-function PrimaryButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="w-full py-4 px-6 bg-gradient-to-br from-[#9f402d] to-[#e2725b] text-white font-semibold rounded-full shadow-[0_8px_24px_rgba(159,64,45,0.2)] active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
-    >
-      {children}
-    </button>
+    <div className="flex items-center gap-1.5 mb-6">
+      {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+        <div
+          key={i}
+          className={`h-1 rounded-full transition-all ${
+            i === idx ? 'w-8 bg-[#cefc20]' : i < idx ? 'w-5 bg-[#cefc20]/40' : 'w-5 bg-[#262626]'
+          }`}
+        />
+      ))}
+      <span className="ml-2 text-[10px] uppercase tracking-widest text-[#ababab] font-semibold">
+        {idx + 1} из {TOTAL_STEPS}
+      </span>
+    </div>
   )
 }
 
@@ -211,57 +198,69 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Welcome step ──
   if (step === 'welcome') {
     return (
-      <div className="relative min-h-screen flex flex-col justify-end bg-[#fefccf]">
-        {/* Hero background */}
-        <div className="absolute inset-0 z-0">
-          <div className="w-full h-full bg-gradient-to-b from-[#2d1810] via-[#5a2d1a] to-[#1d1d03]" />
-          <div className="absolute inset-0 bg-gradient-to-t from-transparent via-transparent to-[rgba(29,29,3,0)] opacity-60" />
-        </div>
+      <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_60%,rgba(121,89,0,0.08),transparent_50%)] pointer-events-none" />
 
-        <header className="absolute top-0 w-full z-50 flex justify-center items-center px-6 h-16">
-          <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-[#9f402d] text-xl">menu_book</span>
-            <h1 className="font-serif italic text-xl text-[#9f402d]">Тур-де-Кафе</h1>
+        <header className="absolute top-0 w-full flex justify-center items-center px-6 h-20">
+          <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#131313]/60 backdrop-blur-md">
+            <span className="material-symbols-outlined text-[#cefc20] text-xl">restaurant_menu</span>
+            <span className="font-['Manrope'] text-lg font-bold text-white">Food Concierge</span>
           </div>
         </header>
 
-        {/* Glass panel */}
-        <div className="relative z-10 px-6 pb-12 pt-32 max-w-md mx-auto w-full">
-          <div className="p-8 rounded-2xl shadow-[0_8px_32px_rgba(29,29,3,0.1)] border border-white/10" style={{ background: 'rgba(254,252,207,0.85)', backdropFilter: 'blur(24px)' }}>
-            <div className="space-y-4 mb-10">
-              <h2 className="font-serif text-3xl font-bold text-[#1d1d03] leading-tight tracking-tight">
-                Поможем быстро выбрать, где поесть сейчас.
+        <main className="relative z-10 px-5 py-24 w-full max-w-sm mx-auto">
+          <div className="glass-panel p-8 rounded-2xl shadow-2xl">
+            <div className="space-y-4 mb-8 text-center">
+              <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">
+                Поможем быстро выбрать, где поесть.
               </h2>
-              <p className="text-[#56423e] text-base leading-relaxed">
-                Можно сразу решить текущий запрос. А если хотите более точные рекомендации — сохраните свои предпочтения.
+              <p className="text-[#ababab] text-base leading-relaxed">
+                Сохраним профиль — рекомендации станут точнее.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4">
-              <button
-                onClick={handleGuestSkip}
-                className="group relative flex flex-col items-start p-6 bg-[#9f402d] text-white rounded-2xl active:scale-[0.98] transition-all shadow-lg shadow-[#9f402d]/20 overflow-hidden"
-              >
-                <div className="absolute top-0 right-0 p-4 opacity-20">
-                  <span className="material-symbols-outlined text-5xl">restaurant_menu</span>
+            {/* Value props */}
+            <div className="grid grid-cols-2 gap-2 mb-8">
+              {VALUE_PROPS.map((prop, i) => (
+                <div
+                  key={prop.icon}
+                  className={`rounded-xl bg-white/5 border border-white/5 p-3 ${i === 2 ? 'col-span-2' : ''}`}
+                >
+                  <span className="material-symbols-outlined text-[#cefc20] text-xl mb-1 block">{prop.icon}</span>
+                  <p className="text-white text-xs font-semibold">{prop.title}</p>
+                  <p className="text-[#ababab] text-[10px] mt-0.5">{prop.desc}</p>
                 </div>
-                <span className="text-xl font-bold mb-1">Выбрать сейчас</span>
-                <span className="text-sm text-white/80">Быстрый запрос без регистрации</span>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <button
+                onClick={handleStartFull}
+                className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#cefc20]/30 text-[#cefc20] font-bold text-lg shadow-lg active:scale-[0.98] transition-all"
+              >
+                <div className="flex flex-col items-start text-left">
+                  <span className="text-lg font-bold">Настроить точнее</span>
+                  <span className="text-xs font-normal text-[#cefc20]/60">Сохранить профиль для точных рекомендаций</span>
+                </div>
+                <span className="material-symbols-outlined text-3xl">settings_heart</span>
               </button>
 
               <button
-                onClick={handleStartFull}
-                className="group relative flex flex-col items-start p-6 bg-[#e6e5b9] text-[#1d1d03] rounded-2xl active:scale-[0.98] transition-all border border-[#ddc0ba]/30 overflow-hidden"
+                onClick={handleGuestSkip}
+                className="flex items-center justify-between p-5 rounded-xl border border-white/10 bg-white/5 text-white font-bold text-lg active:scale-[0.98] transition-all"
               >
-                <div className="absolute top-0 right-0 p-4 opacity-10">
-                  <span className="material-symbols-outlined text-5xl">settings_heart</span>
+                <div className="flex flex-col items-start text-left">
+                  <span className="text-lg font-bold">Попробовать сейчас</span>
+                  <span className="text-xs font-normal text-[#ababab]">Быстрый запрос без регистрации</span>
                 </div>
-                <span className="text-xl font-bold mb-1">Настроить точнее</span>
-                <span className="text-sm text-[#56423e]">Сохранить профиль и получать более точные рекомендации</span>
+                <span className="material-symbols-outlined text-3xl text-[#ababab]">arrow_forward</span>
               </button>
             </div>
           </div>
-        </div>
+
+          <StepIndicator step="welcome" />
+        </main>
       </div>
     )
   }
@@ -269,86 +268,81 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Phone step ──
   if (step === 'phone') {
     return (
-      <div className="min-h-screen bg-[#fefccf] flex flex-col">
-        <Header onBack={() => setStep('welcome')} />
+      <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
 
-        <main className="flex-1 px-6 pt-4 pb-8 max-w-md mx-auto w-full">
-          {/* Logo */}
-          <div className="flex justify-center mb-6">
-            <div className="w-16 h-16 rounded-full bg-[#ffdad3] flex items-center justify-center">
-              <span className="material-symbols-outlined text-[#9f402d] text-3xl">local_cafe</span>
-            </div>
+        <header className="absolute top-0 w-full flex justify-center items-center px-6 h-20">
+          <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#131313]/60 backdrop-blur-md">
+            <span className="material-symbols-outlined text-[#cefc20] text-xl">restaurant_menu</span>
+            <span className="font-['Manrope'] text-lg font-bold text-white">Food Concierge</span>
           </div>
+        </header>
 
-          <h2 className="font-serif text-2xl font-bold text-[#1d1d03] mb-2 text-center">
-            Войти по номеру телефона
-          </h2>
-          <p className="text-[#56423e] text-sm text-center mb-8">
-            Сохраним ваши настройки и будем подбирать точнее на следующих запросах.
-          </p>
+        <main className="relative z-10 px-5 py-24 w-full max-w-sm mx-auto">
+          <StepIndicator step="phone" />
 
-          {/* Phone input */}
-          <div className="mb-6">
-            <label className="text-[#56423e] text-sm font-medium mb-2 block">Номер телефона</label>
-            <div className="flex items-center gap-2 bg-[#f2f0c4] rounded-2xl px-4 py-3 border border-[#ddc0ba] focus-within:border-[#9f402d] transition-colors">
-              <span className="text-[#1d1d03] font-medium text-base shrink-0">+7</span>
-              <input
-                type="tel"
-                inputMode="numeric"
-                value={manualPhone}
-                onChange={e => setManualPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                onKeyDown={e => e.key === 'Enter' && handleManualPhone()}
-                placeholder="(900) 000-00-00"
-                className="flex-1 bg-transparent outline-none text-[#1d1d03] text-base placeholder:text-[#89726d]"
-                disabled={!showManual && !!getTgWebApp()?.requestContact}
-              />
+          <div className="glass-panel p-8 rounded-2xl shadow-2xl">
+            <div className="space-y-4 mb-8 text-center">
+              <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">
+                Войти через Telegram
+              </h2>
+              <p className="text-[#ababab] text-base leading-relaxed">
+                Сохраним профиль — рекомендации станут точнее.
+              </p>
             </div>
-          </div>
 
-          {!showManual && getTgWebApp()?.requestContact ? (
-            <div className="space-y-3">
-              <button
-                onClick={handleRequestPhone}
-                disabled={phoneLoading}
-                className="w-full flex items-center justify-between p-5 rounded-2xl bg-[#f8f6c9] border border-[#ddc0ba] text-[#1d1d03] active:scale-[0.98] transition-all disabled:opacity-50"
-              >
-                <div className="flex flex-col items-start text-left">
-                  <span className="text-base font-bold">{phoneLoading ? 'Ожидание...' : 'Отправить код через Telegram'}</span>
-                  <span className="text-xs text-[#56423e]">Поделиться номером телефона</span>
+            <div className="flex flex-col gap-4">
+              {!showManual ? (
+                <button
+                  onClick={handleRequestPhone}
+                  disabled={phoneLoading}
+                  className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#cefc20]/30 text-[#cefc20] font-bold text-lg shadow-lg active:scale-[0.98] transition-all disabled:opacity-50"
+                >
+                  <div className="flex flex-col items-start text-left">
+                    <span className="text-lg font-bold">
+                      {phoneLoading ? 'Ожидание...' : 'Поделиться номером'}
+                    </span>
+                    <span className="text-xs font-normal text-[#cefc20]/60">Через Telegram</span>
+                  </div>
+                  <span className="material-symbols-outlined text-3xl">smartphone</span>
+                </button>
+              ) : (
+                <div className="space-y-3">
+                  <input
+                    type="tel"
+                    placeholder="+7 900 123 45 67"
+                    value={manualPhone}
+                    onChange={e => setManualPhone(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleManualPhone()}
+                    className="w-full py-4 px-5 rounded-xl bg-[#262626] border border-[#262626] outline-none text-white text-lg placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors"
+                  />
+                  <button
+                    onClick={handleManualPhone}
+                    disabled={phoneLoading}
+                    className="w-full py-4 bg-[#cefc20] text-[#506500] rounded-full font-bold disabled:opacity-50"
+                  >
+                    {phoneLoading ? 'Сохраняю...' : 'Продолжить'}
+                  </button>
                 </div>
-                <span className="material-symbols-outlined text-[#9f402d] text-2xl">smartphone</span>
-              </button>
+              )}
+            </div>
+
+            {phoneError && (
+              <div className="mt-4 px-4 py-3 rounded-lg bg-red-900/30 border border-red-500/20 text-red-400 text-sm">
+                {phoneError}
+              </div>
+            )}
+
+            {!showManual && (
               <button
                 onClick={() => setShowManual(true)}
-                className="w-full text-sm text-[#9f402d] font-medium py-2 hover:opacity-80 transition-opacity text-center"
+                className="w-full mt-4 text-sm text-[#ababab] hover:text-[#ababab] transition-colors text-center"
               >
                 Ввести номер вручную
               </button>
-            </div>
-          ) : (
-            <PrimaryButton onClick={handleManualPhone} disabled={phoneLoading || manualPhone.length < 10}>
-              {phoneLoading ? 'Сохраняю...' : 'Продолжить →'}
-            </PrimaryButton>
-          )}
-
-          {phoneError && (
-            <div className="mt-4 px-4 py-3 rounded-2xl bg-[#ffdad6] border border-[#ba1a1a]/20 text-[#93000a] text-sm">
-              {phoneError}
-            </div>
-          )}
-
-          {/* Skip link */}
-          <button
-            onClick={handleGuestSkip}
-            className="w-full mt-6 text-sm text-[#56423e] font-medium py-2 hover:opacity-80 transition-opacity text-center"
-          >
-            Продолжить как гость
-          </button>
+            )}
+          </div>
         </main>
-
-        <div className="px-6 py-4 text-center">
-          <p className="text-[#89726d] text-xs uppercase tracking-widest">Ваша приватность — наш приоритет</p>
-        </div>
       </div>
     )
   }
@@ -357,129 +351,114 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   if (step === 'consents') {
     const requiredMet = CONSENT_ITEMS.filter(c => c.required).every(c => consents[c.id])
     return (
-      <div className="min-h-screen bg-[#fefccf] flex flex-col">
-        <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-[#fefccf]">
-          <div className="w-8" />
-          <h1 className="font-serif italic text-xl text-[#9f402d]">Tour-de-Cafe</h1>
-          <button onClick={handleGuestSkip} className="p-1 active:scale-95 transition-transform">
-            <span className="material-symbols-outlined text-[#56423e]">close</span>
-          </button>
-        </header>
-
-        <main className="flex-1 px-6 pt-4 pb-32 max-w-md mx-auto w-full">
-          <h2 className="font-serif text-2xl font-bold text-[#9f402d] mb-2">
+      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-32">
+        <StepIndicator step="consents" />
+        <div className="mb-8">
+          <h2 className="font-['Manrope'] text-3xl font-bold text-white mb-2">
             Ваши согласия
           </h2>
-          <p className="text-[#56423e] text-sm mb-8">
-            Для работы сервиса нам нужно несколько разрешений. Мы используем их, чтобы сделать ваш опыт лучше и безопаснее.
-          </p>
+          <p className="text-[#ababab] text-sm">Ваша безопасность — наш приоритет.</p>
+        </div>
 
-          <div className="space-y-3 mb-8">
-            {CONSENT_ITEMS.map(item => (
-              <button
-                key={item.id}
-                onClick={() => toggleConsent(item.id)}
-                className="w-full flex items-start gap-3 p-4 bg-[#f2f0c4] rounded-2xl text-left transition-all active:scale-[0.98] hover:bg-[#eceabe]"
+        <div className="space-y-3 mb-8">
+          {CONSENT_ITEMS.map(item => (
+            <div
+              key={item.id}
+              onClick={() => toggleConsent(item.id)}
+              className={`flex items-start gap-4 p-4 rounded-xl cursor-pointer transition-colors ${
+                consents[item.id] ? 'bg-[#cefc20]/10 border border-[#cefc20]/20' : 'bg-[#262626] border border-transparent'
+              }`}
+            >
+              <div
+                className={`mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                  consents[item.id] ? 'bg-[#cefc20] border-[#cefc20]' : 'border-[#ababab]/30'
+                }`}
               >
-                <span
-                  className={`material-symbols-outlined text-2xl shrink-0 mt-0.5 transition-colors ${
-                    consents[item.id] ? 'text-[#9f402d]' : 'text-[#89726d]'
-                  }`}
-                  style={consents[item.id] ? { fontVariationSettings: "'FILL' 1" } : undefined}
-                >
-                  {consents[item.id] ? 'check_circle' : 'radio_button_unchecked'}
+                {consents[item.id] && <span className="material-symbols-outlined text-[#506500] text-sm">check</span>}
+              </div>
+              <div className="flex-1 min-w-0">
+                <span className="text-sm text-white leading-snug block">{item.label}</span>
+                <span className={`text-[10px] mt-0.5 block ${item.required ? 'text-red-400' : 'text-[#ababab]'}`}>
+                  ({item.tag})
                 </span>
-                <div className="flex-1 min-w-0">
-                  <span className="text-sm text-[#1d1d03] font-medium leading-snug block">{item.label}</span>
-                  <span className={`text-xs mt-0.5 block ${item.required ? 'text-[#9f402d]' : 'text-[#56423e]'}`}>
-                    ({item.tag})
-                  </span>
-                  <span className="text-xs text-[#56423e]/70 mt-1 block">{item.desc}</span>
-                </div>
-              </button>
-            ))}
-          </div>
+                <span className="text-xs text-[#ababab]/70 mt-1 block">{item.desc}</span>
+              </div>
+            </div>
+          ))}
+        </div>
 
-          <PrimaryButton onClick={handleConsents} disabled={!requiredMet || consentSaving}>
-            {consentSaving ? 'Сохраняю...' : 'Продолжить'}
-          </PrimaryButton>
-        </main>
+        <button
+          onClick={handleConsents}
+          disabled={!requiredMet || consentSaving}
+          className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-40"
+        >
+          {consentSaving ? 'Сохраняю...' : 'Продолжить'}
+        </button>
       </div>
     )
   }
 
-  // ── AI Input step (Preferences) ──
+  // ── AI Input step ──
   if (step === 'ai-input') {
     const addTag = (tag: string) => {
       setAiInput(prev => prev.trim() ? `${prev.trim()}, ${tag}` : tag)
     }
 
     return (
-      <div className="min-h-screen bg-[#fefccf] flex flex-col">
-        <Header onBack={() => setStep('consents')} />
+      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
+        <StepIndicator step="ai-input" />
 
-        <div className="px-6 pt-1 pb-2">
-          <span className="text-[10px] uppercase tracking-widest text-[#56423e] font-semibold">Шаг 3 из 4</span>
-        </div>
-
-        <main className="flex-1 px-6 pt-2 pb-40 max-w-md mx-auto w-full">
-          <h2 className="font-serif text-2xl font-bold text-[#1d1d03] leading-tight mb-2">
-            Что вы хотите, чтобы я про вас запомнил?
-          </h2>
-          <p className="text-[#56423e] text-sm leading-relaxed mb-6">
-            Напишите в свободной форме: аллергии, пожелания, любимые заведения, адрес дома или работы и всё, что важно учитывать.
+        <section className="mb-8">
+          <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Ваши предпочтения</p>
+          <h1 className="font-['Manrope'] text-3xl text-white font-bold leading-tight mb-3">
+            Что вы хотите,<br />чтобы я запомнил?
+          </h1>
+          <p className="text-[#ababab] text-sm leading-relaxed">
+            Расскажите своими словами — я разберусь.
           </p>
+        </section>
 
+        <div className="space-y-6">
           <textarea
             value={aiInput}
             onChange={e => setAiInput(e.target.value)}
             placeholder="Я вегетарианец, люблю японскую кухню. Не ем острое. Работаю в центре города..."
             rows={5}
-            className="w-full py-4 px-4 rounded-2xl bg-[#f2f0c4] border border-[#ddc0ba] outline-none text-[#1d1d03] placeholder:text-[#89726d] focus:border-[#9f402d] transition-colors resize-none leading-relaxed text-base"
+            className="w-full py-4 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors resize-none leading-relaxed"
           />
 
-          {/* Hint chips */}
-          <div className="mt-4">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="material-symbols-outlined text-[#9f402d] text-base">favorite</span>
-              <span className="text-xs text-[#56423e] font-medium">Любимые вкусы</span>
-              <span className="material-symbols-outlined text-[#9f402d] text-base ml-3">warning</span>
-              <span className="text-xs text-[#56423e] font-medium">Ограничения</span>
-              <span className="material-symbols-outlined text-[#9f402d] text-base ml-3">work</span>
-              <span className="text-xs text-[#56423e] font-medium">Локации</span>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <p className="text-xs text-[#56423e] font-semibold mb-3 uppercase tracking-wider">Быстро добавить</p>
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Быстро добавить</p>
             <div className="flex flex-wrap gap-2">
               {AI_SUGGESTION_TAGS.map(tag => (
                 <button
                   key={tag}
                   onClick={() => addTag(tag)}
-                  className="px-3 py-1.5 rounded-full bg-[#f8f6c9] border border-[#ddc0ba] text-[#56423e] text-sm hover:border-[#9f402d] hover:text-[#9f402d] active:scale-95 transition-all"
+                  className="px-3 py-1.5 rounded-lg bg-[#262626] border border-transparent text-[#ababab] text-sm hover:border-[#cefc20]/30 hover:text-[#cefc20] active:scale-95 transition-all"
                 >
                   + {tag}
                 </button>
               ))}
             </div>
           </div>
-        </main>
+        </div>
 
-        <div className="fixed bottom-0 left-0 right-0 px-6 pb-8 pt-4 bg-gradient-to-t from-[#fefccf] via-[#fefccf]/95 to-transparent flex flex-col gap-3">
-          <PrimaryButton onClick={() => handleAiInputSubmit(false)} disabled={parsing}>
+        <div className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent flex flex-col gap-3">
+          <button
+            onClick={() => handleAiInputSubmit(false)}
+            disabled={parsing}
+            className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+          >
             {parsing ? (
               <>
-                <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
+                <div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" />
                 Запоминаю...
               </>
-            ) : (
-              <>Сохранить и продолжить →</>
-            )}
-          </PrimaryButton>
+            ) : 'Продолжить'}
+          </button>
           <button
             onClick={() => handleAiInputSubmit(true)}
-            className="w-full py-2 text-[#9f402d] font-medium text-sm hover:opacity-80 transition-opacity uppercase tracking-wider"
+            className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#ababab] transition-colors"
           >
             Пропустить
           </button>
@@ -490,101 +469,88 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
   // ── Profile Review step ──
   return (
-    <div className="min-h-screen bg-[#fefccf] flex flex-col">
-      <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-[#fefccf]">
-        <div className="w-8" />
-        <h1 className="font-serif italic text-xl text-[#9f402d]">Тур-де-Кафе</h1>
-        <button onClick={handleProfileComplete} className="p-1 active:scale-95 transition-transform">
-          <span className="material-symbols-outlined text-[#56423e]">close</span>
-        </button>
-      </header>
+    <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
+      <StepIndicator step="profile-review" />
 
-      <main className="flex-1 px-6 pt-4 pb-40 max-w-md mx-auto w-full">
-        <h2 className="font-serif text-2xl font-bold text-[#1d1d03] leading-tight mb-2">
-          Вот что я запомнил о вас
-        </h2>
-        <p className="text-[#56423e] text-sm leading-relaxed mb-8">
-          {parsedProfile
-            ? 'Проверьте ваши предпочтения, чтобы рекомендации были максимально точными.'
-            : 'Профиль пустой — можно заполнить позже в разделе «Профиль».'}
-        </p>
-
-        {parsedProfile && (
-          <div className="w-full bg-[#f2f0c4] rounded-2xl p-6 shadow-[0_4px_24px_rgba(29,29,3,0.06)] space-y-6">
-            {parsedProfile.restrictions.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-[#1d1d03] mb-3 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base">block</span>
-                  Ограничения
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {parsedProfile.restrictions.map(r => (
-                    <span key={r} className="px-3 py-1.5 rounded-full bg-[#ffdad6] text-[#93000a] text-sm">{r}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {parsedProfile.cuisines.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-[#1d1d03] mb-3 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base">favorite</span>
-                  Предпочтения
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {parsedProfile.cuisines.map(c => (
-                    <span key={c} className="px-3 py-1.5 rounded-full bg-[#ffdfa0] text-[#5c4300] text-sm">{c}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {(parsedProfile.home_address || parsedProfile.work_address) && (
-              <div>
-                <h3 className="text-sm font-semibold text-[#1d1d03] mb-3 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base">location_on</span>
-                  Гео
-                </h3>
-                <div className="space-y-2">
-                  {parsedProfile.home_address && (
-                    <div className="flex items-center gap-2 text-sm text-[#56423e]">
-                      <span className="material-symbols-outlined text-[#9f402d] text-base">home</span>
-                      {parsedProfile.home_address}
-                    </div>
-                  )}
-                  {parsedProfile.work_address && (
-                    <div className="flex items-center gap-2 text-sm text-[#56423e]">
-                      <span className="material-symbols-outlined text-[#9f402d] text-base">work</span>
-                      {parsedProfile.work_address}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-            {parsedProfile.trusted_venues.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-[#1d1d03] mb-3 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base">verified</span>
-                  Любимые места
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {parsedProfile.trusted_venues.map(v => (
-                    <span key={v} className="px-3 py-1.5 rounded-full bg-[#e6e5b9] text-[#1d1d03] text-sm">{v}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+      <section className="mb-8">
+        <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Готово</p>
+        <h1 className="font-['Manrope'] text-3xl text-white font-bold leading-tight mb-3">
+          Вот что я<br />запомнил о вас
+        </h1>
+        {!parsedProfile && (
+          <p className="text-[#ababab] text-sm leading-relaxed">
+            Профиль пустой — можно заполнить позже в разделе «Профиль».
+          </p>
         )}
-      </main>
+      </section>
 
-      <div className="fixed bottom-0 left-0 right-0 px-6 pb-8 pt-4 bg-gradient-to-t from-[#fefccf] via-[#fefccf]/95 to-transparent flex flex-col gap-3">
-        <PrimaryButton onClick={handleProfileComplete} disabled={profileSaving}>
-          {profileSaving ? 'Сохраняю...' : 'Всё верно'}
-        </PrimaryButton>
+      {parsedProfile && (
+        <div className="space-y-4 mb-8">
+          {parsedProfile.restrictions.length > 0 && (
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Ограничения</p>
+              <div className="flex flex-wrap gap-2">
+                {parsedProfile.restrictions.map(r => (
+                  <span key={r} className="px-3 py-1.5 rounded-lg bg-red-900/20 border border-red-500/20 text-red-400 text-sm">{r}</span>
+                ))}
+              </div>
+            </div>
+          )}
+          {parsedProfile.cuisines.length > 0 && (
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Предпочтения кухни</p>
+              <div className="flex flex-wrap gap-2">
+                {parsedProfile.cuisines.map(c => (
+                  <span key={c} className="px-3 py-1.5 rounded-lg bg-[#cefc20]/10 border border-[#cefc20]/30 text-[#cefc20] text-sm">{c}</span>
+                ))}
+              </div>
+            </div>
+          )}
+          {(parsedProfile.home_address || parsedProfile.work_address) && (
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Адреса</p>
+              <div className="space-y-2">
+                {parsedProfile.home_address && (
+                  <div className="flex items-center gap-2 text-sm text-[#ababab]">
+                    <span className="material-symbols-outlined text-[#cefc20] text-base">home</span>
+                    {parsedProfile.home_address}
+                  </div>
+                )}
+                {parsedProfile.work_address && (
+                  <div className="flex items-center gap-2 text-sm text-[#ababab]">
+                    <span className="material-symbols-outlined text-[#cefc20] text-base">work</span>
+                    {parsedProfile.work_address}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {parsedProfile.trusted_venues.length > 0 && (
+            <div className="bg-[#262626] rounded-xl p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Любимые места</p>
+              <div className="flex flex-wrap gap-2">
+                {parsedProfile.trusted_venues.map(v => (
+                  <span key={v} className="px-3 py-1.5 rounded-lg bg-[#262626] border border-transparent text-[#ababab] text-sm">{v}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent flex flex-col gap-3">
+        <button
+          onClick={handleProfileComplete}
+          disabled={profileSaving}
+          className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-50"
+        >
+          {profileSaving ? 'Сохраняю...' : 'Отлично!'}
+        </button>
         <button
           onClick={() => setStep('ai-input')}
-          className="w-full py-2 text-[#9f402d] font-medium text-sm hover:opacity-80 transition-opacity uppercase tracking-widest"
+          className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#ababab] transition-colors"
         >
-          Отредактировать
+          Изменить
         </button>
       </div>
     </div>
