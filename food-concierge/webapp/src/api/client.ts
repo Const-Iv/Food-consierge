@@ -155,21 +155,65 @@ export async function sendDetailedFeedback(payload: DetailedFeedbackPayload) {
   return res.json()
 }
 
+export interface CatalogVenue {
+  id: number
+  name: string
+  address: string | null
+  lat: number | null
+  lon: number | null
+  cuisine: string[]
+  avg_check: number | null
+  venue_type: string | null
+  rating_2gis: number | null
+  rating_yandex: number | null
+  url_2gis: string | null
+  url_yandex: string | null
+  cover_photo_url: string | null
+}
+
+export async function getVenuesCatalog(): Promise<CatalogVenue[]> {
+  const res = await fetch(`${BASE}/venues/catalog`, { headers: authHeaders() })
+  if (!res.ok) return []
+  return res.json()
+}
+
 export async function getVenue(venueId: number) {
   const res = await fetch(`${BASE}/venues/${venueId}`, { headers: authHeaders() })
   return res.json()
 }
 
-export async function confirmVisit(venue_id: number) {
-  const res = await fetch(`${BASE}/visit/confirm`, {
+export async function submitVisitSurvey(payload: {
+  venue_id: number
+  venue_name: string
+  visited: boolean
+  rating?: number | null
+  will_return?: boolean | null
+  comment?: string
+}): Promise<void> {
+  const uid = getTelegramUserId()
+  await fetch(`${BASE}/survey/submit`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ venue_id }),
+    body: JSON.stringify({ ...payload, user_id: uid ? parseInt(uid) : undefined }),
   })
-  return res.json()
+}
+
+export async function getSubscriptions(): Promise<number[]> {
+  const uid = getTelegramUserId()
+  if (!uid) return []
+  const res = await fetch(`${BASE}/events/subscriptions?user_id=${uid}`, { headers: authHeaders() })
+  if (!res.ok) return []
+  const data: { venue_id: number }[] = await res.json()
+  return data.map(s => s.venue_id)
 }
 
 export class NotFoundError extends Error {}
+
+export interface DeliverySource {
+  type: string    // "own" | "chibbis" | "yandex_eda"
+  url: string | null
+  note: string | null
+}
 
 export interface VenueEvent {
   id: number
@@ -254,6 +298,25 @@ export async function getVenueEvents(venueId: number): Promise<VenueEvent[]> {
   if (!res.ok) return []
   const data = await res.json()
   return Array.isArray(data) ? data : data.events || []
+}
+
+export interface WeatherData {
+  temperature: number
+  weather_code: number
+  condition: string // sunny | cloudy | rainy | snowy
+  tags: string[]
+}
+
+export async function getWeather(): Promise<WeatherData | null> {
+  try {
+    const res = await fetch(`${BASE}/weather`)
+    if (!res.ok) return null
+    const data = await res.json()
+    if (data.status !== 'ok' || !data.weather) return null
+    return data.weather
+  } catch {
+    return null
+  }
 }
 
 export async function trackEvent(

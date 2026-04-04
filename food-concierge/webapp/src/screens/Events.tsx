@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getEvents, getEventsWeek, type VenueEvent } from '../api/client'
+import { getEvents, getEventsToday, getEventsWeek, getEventsByInterest, getInterests, type VenueEvent, type InterestMeta } from '../api/client'
 
 const TYPE_TABS = [
   { key: 'all', label: 'Все', icon: 'calendar_month' },
@@ -52,28 +52,31 @@ interface Props {
 export default function Events({ onOpenVenue }: Props) {
   const [events, setEvents] = useState<VenueEvent[]>([])
   const [weekData, setWeekData] = useState<Record<string, VenueEvent[]>>({})
+  const [todayData, setTodayData] = useState<VenueEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [activeType, setActiveType] = useState<string>('event')
-  const [view, setView] = useState<'feed' | 'week'>('feed')
+  const [activeInterest, setActiveInterest] = useState<string | null>(null)
+  const [interests, setInterests] = useState<InterestMeta[]>([])
+  const [view, setView] = useState<'feed' | 'today' | 'week'>('feed')
   const [expandedId, setExpandedId] = useState<number | null>(null)
 
   useEffect(() => {
-    setLoading(true)
-    const typeParam = activeType === 'all' ? undefined : activeType
-    getEvents(typeParam, 50).then(data => {
-      setEvents(data)
-      setLoading(false)
-    }).catch(() => setLoading(false))
-  }, [activeType])
+    getInterests().then(setInterests).catch(() => {})
+  }, [])
 
   useEffect(() => {
-    if (view === 'week') {
-      getEventsWeek().then(setWeekData).catch(() => {})
+    setLoading(true)
+    if (view === 'feed') {
+      const promise = activeInterest
+        ? getEventsByInterest(activeInterest)
+        : getEvents(activeType === 'all' ? undefined : activeType, 50)
+      promise.then(data => { setEvents(data); setLoading(false) }).catch(() => setLoading(false))
+    } else if (view === 'today') {
+      getEventsToday().then(data => { setTodayData(data); setLoading(false) }).catch(() => setLoading(false))
+    } else if (view === 'week') {
+      getEventsWeek().then(data => { setWeekData(data); setLoading(false) }).catch(() => setLoading(false))
     }
-  }, [view])
-
-  // Type counts available for future use
-  // const typeCounts = events.reduce<Record<string, number>>((acc, e) => { acc[e.type] = (acc[e.type] || 0) + 1; return acc }, {})
+  }, [view, activeType, activeInterest])
 
   return (
     <div className="min-h-screen bg-[#0e0e0e] px-4 pt-6 pb-4">
@@ -83,15 +86,23 @@ export default function Events({ onOpenVenue }: Props) {
         <div className="flex p-1 bg-[#131313] rounded-full w-fit">
           <button
             onClick={() => setView('feed')}
-            className={`px-6 py-2 rounded-full font-['Manrope'] text-sm font-bold transition-all ${
+            className={`px-4 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
               view === 'feed' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
             }`}
           >
             Лента
           </button>
           <button
+            onClick={() => setView('today')}
+            className={`px-4 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
+              view === 'today' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
+            }`}
+          >
+            Сегодня
+          </button>
+          <button
             onClick={() => setView('week')}
-            className={`px-6 py-2 rounded-full font-['Manrope'] text-sm font-bold transition-all ${
+            className={`px-4 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
               view === 'week' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
             }`}
           >
@@ -100,23 +111,45 @@ export default function Events({ onOpenVenue }: Props) {
         </div>
       </div>
 
-      {/* Type pills */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar mb-5 -mx-1 px-1">
-        {TYPE_TABS.map(t => (
-          <button
-            key={t.key}
-            onClick={() => setActiveType(t.key)}
-            className={`flex items-center gap-1.5 whitespace-nowrap px-6 py-2 rounded-full font-['Inter'] text-xs uppercase tracking-wider font-bold transition-all shrink-0 ${
-              activeType === t.key
-                ? 'bg-[#cefc20] text-[#506500] shadow-[0_0_15px_rgba(206,252,32,0.3)]'
-                : 'bg-[#262626] text-[#ababab]'
-            }`}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{t.icon}</span>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {/* Type pills — feed only */}
+      {view === 'feed' && (
+        <>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar mb-3 -mx-1 px-1">
+            {TYPE_TABS.map(t => (
+              <button
+                key={t.key}
+                onClick={() => { setActiveType(t.key); setActiveInterest(null) }}
+                className={`flex items-center gap-1.5 whitespace-nowrap px-5 py-2 rounded-full font-['Inter'] text-xs uppercase tracking-wider font-bold transition-all shrink-0 ${
+                  activeType === t.key && !activeInterest
+                    ? 'bg-[#cefc20] text-[#506500] shadow-[0_0_15px_rgba(206,252,32,0.3)]'
+                    : 'bg-[#262626] text-[#ababab]'
+                }`}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{t.icon}</span>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {interests.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto no-scrollbar mb-5 -mx-1 px-1">
+              {interests.map(int => (
+                <button
+                  key={int.key}
+                  onClick={() => setActiveInterest(activeInterest === int.key ? null : int.key)}
+                  className={`flex items-center gap-1.5 whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border ${
+                    activeInterest === int.key
+                      ? 'border-[#cefc20]/60 text-[#cefc20] bg-[#cefc20]/10'
+                      : 'border-[#262626] text-[#ababab] bg-transparent'
+                  }`}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{int.icon}</span>
+                  {int.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-12">
@@ -137,6 +170,23 @@ export default function Events({ onOpenVenue }: Props) {
               onOpenVenue={onOpenVenue}
             />
           ))}
+        </div>
+      ) : view === 'today' ? (
+        /* Today view */
+        <div className="space-y-3">
+          {todayData.length === 0 ? (
+            <p className="text-center text-[#ababab] py-8">Сегодня нет событий</p>
+          ) : (
+            todayData.map(ev => (
+              <EventCard
+                key={ev.id}
+                event={ev}
+                expanded={expandedId === ev.id}
+                onToggle={() => setExpandedId(expandedId === ev.id ? null : ev.id)}
+                onOpenVenue={onOpenVenue}
+              />
+            ))
+          )}
         </div>
       ) : (
         /* Week view */

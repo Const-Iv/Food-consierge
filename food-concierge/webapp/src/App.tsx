@@ -8,9 +8,10 @@ import Profile from './screens/Profile'
 import History from './screens/History'
 import Onboarding from './screens/Onboarding'
 import Events from './screens/Events'
+import Venues from './screens/Venues'
 import { getProfile, NotFoundError, recommend } from './api/client'
 
-type Tab = 'search' | 'events' | 'history' | 'profile'
+type Tab = 'search' | 'venues' | 'events' | 'history' | 'profile'
 type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'feedback'
 
 export default function App() {
@@ -28,12 +29,14 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(false)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [skipPhone, setSkipPhone] = useState(false)
+  const [isGuest, setIsGuest] = useState(false)
   const [homeQuery, setHomeQuery] = useState('')
   const [clarifierQuery, setClarifierQuery] = useState('')
 
   useEffect(() => {
     getProfile()
       .then((profile) => {
+        if (profile.is_guest === 1) setIsGuest(true)
         if (!profile.onboarding_done) {
           setSkipPhone(true)
           setNeedsOnboarding(true)
@@ -108,6 +111,17 @@ export default function App() {
     }
 
     if (tab === 'profile') return <Profile />
+    if (tab === 'venues') {
+      return (
+        <Venues
+          onOpenVenue={(venueId) => {
+            setSelectedVenue({ id: venueId })
+            setScreen('venue-detail')
+            setTab('search')
+          }}
+        />
+      )
+    }
     if (tab === 'events') {
       return (
         <Events
@@ -179,6 +193,11 @@ export default function App() {
           onBack={() => setScreen('home')}
           onOpenVenue={handleOpenVenue}
           onOpenFeedback={handleOpenFeedback}
+          isGuest={isGuest}
+          onStartOnboarding={() => {
+            setSkipPhone(true)
+            setNeedsOnboarding(true)
+          }}
         />
       )
     }
@@ -193,12 +212,18 @@ export default function App() {
       <div className="pb-32">{renderContent()}</div>
 
       {showNav && (
-        <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] z-50 flex justify-around items-center h-20 px-8 bg-[#131313]/70 backdrop-blur-2xl rounded-full shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
+        <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] z-50 flex justify-around items-center h-18 px-4 bg-[#131313]/70 backdrop-blur-2xl rounded-full shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
           <NavButton
             icon="explore"
             label="Поиск"
             active={tab === 'search'}
             onClick={() => switchTab('search')}
+          />
+          <NavButton
+            icon="pin_drop"
+            label="Места"
+            active={tab === 'venues'}
+            onClick={() => switchTab('venues')}
           />
           <NavButton
             icon="event"
