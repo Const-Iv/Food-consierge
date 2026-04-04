@@ -16,6 +16,14 @@ TRIZ здесь ведётся вручную как shared artifact и не з�
 
 ## Entries
 
+- 2026-04-04
+  - Task ID or task title: auth fallback для `task:finish` / `task:commit`
+  - Why TRIZ was required: нетривиальный process/tooling bugfix на общем publish seam с влиянием на все task-worktree publish flows
+  - Contradiction: нужно сохранить строгий PR automation contract и не ослабить требования к GitHub auth, но нельзя валить `task:finish`, когда валидные credentials уже есть в локальном git credential store, а не в env
+  - Principles or approach: использовать ближайший уже настроенный auth-source вместо добавления нового workflow; сначала explicit token/env, затем безопасный fallback в `git credential helper` без раскрытия секрета в логах
+  - What was resolved: `commit_publish.py` теперь использует GitHub token из системного `git credential helper`, если env-переменные не заданы; `task:finish` может продолжить publish в типовой macOS setup с `osxkeychain`
+  - Fallback or debt: publish helper всё ещё зависит от доступности GitHub API auth; если ни env, ни credential helper не настроены, flow по-прежнему корректно блокируется
+
 - 2026-04-03
   - Task ID or task title: task worktree conveyor для схемы `один чат = одна задача`
   - Why TRIZ was required: нетривиальная process/tooling-задача с длительным влиянием на git-workflow, параллельную работу и user-facing chat commands

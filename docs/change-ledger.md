@@ -11,6 +11,7 @@
 
 ## Entries
 
+| 2026-04-04 | tooling | task finish auth fallback | helper tests + credential verification | `task:commit` и `task:finish` теперь берут GitHub auth не только из env, но и из настроенного `git credential helper` для `github.com`, поэтому типовой macOS setup с `osxkeychain` больше не упирается в ложный `publish-auth` block |
 | 2026-04-03 | tooling | task worktree conveyor | helper tests + CLI verification | Добавлены `task:start`, `task:finish`, `task:list`, machine-readable task-state и user-facing workflow для схемы `один чат = одна задача`; publish по-прежнему идёт через существующий `task:commit` |
 | 2026-04-03 | docs | governance scope correction | structural verification + targeted helper tests | Убран unintended drift с `task:start`/`task:finish`; репозиторий снова соответствует минимальному governance-плану и сохраняет только helper `task:commit` |
 | 2026-04-02 | docs | governance minimal hardening | structural verification | Добавлены lightweight-правила для `docs/qa-baseline.md`, `Impact analysis / blast radius`, history-scan и cleanup-учёта без переноса тяжёлого conveyor из `gantt-bb` |

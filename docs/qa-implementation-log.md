@@ -1,5 +1,83 @@
 # QA implementation log
 
+## 2026-04-04 21:27 — Task finish auth fallback: use git credential helper before failing publish
+
+- Plan: `plans/2026-04-04-fix-task-finish-auth.md`
+- Commit: `pending`
+- Scope:
+  - `scripts/commit_publish.py`
+  - `food-concierge/tests/test_commit_publish.py`
+  - `docs/task-conveyor-user-guide.md`
+  - `docs/triz-usage-log.md`
+  - `docs/qa-implementation-log.md`
+  - `docs/change-ledger.md`
+  - `plans/2026-04-04-fix-task-finish-auth.md`
+
+### Intent
+
+- убрать ложный auth-block в `task:finish`, когда GitHub credentials уже доступны локально через `git credential helper`;
+- сохранить текущий publish-contract без замены PR automation на другой инструмент;
+- добавить regression coverage на общий auth seam.
+
+### Impact analysis / blast radius
+
+- Затронут только repo-local publish/tooling layer и его документация.
+- Product runtime surfaces (`bot`, `api`, `dashboard`, `webapp`) не менялись.
+- Основной риск: нарушить текущий happy-path с env token или зависнуть на интерактивном credential prompt.
+
+### Defect triage
+
+- Situation: `npm run task:finish` из task worktree завершался ошибкой `publish-auth`, хотя на машине уже был настроен `credential.helper=osxkeychain`.
+- Defect class: process/tooling auth-source gap.
+- Broken invariant: доступный локальный GitHub auth source должен использоваться publish helper до hard-fail по отсутствию env token.
+- Shared seam: `scripts/commit_publish.py::find_github_token`.
+- History scan:
+  - checked `docs/change-ledger.md`, `docs/qa-implementation-log.md`, `docs/triz-usage-log.md`, `.memory-bank/code-rules.md`, `.memory-bank/qa-playbook.md`
+  - found related debt: предыдущий TRIZ-entry уже фиксировал зависимость PR automation от GitHub token; реальный баг подтвердил, что fallback source не был реализован.
+
+### Stage history
+
+1. Stage: auth fallback implementation
+- Result: `PASS`
+- Notes:
+  - added a non-interactive `git credential fill` fallback for `github.com`;
+  - kept precedence explicit: `--github-token` -> env -> `git credential helper`;
+  - disabled terminal prompting via `GIT_TERMINAL_PROMPT=0`, so missing credentials do not hang the flow.
+
+2. Stage: regression coverage
+- Result: `PASS`
+- Notes:
+  - added tests for successful credential-helper fallback and for the hard-fail path when neither env nor git credentials exist;
+  - preserved the existing publish ordering contract (`QA -> stage -> commit -> publish`).
+
+3. Stage: user-facing sync
+- Result: `PASS`
+- Notes:
+  - updated the task conveyor guide to document supported GitHub auth sources for PR automation;
+  - logged the systemic fix in TRIZ and change ledger.
+
+### QA
+
+- Deterministic checks run:
+  - `git diff --check` -> `PASS`
+  - `python3 -m py_compile scripts/commit_publish.py` -> `PASS`
+  - `python3 -m unittest discover -s food-concierge/tests -p 'test_commit_publish.py'` -> `PASS` (`Ran 14 tests`)
+- Manual / operational verification:
+  - safe credential presence probe: `printf 'protocol=https\nhost=github.com\n\n' | git credential fill | grep -q '^password='` -> `PASS` (`has_github_password`, token value not printed)
+- Residual risk:
+  - full remote publish/merge still depends on GitHub-side permissions, branch protection, and remote checks; this task changes only local auth discovery.
+
+### Standing Orders compliance (soft)
+
+- Перед mutating-правками было дано краткое объяснение.
+- Placeholder-реализация не использовалась.
+- Секреты и env-значения не раскрывались.
+
+### baseline debt changes
+
+- `docs/qa-baseline.md` unchanged.
+- New debt items added: `0`.
+
 ## 2026-04-03 20:35 — Task worktree conveyor: one chat = one task
 
 - Plan: `chat-approved implementation`

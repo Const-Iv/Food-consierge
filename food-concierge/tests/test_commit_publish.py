@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import argparse
+import io
 import importlib.util
 import sys
 import unittest
 from unittest import mock
 from pathlib import Path
+from urllib.error import HTTPError
 
 
 def load_commit_publish_module():
@@ -53,6 +55,36 @@ class CommitPublishTests(unittest.TestCase):
             commit_publish.detect_repo_full_name("https://github.com/Const-Iv/Food-consierge.git"),
             "Const-Iv/Food-consierge",
         )
+
+    def test_find_github_token_reads_git_credential_helper_when_env_missing(self):
+        completed = mock.Mock(
+            stdout="protocol=https\nhost=github.com\nusername=const-iv\npassword=token-from-keychain\n",
+            stderr="",
+            returncode=0,
+        )
+
+        with (
+            mock.patch.dict(commit_publish.os.environ, {}, clear=True),
+            mock.patch.object(commit_publish.subprocess, "run", return_value=completed) as run_mock,
+        ):
+            token = commit_publish.find_github_token(None, Path("/tmp/repo"))
+
+        self.assertEqual(token, "token-from-keychain")
+        self.assertEqual(run_mock.call_args.kwargs["cwd"], "/tmp/repo")
+        self.assertEqual(run_mock.call_args.kwargs["input"], "protocol=https\nhost=github.com\n\n")
+        self.assertEqual(run_mock.call_args.kwargs["env"]["GIT_TERMINAL_PROMPT"], "0")
+
+    def test_find_github_token_raises_when_no_auth_sources_exist(self):
+        completed = mock.Mock(stdout="protocol=https\nhost=github.com\nusername=const-iv\n", stderr="", returncode=0)
+
+        with (
+            mock.patch.dict(commit_publish.os.environ, {}, clear=True),
+            mock.patch.object(commit_publish.subprocess, "run", return_value=completed),
+        ):
+            with self.assertRaises(commit_publish.PublishFlowError) as context:
+                commit_publish.find_github_token(None, Path("/tmp/repo"))
+
+        self.assertIn("git credential helper", str(context.exception))
 
     def test_infer_summary_prefers_publish_flow_for_new_helper(self):
         paths = ["scripts/commit_publish.py", ".memory-bank/code-rules.md"]
@@ -120,6 +152,22 @@ class CommitPublishTests(unittest.TestCase):
                 sha="abc123",
                 dry_run=False,
             )
+
+    def test_github_client_request_adds_permission_hint_on_auth_like_errors(self):
+        client = commit_publish.GitHubClient("token")
+        error = HTTPError(
+            url="https://api.github.com/repos/Const-Iv/Food-consierge/pulls",
+            code=404,
+            msg="Not Found",
+            hdrs=None,
+            fp=io.BytesIO(b'{"message":"Not Found"}'),
+        )
+
+        with mock.patch.object(commit_publish, "urlopen", side_effect=error):
+            with self.assertRaises(commit_publish.PublishFlowError) as context:
+                client.request("GET", "/repos/Const-Iv/Food-consierge/pulls")
+
+        self.assertIn("token lacks repository permissions", str(context.exception))
 
     def test_run_publish_flow_runs_qa_before_commit(self):
         args = argparse.Namespace(

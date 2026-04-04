@@ -529,6 +529,40 @@ def detect_repo_full_name(remote_url: str) -> str:
     return f"{match.group('owner')}/{match.group('repo')}"
 
 
+def parse_git_credential_output(raw: str) -> dict[str, str]:
+    payload: dict[str, str] = {}
+    for line in raw.splitlines():
+        key, separator, value = line.partition("=")
+        if not separator:
+            continue
+        payload[key.strip()] = value.strip()
+    return payload
+
+
+def load_github_token_from_git_credentials(repo_root: Path) -> str | None:
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    try:
+        completed = subprocess.run(
+            ["git", "credential", "fill"],
+            cwd=str(repo_root),
+            env=env,
+            text=True,
+            input="protocol=https\nhost=github.com\n\n",
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if completed.returncode != 0:
+        return None
+    credentials = parse_git_credential_output(completed.stdout)
+    password = credentials.get("password")
+    if password:
+        return password
+    return None
+
+
 class GitHubClient:
     def __init__(self, token: str) -> None:
         self.token = token
@@ -551,7 +585,13 @@ class GitHubClient:
                 raw = response.read().decode("utf-8")
         except HTTPError as exc:
             details = exc.read().decode("utf-8", errors="replace")
-            raise PublishFlowError(f"GitHub API {method} {path} failed: {exc.code} {details}") from exc
+            hint = ""
+            if exc.code in {401, 403, 404}:
+                hint = (
+                    " Check that the GitHub credential has API access to this repository. "
+                    "GitHub can return 404/403 when the token lacks repository permissions."
+                )
+            raise PublishFlowError(f"GitHub API {method} {path} failed: {exc.code} {details}{hint}") from exc
         except URLError as exc:
             raise PublishFlowError(f"GitHub API {method} {path} failed: {exc}") from exc
         if not raw:
@@ -559,14 +599,20 @@ class GitHubClient:
         return json.loads(raw)
 
 
-def find_github_token(explicit_token: str | None) -> str:
+def find_github_token(explicit_token: str | None, repo_root: Path) -> str:
     if explicit_token:
         return explicit_token
     for key in ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT"):
         value = os.getenv(key)
         if value:
             return value
-    raise PublishFlowError("GITHUB_TOKEN, GH_TOKEN, or GITHUB_PAT is required for PR automation.")
+    credential_token = load_github_token_from_git_credentials(repo_root)
+    if credential_token:
+        return credential_token
+    raise PublishFlowError(
+        "GitHub auth is required for PR automation. "
+        "Set GITHUB_TOKEN/GH_TOKEN/GITHUB_PAT or configure a git credential helper for github.com."
+    )
 
 
 def compose_pr_body(subject: str, qa_results: Sequence[QaResult], paths: Sequence[str]) -> str:
@@ -911,7 +957,7 @@ def prepare_publish(
 
     remote_url = git_output(repo_root, "remote", "get-url", remote)
     repo_full_name = detect_repo_full_name(remote_url)
-    token = None if dry_run else find_github_token(github_token)
+    token = None if dry_run else find_github_token(github_token, repo_root)
     qa_commands = infer_qa_commands(scope_paths)
     provisional_subject = build_provisional_subject(repo_root, branch, scope_paths, change_type, summary)
     return repo_root, branch, scope_paths, qa_commands, provisional_subject, repo_full_name, token
