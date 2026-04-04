@@ -50,8 +50,13 @@ def _parse_tags(venue: dict[str, Any]) -> dict[str, Any]:
 
 
 def _has_tag(tags: dict[str, Any], key: str) -> bool:
-    """Check if a tag is present and truthy."""
-    return bool(tags.get(key))
+    """Check if a tag is present and truthy. Also checks nested 'features' dict."""
+    if tags.get(key):
+        return True
+    features = tags.get("features")
+    if isinstance(features, dict) and features.get(key):
+        return True
+    return False
 
 
 def _text_fields(venue: dict[str, Any]) -> tuple[str, str]:

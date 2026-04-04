@@ -231,15 +231,16 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
 
     # ---- Direct tag bonuses for non-occasion query hints ----
     tag_bonus = 0.0
+    features = tags_json.get("features", {}) if isinstance(tags_json.get("features"), dict) else {}
     if query_lower:
         # Terrace / outdoor
         if re.search(r"веранд|террас|на улице", query_lower):
-            if tags_json.get("terrace"):
+            if tags_json.get("terrace") or features.get("terrace"):
                 tag_bonus += 0.3
 
         # Wine
         if "вин" in query_lower:
-            if tags_json.get("wine_list"):
+            if tags_json.get("wine_list") or features.get("wine_list"):
                 tag_bonus += 0.2
 
     return _clamp(base + occasion_bonus + tag_bonus)
