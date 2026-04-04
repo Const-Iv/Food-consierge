@@ -16,41 +16,133 @@ function confidenceLabel(level) {
   return { high: '↑ Высокая', medium: '~ Средняя', low: '↓ Низкая' }[level] || ''
 }
 
+const DEFAULT_LAT = 58.6035
+const DEFAULT_LON = 49.6668
+
+function getSavedLocation() {
+  try {
+    const raw = localStorage.getItem('fc_location')
+    if (raw) {
+      const loc = JSON.parse(raw)
+      if (loc.lat && loc.lon) return loc
+    }
+  } catch {}
+  return null
+}
+
 export default function Home() {
   const navigate = useNavigate()
   const [cards, setCards] = useState([])
   const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
+  const [geoReady, setGeoReady] = useState(!!getSavedLocation())
+  const [geoLoading, setGeoLoading] = useState(false)
+
+  const loc = getSavedLocation()
+  const lat = loc?.lat ?? DEFAULT_LAT
+  const lon = loc?.lon ?? DEFAULT_LON
+
   useEffect(() => {
-    getRecommendations({ query: 'поесть', lat: 58.6035, lon: 49.6668 })
+    getRecommendations({ query: 'поесть', lat, lon })
       .then((data) => setCards(data.cards || []))
       .catch(() => setCards([]))
       .finally(() => setLoading(false))
   }, [])
 
+  function handleSubmit(e) {
+    e?.preventDefault()
+    const text = query.trim()
+    if (!text) return
+    navigate('/results', { state: { query: text, lat, lon } })
+  }
+
+  function handleGeolocate() {
+    if (!navigator.geolocation) return
+    setGeoLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const loc = { lat: pos.coords.latitude, lon: pos.coords.longitude }
+        localStorage.setItem('fc_location', JSON.stringify(loc))
+        setGeoReady(true)
+        setGeoLoading(false)
+      },
+      () => setGeoLoading(false),
+      { enableHighAccuracy: true, timeout: 10000 }
+    )
+  }
+
   return (
     <div className="min-h-screen bg-surface pb-36">
       {/* TopAppBar */}
       <header className="bg-surface flex justify-between items-center w-full px-6 py-4 sticky top-0 z-50 shadow-[0_2px_8px_rgba(29,29,3,0.04)]">
-        <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary text-xl">location_on</span>
-          <span className="text-on-surface-variant font-medium text-sm">Киров · сейчас</span>
-        </div>
+        <button className="text-on-surface-variant hover:opacity-80 transition-opacity">
+          <span className="material-symbols-outlined">menu</span>
+        </button>
         <h1 className="font-headline font-bold text-2xl tracking-tight text-primary">Тур-де-Кафе</h1>
         <button
-          onClick={() => navigate('/clarifier')}
-          className="text-primary hover:opacity-80 transition-opacity active:scale-95"
+          onClick={() => navigate('/profile')}
+          className="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center hover:opacity-80 transition-opacity active:scale-95"
         >
-          <span className="material-symbols-outlined">tune</span>
+          <span className="material-symbols-outlined text-on-primary-container text-lg">person</span>
         </button>
       </header>
 
       <main className="px-6 pt-4 max-w-md mx-auto">
         {/* Hero */}
-        <section className="mb-8">
-          <h2 className="text-4xl font-bold text-on-background mb-2">Где мне поесть сейчас?</h2>
-          <p className="text-on-surface-variant text-lg leading-relaxed">
-            Персональные рекомендации блюд, подобранные под ваш запрос.
+        <section className="mb-6">
+          <h2 className="font-headline text-4xl font-bold text-on-background mb-2">
+            Где вы сейчас и что хотите?
+          </h2>
+          <p className="text-on-surface-variant text-base leading-relaxed">
+            Ваш персональный консьерж найдёт идеальное место за мгновение
           </p>
+        </section>
+
+        {/* Geolocation button */}
+        <section className="mb-5">
+          <button
+            onClick={handleGeolocate}
+            disabled={geoLoading}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-medium transition-all active:scale-95 ${
+              geoReady
+                ? 'bg-secondary-container text-on-secondary-container'
+                : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+            }`}
+          >
+            <span className="material-symbols-outlined text-lg">
+              {geoLoading ? 'sync' : 'my_location'}
+            </span>
+            {geoLoading
+              ? 'Определяем...'
+              : geoReady
+                ? 'Геолокация определена'
+                : 'Определить геолокацию'}
+          </button>
+        </section>
+
+        {/* Free-text input */}
+        <section className="mb-8">
+          <form onSubmit={handleSubmit} className="relative">
+            <textarea
+              rows={3}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSubmit()
+                }
+              }}
+              placeholder="Хочу пообедать, не слишком дорого, без молочки..."
+              className="w-full bg-surface-container-low text-on-surface rounded-2xl px-4 py-3 pr-14 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-on-surface-variant/60"
+            />
+            <button
+              type="submit"
+              className="absolute right-3 bottom-3 w-10 h-10 rounded-full bg-gradient-to-r from-primary to-primary-container text-on-primary flex items-center justify-center shadow-md hover:opacity-90 active:scale-90 transition-all"
+            >
+              <span className="material-symbols-outlined text-xl">arrow_forward</span>
+            </button>
+          </form>
         </section>
 
         {/* Quick chips */}
@@ -59,7 +151,7 @@ export default function Home() {
             {quickScenarios.map((label) => (
               <button
                 key={label}
-                onClick={() => navigate('/results', { state: { query: label, lat: 58.6035, lon: 49.6668 } })}
+                onClick={() => navigate('/results', { state: { query: label, lat, lon } })}
                 className="px-4 py-2 rounded-full text-sm font-medium transition-all active:scale-95 bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
               >
                 {label}

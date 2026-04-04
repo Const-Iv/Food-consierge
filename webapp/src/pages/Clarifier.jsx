@@ -24,6 +24,10 @@ export default function Clarifier() {
   const [company, setCompany] = useState('Деловая встреча')
   const [budgetIdx, setBudgetIdx] = useState(1)
 
+  const savedLocation = JSON.parse(localStorage.getItem('fc_location') || 'null')
+  const lat = savedLocation?.lat || 58.6035
+  const lon = savedLocation?.lon || 49.6668
+
   const selectedBudget = budgetLevels[budgetIdx]
 
   return (
@@ -164,8 +168,8 @@ export default function Clarifier() {
             state: {
               query: `${company.toLowerCase()} ${time}`,
               budgetMax: selectedBudget.value,
-              lat: 58.6035,
-              lon: 49.6668,
+              lat,
+              lon,
             },
           })}
           className="w-full bg-gradient-to-r from-primary to-primary-container text-on-primary py-5 rounded-[1.5rem] font-bold text-lg shadow-[0_8px_32px_rgba(159,64,45,0.3)] active:scale-95 transition-transform flex items-center justify-center gap-3"

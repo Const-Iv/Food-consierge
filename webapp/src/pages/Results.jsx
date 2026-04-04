@@ -214,24 +214,46 @@ export default function Results() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <button
                       onClick={() => navigate(`/venue/${card.venue_id}`, { state: { card } })}
-                      className="py-4 bg-primary text-on-primary font-bold rounded-full text-center hover:opacity-90 active:scale-95 transition-all text-sm"
+                      className="w-full py-4 bg-primary text-on-primary font-bold rounded-full text-center hover:opacity-90 active:scale-95 transition-all text-sm"
                     >
                       Подробнее
                     </button>
-                    {card.maps_url && (
-                      <a
-                        href={card.maps_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-4 border-2 border-primary text-primary font-bold rounded-full text-center active:scale-95 text-sm flex items-center justify-center gap-1"
-                      >
-                        <span className="material-symbols-outlined text-sm">map</span>
-                        Маршрут
-                      </a>
-                    )}
+                    <div className="flex gap-2">
+                      {(card.url_2gis || card.maps_url) && (
+                        <a
+                          href={card.url_2gis || card.maps_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 py-3 bg-primary text-on-primary font-bold rounded-full text-center active:scale-95 text-sm flex items-center justify-center gap-1"
+                        >
+                          <span className="material-symbols-outlined text-sm">map</span>
+                          2ГИС
+                        </a>
+                      )}
+                      {card.url_yandex && (
+                        <a
+                          href={card.url_yandex}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 py-3 border-2 border-primary text-primary font-bold rounded-full text-center active:scale-95 text-sm flex items-center justify-center gap-1"
+                        >
+                          <span className="material-symbols-outlined text-sm">travel_explore</span>
+                          Я.Карты
+                        </a>
+                      )}
+                      {card.phone && (
+                        <a
+                          href={`tel:${card.phone}`}
+                          className="flex-1 py-3 bg-surface-container text-on-surface font-bold rounded-full text-center active:scale-95 text-sm flex items-center justify-center gap-1"
+                        >
+                          <span className="material-symbols-outlined text-sm">call</span>
+                          Звонок
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
               </article>
