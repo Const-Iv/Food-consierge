@@ -61,9 +61,26 @@ def test_get_scenario_weights_default():
 
 
 def test_all_scenarios_weights_sum_to_one():
+    from bot.services.scenario import SPECIFIC_DISH_CONFIG
     for name, config in SCENARIOS.items():
         total = sum(config["weights"].values())
         assert abs(total - 1.0) < 0.01, f"{name} weights sum to {total}"
+    # Also check specific_dish config
+    total = sum(SPECIFIC_DISH_CONFIG["weights"].values())
+    assert abs(total - 1.0) < 0.01, f"specific_dish weights sum to {total}"
+
+
+def test_specific_dish_detection():
+    """Short concrete queries like dish names should trigger specific_dish scenario."""
+    name, config = detect_scenario("манго шейк", current_hour=14)
+    assert name == "specific_dish"
+    assert config["weights"]["menu_coverage"] >= 0.30
+
+
+def test_specific_dish_not_triggered_for_intent():
+    """Intent queries like 'хочу поесть' should NOT trigger specific_dish."""
+    name, _ = detect_scenario("хочу поесть", current_hour=8)
+    assert name != "specific_dish"
 
 
 def test_budget_scenario_emphasizes_budget():

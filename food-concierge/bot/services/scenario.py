@@ -114,6 +114,55 @@ SCENARIOS = {
 }
 
 
+# Abstract venue/context words that indicate the user is NOT searching for a specific dish
+_ABSTRACT_WORDS = {
+    "место", "места", "ресторан", "кафе", "бар", "столовая", "кофейня",
+    "кухня", "кухни", "кухню", "завтрак", "обед", "ужин", "перекус",
+    "атмосфер", "уютн", "красив", "новые", "веранда", "терраса",
+    "рядом", "рядышком", "близко", "центр", "город",
+    "доставка", "доставк", "навынос", "самовывоз",
+    "посидеть", "отдохнуть", "отметить", "праздник", "свидание",
+    # Intent words — user wants something, not naming a dish
+    "хочу", "хочется", "поесть", "покушать", "перекусить",
+    "куда", "сходить", "пойти", "найди", "подбери", "посоветуй",
+    "нибудь", "вкусно", "вкусного", "нужно",
+}
+
+SPECIFIC_DISH_CONFIG = {
+    "weights": {
+        "distance": 0.10,
+        "budget_fit": 0.10,
+        "context_fit": 0.05,
+        "menu_coverage": 0.35,     # dish match is king
+        "restriction_safety": 0.15,
+        "preference_match": 0.05,
+        "reliability": 0.05,
+        "service_fit": 0.10,
+        "personal_affinity": 0.05,
+    },
+    "label": "Конкретное блюдо",
+    "description": "Поиск по названию блюда — приоритет совпадению в меню",
+}
+
+
+def _is_dish_query(query: str) -> bool:
+    """Detect if the query looks like a specific dish name (not a venue/context search)."""
+    words = re.findall(r"[а-яёА-ЯЁa-zA-Z]+", query.lower())
+    meaningful = [w for w in words if len(w) > 2]
+
+    # Too long or too short — probably not a dish name
+    if len(meaningful) < 1 or len(meaningful) > 4:
+        return False
+
+    # If any word is abstract (venue/context), it's not a dish query
+    for w in meaningful:
+        for abstract in _ABSTRACT_WORDS:
+            if abstract in w or w in abstract:
+                return False
+
+    return True
+
+
 def detect_scenario(query: str, current_hour: int | None = None) -> tuple[str | None, dict | None]:
     """
     Detect scenario from query text and time of day.
@@ -129,7 +178,11 @@ def detect_scenario(query: str, current_hour: int | None = None) -> tuple[str | 
             if re.search(kw, query_lower):
                 return name, config
 
-    # 2. Fallback: match by time of day
+    # 2. Specific dish detection (short, concrete query with no abstract words)
+    if _is_dish_query(query):
+        return "specific_dish", SPECIFIC_DISH_CONFIG
+
+    # 3. Fallback: match by time of day
     if current_hour is None:
         current_hour = datetime.now().hour
 

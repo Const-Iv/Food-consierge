@@ -50,7 +50,8 @@ def test_compose_3_cards():
     ]
     confs = {v.venue["id"]: _make_conf(v.venue["id"]) for v in scored}
     cards = compose_recommendations(scored, confs, "пицца")
-    assert len(cards) == TARGET_CARDS
+    assert len(cards) >= TARGET_CARDS  # returns up to DEFAULT_MAX_CARDS
+    assert len(cards) <= len(scored)
     # Should have familiar + new mix
     types = [c.relationship_type for c in cards]
     assert "familiar" in types

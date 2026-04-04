@@ -467,11 +467,12 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
       <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
 
-        <header className="absolute top-0 w-full flex justify-center items-center px-6 h-20">
-          <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#131313]/60 backdrop-blur-md">
-            <span className="material-symbols-outlined text-[#cefc20] text-xl">restaurant_menu</span>
-            <span className="font-['Manrope'] text-lg font-bold text-white">Food Concierge</span>
-          </div>
+        <header className="absolute top-0 w-full z-50 flex justify-between items-center px-6 h-16 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
+          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+            <span className="material-symbols-outlined">arrow_back</span>
+          </button>
+          <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+          <div className="w-6" />
         </header>
 
         <main className="relative z-10 px-5 py-24 w-full max-w-sm mx-auto">
@@ -547,7 +548,15 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   if (step === 'consents') {
     const requiredMet = CONSENT_ITEMS.filter(c => c.required).every(c => consents[c.id])
     return (
-      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-24">
+      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
+        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep(skipPhone ? 'welcome' : 'phone')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+            <span className="material-symbols-outlined">arrow_back</span>
+          </button>
+          <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+          <div className="w-6" />
+        </header>
+        <div className="px-5 pt-6 pb-24">
         <StepIndicator step="consents" flow={flow} />
         <div className="mb-8">
           <h2 className="font-['Manrope'] text-3xl font-bold text-white mb-2">
@@ -590,6 +599,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         >
           {consentSaving ? 'Сохраняю...' : 'Продолжить'}
         </button>
+        </div>
       </div>
     )
   }
@@ -601,7 +611,15 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     }
 
     return (
-      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
+      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
+        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep('consents')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+            <span className="material-symbols-outlined">arrow_back</span>
+          </button>
+          <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+          <div className="w-6" />
+        </header>
+        <div className="px-5 pt-6 pb-40">
         <StepIndicator step="ai-input" flow={flow} />
 
         <section className="mb-8">
@@ -659,13 +677,22 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             Пропустить
           </button>
         </div>
+        </div>
       </div>
     )
   }
 
   // ── Profile Review step ──
   return (
-    <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-40">
+    <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
+      <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+        <button onClick={() => setStep('ai-input')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+          <span className="material-symbols-outlined">arrow_back</span>
+        </button>
+        <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+        <div className="w-6" />
+      </header>
+      <div className="px-5 pt-6 pb-40">
       <StepIndicator step="profile-review" flow={flow} />
 
       <section className="mb-8">
@@ -748,6 +775,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         >
           Изменить
         </button>
+      </div>
       </div>
     </div>
   )
