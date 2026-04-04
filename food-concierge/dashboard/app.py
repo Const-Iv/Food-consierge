@@ -24,6 +24,7 @@ from bot.db.database import init_db  # noqa: E402
 from dashboard.routes import metrics, review, menu, api, inspector, venues, dishes, audit, flags, readiness  # noqa: E402
 from dashboard.routes import cabinet_auth  # noqa: E402
 from dashboard.routes.cabinet import router as cabinet_router  # noqa: E402
+from dashboard.routes.cabinet_menu import router as cabinet_menu_router  # noqa: E402
 
 
 @asynccontextmanager
@@ -61,6 +62,7 @@ app.include_router(flags.router)
 app.include_router(readiness.router)
 app.include_router(cabinet_auth.router)
 app.include_router(cabinet_router)
+app.include_router(cabinet_menu_router)
 
 # Mount uploads directory
 os.makedirs(config.UPLOAD_DIR, exist_ok=True)

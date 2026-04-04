@@ -1,0 +1,223 @@
+{% extends "cabinet/base.html" %}
+{% block title %}
+  {% if is_new %}Новое блюдо{% else %}{{ dish.name }}{% endif %} — Food Concierge
+{% endblock %}
+
+{% block content %}
+{% set form_action = '/cabinet/venues/' ~ venue.id ~ ('/dishes/new' if is_new else '/dishes/' ~ dish.id ~ '/edit') %}
+
+<div class="flex items-center gap-3 mb-6">
+  <a href="/cabinet/venues/{{ venue.id }}/menu"
+     class="text-gray-400 hover:text-gray-600 transition-colors">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+    </svg>
+  </a>
+  <h1 class="text-2xl font-bold text-gray-900">
+    {% if is_new %}Новое блюдо{% else %}Изменить блюдо{% endif %}
+  </h1>
+</div>
+
+{% if request.query_params.get('success') %}
+<div class="mb-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700">
+  Изменения сохранены.
+</div>
+{% endif %}
+{% if request.query_params.get('error') == 'bad_format' %}
+<div class="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+  Формат файла не поддерживается. Используйте JPG, PNG или WebP.
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+  {# ── Main form ──────────────────────────────────────────────────────────── #}
+  <div class="lg:col-span-2">
+    <form method="post" action="{{ form_action }}"
+          class="bg-white border border-gray-200 rounded-xl divide-y divide-gray-100">
+
+      {# Basic info #}
+      <div class="p-5 space-y-4">
+        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Основное</h2>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            Название <span class="text-red-500">*</span>
+          </label>
+          <input type="text" name="name" required
+                 value="{{ dish.name if dish else '' }}"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Цена, ₽</label>
+            <input type="number" step="0.01" min="0" name="price"
+                   value="{{ dish.price if dish and dish.price is not none else '' }}"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Категория</label>
+            <input type="text" name="category" list="category-list"
+                   value="{{ dish.category if dish and dish.category else '' }}"
+                   placeholder="Закуски, Горячее…"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+            <datalist id="category-list">
+              {% for cat in categories %}
+              <option value="{{ cat }}"/>
+              {% endfor %}
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Описание</label>
+          <textarea name="description" rows="3"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+          >{{ dish.description if dish and dish.description else '' }}</textarea>
+        </div>
+      </div>
+
+      {# КБЖУ #}
+      <div class="p-5 space-y-4">
+        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Калории и БЖУ</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs text-gray-500 mb-1">Ккал</label>
+            <input type="number" step="0.1" min="0" name="kcal"
+                   value="{{ dish.kcal if dish and dish.kcal is not none else '' }}"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 mb-1">Белки, г</label>
+            <input type="number" step="0.1" min="0" name="protein_g"
+                   value="{{ dish.protein_g if dish and dish.protein_g is not none else '' }}"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 mb-1">Жиры, г</label>
+            <input type="number" step="0.1" min="0" name="fat_g"
+                   value="{{ dish.fat_g if dish and dish.fat_g is not none else '' }}"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 mb-1">Углеводы, г</label>
+            <input type="number" step="0.1" min="0" name="carbs_g"
+                   value="{{ dish.carbs_g if dish and dish.carbs_g is not none else '' }}"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+          </div>
+        </div>
+      </div>
+
+      {# Tags & allergens #}
+      <div class="p-5 space-y-4">
+        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Теги и аллергены</h2>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            Аллергены <span class="text-xs text-gray-400">(через запятую)</span>
+          </label>
+          <input type="text" name="allergens"
+                 value="{{ dish.allergens_str if dish else '' }}"
+                 placeholder="глютен, молоко, орехи…"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            Теги <span class="text-xs text-gray-400">(через запятую)</span>
+          </label>
+          <input type="text" name="tags"
+                 value="{{ dish.tags_str if dish else '' }}"
+                 placeholder="веганское, острое, детское…"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+        </div>
+      </div>
+
+      {# Status #}
+      {% if not is_new %}
+      <div class="p-5 space-y-4">
+        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Статус</h2>
+        <div class="flex flex-col gap-2">
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="radio" name="is_available" value="1"
+                   {{ 'checked' if (dish and dish.is_available) else '' }}/>
+            <span>Доступно</span>
+          </label>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="radio" name="is_available" value="0"
+                   {{ 'checked' if (dish and not dish.is_available) else '' }}/>
+            <span>Стоп-лист</span>
+          </label>
+        </div>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" name="is_hidden" value="1"
+                 {{ 'checked' if (dish and dish.is_hidden) else '' }}/>
+          <span>Скрыть из меню (не показывать гостям)</span>
+        </label>
+      </div>
+      {% endif %}
+
+      {# Actions #}
+      <div class="px-5 py-4 flex gap-3 justify-end">
+        <a href="/cabinet/venues/{{ venue.id }}/menu"
+           class="px-4 py-2 text-sm text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">
+          Отмена
+        </a>
+        <button type="submit"
+                class="px-6 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
+          Сохранить
+        </button>
+      </div>
+
+    </form>
+  </div>
+
+  {# ── Sidebar — photo upload (edit mode only) ──────────────────────────── #}
+  <div class="space-y-4">
+
+    {% if not is_new %}
+    <div class="bg-white border border-gray-200 rounded-xl p-5">
+      <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4">Фото блюда</h2>
+
+      {% set overrides = {} %}
+      {% if dish and dish.manual_overrides_json %}
+        {# rendered in template — photo_url stored in overrides #}
+      {% endif %}
+
+      {% if dish %}
+        {% if dish.manual_overrides_json %}
+          {# Show current photo if present #}
+          <div class="mb-3 rounded-lg overflow-hidden bg-gray-100 aspect-square w-full max-w-xs mx-auto">
+            <img src="#" alt="Фото" id="dish-photo-preview"
+                 class="w-full h-full object-cover"
+                 onerror="this.closest('div').classList.add('hidden')"/>
+          </div>
+        {% endif %}
+      {% endif %}
+
+      <form method="post"
+            action="/cabinet/venues/{{ venue.id }}/dishes/{{ dish.id }}/upload-photo"
+            enctype="multipart/form-data"
+            class="space-y-3">
+        <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp" required
+               class="w-full text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+        <button type="submit"
+                class="w-full px-4 py-2 bg-indigo-50 text-indigo-700 text-sm rounded-lg hover:bg-indigo-100 transition-colors">
+          Загрузить фото
+        </button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if not is_new and dish %}
+    <div class="bg-white border border-gray-200 rounded-xl p-5 text-xs text-gray-400 space-y-1">
+      <div>ID: {{ dish.id }}</div>
+      {% if dish.updated_at %}
+      <div>Обновлено: {{ dish.updated_at }}</div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+  </div>
+
+</div>
+{% endblock %}

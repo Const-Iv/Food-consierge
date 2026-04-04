@@ -1,0 +1,169 @@
+{% extends "cabinet/base.html" %}
+{% block title %}Меню — {{ venue.name }} — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-gray-900">Меню</h1>
+    <p class="text-sm text-gray-500 mt-0.5">{{ venue.name }}</p>
+  </div>
+  <a href="/cabinet/venues/{{ venue.id }}/dishes/new"
+     class="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+    </svg>
+    Добавить блюдо
+  </a>
+</div>
+
+{% if request.query_params.get('imported') %}
+<div class="mb-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700">
+  Импортировано блюд: {{ request.query_params.get('imported') }}
+</div>
+{% endif %}
+
+{# ── Filter bar ──────────────────────────────────────────────────────────── #}
+<div class="bg-white border border-gray-200 rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-end">
+  <form method="get" class="flex flex-wrap gap-3 flex-1">
+    <div class="flex-1 min-w-40">
+      <label class="block text-xs font-medium text-gray-500 mb-1">Поиск</label>
+      <input
+        type="text" name="search" value="{{ search }}"
+        placeholder="Название блюда…"
+        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+      />
+    </div>
+    <div class="min-w-40">
+      <label class="block text-xs font-medium text-gray-500 mb-1">Категория</label>
+      <select name="category"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        <option value="">Все категории</option>
+        {% for cat in categories %}
+        <option value="{{ cat }}" {{ 'selected' if cat == active_category else '' }}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex items-end">
+      <button type="submit"
+              class="px-4 py-2 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 transition-colors">
+        Найти
+      </button>
+    </div>
+  </form>
+
+  {# CSV import #}
+  <form method="post" action="/cabinet/venues/{{ venue.id }}/dishes/import-csv"
+        enctype="multipart/form-data" class="flex items-end gap-2">
+    <div>
+      <label class="block text-xs font-medium text-gray-500 mb-1">Импорт CSV</label>
+      <input type="file" name="file" accept=".csv"
+             class="text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+    </div>
+    <button type="submit"
+            class="px-3 py-2 bg-indigo-50 text-indigo-700 text-sm rounded-lg hover:bg-indigo-100 transition-colors whitespace-nowrap">
+      Загрузить
+    </button>
+  </form>
+</div>
+
+{# ── Bulk action bar ─────────────────────────────────────────────────────── #}
+<form id="bulk-form" method="post" action="/cabinet/venues/{{ venue.id }}/dishes/bulk">
+  <div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+
+    {# Bulk controls #}
+    <div class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-gray-100 bg-gray-50">
+      <label class="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+        <input type="checkbox" id="select-all" class="rounded border-gray-300"/>
+        Выбрать все
+      </label>
+      <select name="action"
+              class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        <option value="">— Действие —</option>
+        <option value="available">Доступно</option>
+        <option value="stoplist">Стоп-лист</option>
+        <option value="hide">Скрыть</option>
+        <option value="category">Сменить категорию</option>
+        <option value="delete">Удалить</option>
+      </select>
+      <input type="text" name="category_value" placeholder="Категория (если нужно)"
+             class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm w-40 focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+      <button type="submit"
+              class="px-3 py-1.5 bg-gray-700 text-white text-sm rounded-lg hover:bg-gray-800 transition-colors">
+        Применить
+      </button>
+    </div>
+
+    {# Table #}
+    {% if dishes %}
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-xs text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-100">
+          <th class="w-10 px-4 py-3"></th>
+          <th class="px-4 py-3 text-left">Блюдо</th>
+          <th class="px-4 py-3 text-left">Категория</th>
+          <th class="px-4 py-3 text-right">Цена</th>
+          <th class="px-4 py-3 text-center">Статус</th>
+          <th class="px-4 py-3 text-right"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {% for dish in dishes %}
+        <tr class="hover:bg-gray-50 transition-colors">
+          <td class="px-4 py-3 text-center">
+            <input type="checkbox" name="dish_ids" value="{{ dish.id }}"
+                   class="dish-cb rounded border-gray-300"/>
+          </td>
+          <td class="px-4 py-3">
+            <div class="font-medium text-gray-900">{{ dish.name }}</div>
+            {% if dish.description %}
+            <div class="text-xs text-gray-400 truncate max-w-xs">{{ dish.description }}</div>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-gray-600">{{ dish.category or '—' }}</td>
+          <td class="px-4 py-3 text-right font-medium text-gray-900">
+            {% if dish.price is not none %}{{ dish.price | int }} ₽{% else %}—{% endif %}
+          </td>
+          <td class="px-4 py-3 text-center">
+            {% if dish.is_hidden %}
+              <span class="inline-block px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-500">Скрыто</span>
+            {% elif not dish.is_available %}
+              <span class="inline-block px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-600">Стоп</span>
+            {% else %}
+              <span class="inline-block px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">Доступно</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-right">
+            <a href="/cabinet/venues/{{ venue.id }}/dishes/{{ dish.id }}/edit"
+               class="text-indigo-600 hover:text-indigo-800 font-medium text-xs">
+              Изменить
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="flex flex-col items-center justify-center py-16 text-gray-400">
+      <svg class="w-12 h-12 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+      </svg>
+      <p class="text-sm">Блюда не найдены</p>
+      <a href="/cabinet/venues/{{ venue.id }}/dishes/new"
+         class="mt-3 text-indigo-600 text-sm hover:underline">
+        Добавить первое блюдо
+      </a>
+    </div>
+    {% endif %}
+
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('select-all').addEventListener('change', function () {
+    document.querySelectorAll('.dish-cb').forEach(cb => cb.checked = this.checked);
+  });
+</script>
+{% endblock %}
