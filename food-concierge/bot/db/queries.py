@@ -558,6 +558,16 @@ async def get_favorites(user_id: int) -> list[dict]:
             return [dict(r) for r in await cursor.fetchall()]
 
 
+async def get_favorite_venue_ids(user_id: int) -> set[int]:
+    """Return set of venue_ids that the user has favorited."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT venue_id FROM saved_recommendations WHERE user_id = ? AND venue_id IS NOT NULL",
+            (user_id,),
+        ) as cursor:
+            return {row[0] for row in await cursor.fetchall()}
+
+
 async def is_favorite(user_id: int, venue_name: str) -> bool:
     async with aiosqlite.connect(get_db_path()) as db:
         async with db.execute(

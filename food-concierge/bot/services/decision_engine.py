@@ -445,6 +445,18 @@ async def run_decision_engine(
             response_text=_format_cards_text([], "empty", "Недостаточно данных для подбора."),
         )
 
+    # Pre-load today's events for ranking boost
+    try:
+        from bot.services.venue_enricher import get_venue_events_today_batch
+        _vids = [v.get("id") for v in filtered_venues if v.get("id")]
+        _events_map = await get_venue_events_today_batch(_vids)
+        for v in filtered_venues:
+            vid = v.get("id")
+            if vid:
+                v["_has_events_today"] = bool(_events_map.get(vid))
+    except Exception:
+        pass
+
     user_for_ranking = _user_for_ranking(user, normalized)
     weights = REQUEST_FAMILY_WEIGHTS.get(normalized.request_family or "", None)
     scored = rank_venues(

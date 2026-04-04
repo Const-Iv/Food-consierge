@@ -13,7 +13,7 @@ from bot.db.queries import (
     get_user_by_platform, get_venues_all,
     save_recommendation_request, save_recommendation_response,
     save_recommendation_candidate, get_user_affinities,
-    get_user_affinity_map,
+    get_user_affinity_map, get_favorite_venue_ids,
 )
 from bot.services.experiment import get_experiment_variants
 from bot.services.scenario import get_scenario_weights
@@ -103,6 +103,14 @@ async def run_recommendation_pipeline(
     # 3. Get user affinities
     affinities_list = await get_user_affinities(user["id"])
     affinities = {a["venue_id"]: a for a in affinities_list}
+
+    # Merge favorites into affinities so ranking can boost them
+    fav_ids = await get_favorite_venue_ids(user["id"])
+    for vid in fav_ids:
+        if vid in affinities:
+            affinities[vid]["is_favorite"] = True
+        else:
+            affinities[vid] = {"venue_id": vid, "is_favorite": True}
 
     # 3b. Shared deterministic engine
     outcome = await run_decision_engine(
