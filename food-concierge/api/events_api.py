@@ -30,10 +30,16 @@ async def list_events(
     category: str = None,
     day_of_week: int = None,
     date: str = None,
+    include_past: bool = False,
     limit: int = Query(50, le=200),
 ):
+    now = datetime.utcnow() + timedelta(hours=3)
+    today_str = now.strftime("%Y-%m-%d")
     conditions = ["e.is_active=1"]
     params = []
+    if not include_past and not date:
+        conditions.append("(e.is_recurring=1 OR e.event_date IS NULL OR e.event_date >= ?)")
+        params.append(today_str)
     if type and type != "all":
         conditions.append("e.type=?")
         params.append(type)
@@ -131,12 +137,15 @@ async def list_interests():
 @router.get("/by-interest/{interest}")
 async def events_by_interest(interest: str, limit: int = Query(20, le=100)):
     """Get events filtered by interest tag."""
+    now = datetime.utcnow() + timedelta(hours=3)
+    today_str = now.strftime("%Y-%m-%d")
     rows = await _query(
         """SELECT e.*, v.name as venue_name, v.address as venue_address
             FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
             WHERE e.is_active=1 AND e.interest_tags=?
-            ORDER BY COALESCE(e.event_date, '2099-12-31') DESC LIMIT ?""",
-        (interest, limit)
+              AND (e.is_recurring=1 OR e.event_date IS NULL OR e.event_date >= ?)
+            ORDER BY COALESCE(e.event_date, '2099-12-31') ASC LIMIT ?""",
+        (interest, today_str, limit)
     )
     return _enrich(rows)
 
@@ -211,12 +220,17 @@ async def personalized_feed(user_id: int = Query(...), limit: int = Query(20, le
             params.extend(sub_ids)
         conditions.append(f"({' OR '.join(parts)})")
 
+    now = datetime.utcnow() + timedelta(hours=3)
+    today_str = now.strftime("%Y-%m-%d")
+    conditions.append("(e.is_recurring=1 OR e.event_date IS NULL OR e.event_date >= ?)")
+    params.append(today_str)
+
     where = " AND ".join(conditions)
     rows = await _query(
         f"""SELECT e.*, v.name as venue_name, v.address as venue_address
             FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
             WHERE {where}
-            ORDER BY COALESCE(e.event_date, '2099-12-31') DESC LIMIT ?""",
+            ORDER BY COALESCE(e.event_date, '2099-12-31') ASC LIMIT ?""",
         tuple(params + [limit])
     )
     return {"events": _enrich(rows), "interests": interest_list, "subscriptions": sub_ids}

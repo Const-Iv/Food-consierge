@@ -251,13 +251,13 @@ export default function Results() {
                         </a>
                       )}
                       {card.phone && (
-                        <a
-                          href={`tel:${card.phone}`}
-                          className="flex-1 py-3 bg-surface-container text-on-surface font-bold rounded-full text-center active:scale-95 text-sm flex items-center justify-center gap-1"
+                        <button
+                          onClick={() => window.location.href = `tel:${card.phone}`}
+                          className="flex-1 py-3 bg-surface-container text-on-surface font-bold rounded-full text-center active:scale-95 text-sm flex items-center justify-center gap-1 cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-sm">call</span>
                           Звонок
-                        </a>
+                        </button>
                       )}
                     </div>
                   </div>
