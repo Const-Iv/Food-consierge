@@ -165,3 +165,152 @@ async def upsert_venue_hours(venue_id: int, hours: list[dict]) -> None:
                  h.get("is_closed", 0), h.get("special_rules", "")),
             )
         await db.commit()
+
+
+# ─── Dish query functions ──────────────────────────────────────────────────────
+
+async def get_venue_dishes(venue_id: int, category: str | None = None) -> list[dict]:
+    """Return all dishes for a venue, optionally filtered by category."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        if category:
+            async with db.execute(
+                """SELECT * FROM dishes
+                   WHERE venue_id = ? AND category = ?
+                   ORDER BY category, sort_order, name""",
+                (venue_id, category),
+            ) as cur:
+                return [dict(r) for r in await cur.fetchall()]
+        else:
+            async with db.execute(
+                """SELECT * FROM dishes
+                   WHERE venue_id = ?
+                   ORDER BY category, sort_order, name""",
+                (venue_id,),
+            ) as cur:
+                return [dict(r) for r in await cur.fetchall()]
+
+
+async def get_dish_by_id(dish_id: int) -> dict | None:
+    """Fetch a single dish by primary key."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM dishes WHERE id = ?", (dish_id,)) as cur:
+            row = await cur.fetchone()
+    return dict(row) if row else None
+
+
+async def create_dish(
+    venue_id: int,
+    name: str,
+    price: float | None,
+    category: str | None,
+    **extra,
+) -> int:
+    """Insert a new dish. Returns the new dish id.
+
+    Extra kwargs: description, kcal, protein_g, fat_g, carbs_g, allergens, tags
+    """
+    allowed_extra = {"description", "kcal", "protein_g", "fat_g", "carbs_g", "allergens", "tags"}
+    filtered = {k: v for k, v in extra.items() if k in allowed_extra and v is not None}
+    cols = ["venue_id", "name", "price", "category"] + list(filtered.keys())
+    placeholders = ", ".join("?" for _ in cols)
+    values = [venue_id, name, price, category] + list(filtered.values())
+    async with aiosqlite.connect(get_db_path()) as db:
+        cursor = await db.execute(
+            f"INSERT INTO dishes ({', '.join(cols)}) VALUES ({placeholders})",
+            values,
+        )
+        dish_id = cursor.lastrowid
+        await db.commit()
+    return dish_id
+
+
+async def update_dish(dish_id: int, **fields) -> None:
+    """Update allowed dish fields. Always sets updated_at=datetime('now')."""
+    allowed = {
+        "name", "price", "category", "description",
+        "kcal", "protein_g", "fat_g", "carbs_g",
+        "allergens", "tags", "is_available", "is_hidden",
+        "sort_order", "manual_overrides_json",
+    }
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if not updates:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    set_clause += ", updated_at = datetime('now')"
+    values = list(updates.values()) + [dish_id]
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(f"UPDATE dishes SET {set_clause} WHERE id = ?", values)
+        await db.commit()
+
+
+async def set_dish_hidden(dish_id: int, hidden: bool) -> None:
+    """Set or unset the is_hidden flag on a dish."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(
+            "UPDATE dishes SET is_hidden = ?, updated_at = datetime('now') WHERE id = ?",
+            (1 if hidden else 0, dish_id),
+        )
+        await db.commit()
+
+
+async def delete_dish(dish_id: int) -> None:
+    """Permanently delete a dish."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("DELETE FROM dishes WHERE id = ?", (dish_id,))
+        await db.commit()
+
+
+async def bulk_dishes_action(
+    dish_ids: list[int],
+    action: str,
+    value: str = "",
+) -> None:
+    """Apply a bulk action to multiple dishes.
+
+    Actions: hide, stoplist, available, delete, category
+    """
+    if not dish_ids:
+        return
+    placeholders = ", ".join("?" for _ in dish_ids)
+    async with aiosqlite.connect(get_db_path()) as db:
+        if action == "hide":
+            await db.execute(
+                f"UPDATE dishes SET is_hidden = 1, updated_at = datetime('now') WHERE id IN ({placeholders})",
+                dish_ids,
+            )
+        elif action == "stoplist":
+            await db.execute(
+                f"UPDATE dishes SET is_available = 0, updated_at = datetime('now') WHERE id IN ({placeholders})",
+                dish_ids,
+            )
+        elif action == "available":
+            await db.execute(
+                f"UPDATE dishes SET is_available = 1, is_hidden = 0, updated_at = datetime('now') WHERE id IN ({placeholders})",
+                dish_ids,
+            )
+        elif action == "delete":
+            await db.execute(
+                f"DELETE FROM dishes WHERE id IN ({placeholders})",
+                dish_ids,
+            )
+        elif action == "category" and value:
+            await db.execute(
+                f"UPDATE dishes SET category = ?, updated_at = datetime('now') WHERE id IN ({placeholders})",
+                [value] + dish_ids,
+            )
+        await db.commit()
+
+
+async def get_venue_dish_categories(venue_id: int) -> list[str]:
+    """Return distinct non-null categories for a venue's dishes, sorted."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """SELECT DISTINCT category FROM dishes
+               WHERE venue_id = ? AND category IS NOT NULL AND category != ''
+               ORDER BY category""",
+            (venue_id,),
+        ) as cur:
+            return [row["category"] for row in await cur.fetchall()]
