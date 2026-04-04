@@ -1,0 +1,23 @@
+name: Cleanup Far Venues
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run cleanup on server
+        uses: appleboy/ssh-action@v1
+        with:
+          host: 141.105.69.250
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 2m
+          script: |
+            cd /root/food-concierge
+            echo "=== DRY RUN ==="
+            python -m scripts.cleanup_far_venues --dry-run
+            echo ""
+            echo "=== EXECUTING ==="
+            python -m scripts.cleanup_far_venues
