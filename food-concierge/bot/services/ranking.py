@@ -9,7 +9,7 @@ import json
 import math
 from dataclasses import dataclass, field, asdict
 
-from bot.services.venue_filter import haversine_km, extract_keywords, _score_dish
+from bot.services.venue_filter import haversine_km, extract_keywords, extract_modifier_tags, _score_dish
 
 
 # ---------------------------------------------------------------------------
@@ -569,6 +569,7 @@ def rank_venues(
     budget_max = budget_max_override or user.get("budget_max") or 99999
 
     keywords = extract_keywords(query)
+    modifier_tags = extract_modifier_tags(query)
     # Inject query into context_flags so context_fit_score can do semantic matching
     if context_flags is None:
         context_flags = {}
@@ -607,7 +608,7 @@ def rank_venues(
         query_phrase = query.lower().strip()
         if keywords:
             scored_dishes = sorted(
-                ((d, _score_dish(d, keywords, budget_max, query_phrase=query_phrase)) for d in dishes),
+                ((d, _score_dish(d, keywords, budget_max, query_phrase=query_phrase, modifier_tags=modifier_tags or None)) for d in dishes),
                 key=lambda x: -x[1],
             )
             matched = [d for d, s in scored_dishes if s > 0][:6]
