@@ -31,25 +31,29 @@ jobs:
                 R=6371; dl=math.radians(la2-la1); dn=math.radians(lo2-lo1)
                 a=math.sin(dl/2)**2+math.cos(math.radians(la1))*math.cos(math.radians(la2))*math.sin(dn/2)**2
                 return R*2*math.asin(math.sqrt(a))
-            import glob,os
-            dbs=glob.glob('/root/**/food_concierge.db',recursive=True)+glob.glob('/opt/**/food_concierge.db',recursive=True)+['food_concierge.db']
-            dbpath=max([d for d in dbs if os.path.exists(d)], key=lambda d: os.path.getsize(d))
-            print(f'Using DB: {dbpath} ({os.path.getsize(dbpath)//1024}KB)')
+            dbpath='/root/food-concierge/data/food_concierge.db'
+            print(f'Using: {dbpath}')
             conn=sqlite3.connect(dbpath); conn.row_factory=sqlite3.Row; cur=conn.cursor()
             cur.execute('SELECT id,name,address,lat,lon FROM venues WHERE is_active=1')
-            total=0
+            far=[]; noc=[]; ok=0
             for r in cur.fetchall():
-                total+=1
-                addr=(r['address'] or '').lower()
-                suspicious = any(w in addr for w in ['казахстан','алматы','астана','нур-султан','актобе','караганд','семей','петропавл','усть-камен','костанай','шымкент','атырау','москв','санкт','новосиб','екатеринб','казань','самар','уфа','красноярск','пермь','воронеж','нижн'])
-                if suspicious:
-                    d=hav(KIROV_LAT,KIROV_LON,r['lat'] or 0,r['lon'] or 0) if r['lat'] else 999
-                    print(f'  SUSPICIOUS: [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]} ({round(d)}km)')
-            print(f'Total active: {total}')
-            # Also show sample of all addresses
-            cur.execute('SELECT id,name,address FROM venues WHERE is_active=1 ORDER BY id LIMIT 20')
-            print('\\n--- Sample addresses ---')
-            for r in cur.fetchall():
-                print(f'  [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]}')
+                if r['lat'] is None or r['lon'] is None:
+                    noc.append(r); continue
+                d=hav(KIROV_LAT,KIROV_LON,r['lat'],r['lon'])
+                if d>15:
+                    far.append((r,round(d)))
+                else:
+                    ok+=1
+            print(f'OK: {ok}, FAR: {len(far)}, NO COORDS: {len(noc)}')
+            for r,d in sorted(far, key=lambda x:-x[1]):
+                print(f'  FAR [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]} lat={r[\"lat\"]:.4f} lon={r[\"lon\"]:.4f} ({d}km)')
+            for r in noc:
+                print(f'  NOCOORD [{r[\"id\"]}] {r[\"name\"]} — {r[\"address\"]}')
+            if far or noc:
+                ids=[r['id'] for r,_ in far]+[r['id'] for r in noc]
+                ph=','.join(['?']*len(ids))
+                cur.execute(f'UPDATE venues SET is_active=0 WHERE id IN ({ph})',ids)
+                conn.commit()
+                print(f'DEACTIVATED {cur.rowcount} venues')
             conn.close()
             "
