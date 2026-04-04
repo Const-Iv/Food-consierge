@@ -6,6 +6,15 @@ import Results from './pages/Results'
 import VenueDetail from './pages/VenueDetail'
 import Feedback from './pages/Feedback'
 import Profile from './pages/Profile'
+import PhoneLogin from './pages/PhoneLogin'
+import TimeSelection from './pages/TimeSelection'
+import Consents from './pages/Consents'
+import Welcome from './pages/Welcome'
+import GeoPermission from './pages/GeoPermission'
+import SaveSettings from './pages/SaveSettings'
+import PreferencesInput from './pages/PreferencesInput'
+import ProfileConfirmation from './pages/ProfileConfirmation'
+import ConciergeRequest from './pages/ConciergeRequest'
 import SurveyModal from './components/SurveyModal'
 
 function shouldShowSurvey(intent) {
@@ -46,6 +55,15 @@ export default function App() {
         <Route path="/feedback/:id" element={<Feedback />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/history" element={<Home />} />
+        <Route path="/welcome" element={<Welcome />} />
+        <Route path="/onboarding/geo" element={<GeoPermission />} />
+        <Route path="/onboarding/time" element={<TimeSelection />} />
+        <Route path="/onboarding/save" element={<SaveSettings />} />
+        <Route path="/onboarding/login" element={<PhoneLogin />} />
+        <Route path="/onboarding/consents" element={<Consents />} />
+        <Route path="/onboarding/preferences" element={<PreferencesInput />} />
+        <Route path="/onboarding/confirm" element={<ProfileConfirmation />} />
+        <Route path="/concierge" element={<ConciergeRequest />} />
       </Routes>
       {surveyIntent && <SurveyModal intent={surveyIntent} onClose={handleSurveyClose} />}
     </div>

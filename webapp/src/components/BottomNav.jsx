@@ -2,8 +2,8 @@ import { NavLink } from 'react-router-dom'
 import Icon from './Icon'
 
 const tabs = [
-  { to: '/', icon: 'home', label: 'Главная' },
-  { to: '/history', icon: 'history', label: 'История' },
+  { to: '/', icon: 'restaurant_menu', label: 'Консьерж' },
+  { to: '/concierge', icon: 'edit_note', label: 'Заказы' },
   { to: '/profile', icon: 'person', label: 'Профиль' },
 ]
 

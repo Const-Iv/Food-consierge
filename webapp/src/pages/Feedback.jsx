@@ -3,9 +3,33 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { submitFeedback } from '../api'
 
 const ratingOptions = [
-  { value: 'bad',       label: 'Плохо',    icon: 'sentiment_dissatisfied' },
-  { value: 'ok',        label: 'Нормально', icon: 'sentiment_neutral' },
-  { value: 'excellent', label: 'Отлично',  icon: 'sentiment_very_satisfied' },
+  {
+    value: 'excellent',
+    label: 'Идеально',
+    subLabel: 'Именно то, что хотел(а)',
+    icon: 'sentiment_very_satisfied',
+    selectedBg: 'bg-secondary-container',
+    selectedText: 'text-on-secondary-container',
+    selectedRing: 'ring-secondary',
+  },
+  {
+    value: 'ok',
+    label: 'Не совсем то',
+    subLabel: 'Хорошо, но не совсем моё',
+    icon: 'sentiment_neutral',
+    selectedBg: 'bg-amber-100',
+    selectedText: 'text-amber-900',
+    selectedRing: 'ring-amber-400',
+  },
+  {
+    value: 'bad',
+    label: 'Не понравилось',
+    subLabel: 'Сегодня мимо цели',
+    icon: 'sentiment_dissatisfied',
+    selectedBg: 'bg-error-container',
+    selectedText: 'text-on-error-container',
+    selectedRing: 'ring-error',
+  },
 ]
 
 export default function Feedback() {
@@ -15,7 +39,6 @@ export default function Feedback() {
   const venueName = location.state?.venueName || 'заведение'
 
   const [rating, setRating] = useState(null)
-  const [visited, setVisited] = useState(null)
   const [comment, setComment] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -27,8 +50,8 @@ export default function Feedback() {
       await submitFeedback({
         venue_id: parseInt(id) || 0,
         overall: rating,
-        accuracy: visited ? 'exact' : 'missed',
-        choice: visited ? 'option_1' : 'did_not_go',
+        accuracy: rating === 'excellent' ? 'exact' : 'missed',
+        choice: rating !== 'bad' ? 'option_1' : 'did_not_go',
       })
       setSubmitted(true)
     } catch {
@@ -61,88 +84,74 @@ export default function Feedback() {
   }
 
   return (
-    <div className="min-h-screen bg-surface pb-32">
-      {/* Header */}
-      <header className="bg-surface flex justify-between items-center w-full px-6 py-4 sticky top-0 z-50 shadow-[0_2px_8px_rgba(29,29,3,0.04)]">
-        <button onClick={() => navigate(-1)} className="p-2 hover:bg-surface-container rounded-full transition-colors">
-          <span className="material-symbols-outlined text-primary">arrow_back</span>
-        </button>
-        <h1 className="font-headline font-bold text-xl text-primary">Тур-де-Кафе</h1>
-        <div className="w-10" />
-      </header>
-
-      <main className="px-6 pt-6 max-w-md mx-auto">
-        {/* Hero */}
-        <div className="mb-10">
-          <span className="text-secondary font-semibold tracking-widest uppercase text-xs block mb-2">Ваше мнение важно</span>
-          <h2 className="font-headline text-4xl font-bold text-on-background leading-tight">Как всё прошло?</h2>
-          <p className="text-on-surface-variant text-lg mt-2">
-            Расскажите о визите в <span className="font-semibold text-on-surface">{venueName}</span>
-          </p>
-        </div>
-
-        {/* Visited? */}
-        <div className="mb-8">
-          <h3 className="font-headline text-xl text-on-surface mb-4">Вы посетили это место?</h3>
-          <div className="bg-surface-container-low p-2 rounded-full flex gap-1">
-            {[
-              { key: true, label: 'Да, был(а)' },
-              { key: false, label: 'Не дошёл(ла)' },
-            ].map(({ key, label }) => (
-              <button
-                key={String(key)}
-                onClick={() => setVisited(key)}
-                className={`flex-1 py-3 px-4 rounded-full font-medium transition-colors text-sm ${
-                  visited === key
-                    ? 'bg-primary text-on-primary shadow-lg'
-                    : 'text-on-surface hover:bg-surface-container'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+    <div className="min-h-screen bg-surface flex flex-col">
+      {/* Hero section */}
+      <div className="relative bg-gradient-to-br from-primary-fixed/30 to-secondary-fixed/30 px-6 pt-4 pb-8">
+        {/* Top bar */}
+        <div className="flex justify-between items-center mb-8">
+          <button onClick={() => navigate(-1)} className="p-2 -ml-2 hover:bg-white/20 rounded-full transition-colors">
+            <span className="material-symbols-outlined text-on-surface">arrow_back</span>
+          </button>
+          <div className="w-10 h-10 bg-primary-container rounded-full flex items-center justify-center">
+            <span className="material-symbols-outlined text-on-primary-container text-xl">person</span>
           </div>
         </div>
+        {/* Venue info */}
+        <div className="text-center">
+          <h1 className="font-headline text-2xl font-bold text-on-background mb-1">{venueName}</h1>
+          <p className="text-on-surface-variant text-sm">Ваш последний визит</p>
+        </div>
+      </div>
 
-        {/* Rating */}
-        <div className="mb-8">
-          <h3 className="font-headline text-xl text-on-surface mb-4">Оцените впечатление</h3>
-          <div className="flex justify-between gap-3">
-            {ratingOptions.map((opt) => (
+      {/* Main content */}
+      <main className="flex-1 px-6 pt-8 pb-32 max-w-md mx-auto w-full">
+        <h2 className="font-headline text-2xl font-bold text-on-background text-center mb-2">
+          Как всё прошло?
+        </h2>
+        <p className="text-on-surface-variant text-sm text-center mb-6">Это поможет подбирать ещё точнее</p>
+
+        {/* Emoji reaction cards */}
+        <div className="flex gap-3 mb-8">
+          {ratingOptions.map((opt) => {
+            const isSelected = rating === opt.value
+            return (
               <button
                 key={opt.value}
                 onClick={() => setRating(opt.value)}
-                className={`flex flex-col items-center flex-1 p-4 rounded-[1rem] transition-all active:scale-95 ${
-                  rating === opt.value
-                    ? 'bg-primary text-on-primary shadow-lg scale-105'
+                className={`flex-1 flex flex-col items-center justify-center py-6 px-2 rounded-2xl transition-all duration-200 active:scale-95 ${
+                  isSelected
+                    ? `${opt.selectedBg} ${opt.selectedText} ring-2 ${opt.selectedRing} shadow-lg scale-[1.03]`
                     : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
                 }`}
               >
                 <span
-                  className="material-symbols-outlined text-3xl mb-1"
-                  style={rating === opt.value ? { fontVariationSettings: "'FILL' 1" } : {}}
+                  className="material-symbols-outlined text-5xl mb-3"
+                  style={isSelected ? { fontVariationSettings: "'FILL' 1" } : {}}
                 >
                   {opt.icon}
                 </span>
-                <span className="text-xs font-semibold">{opt.label}</span>
+                <span className="text-xs font-semibold leading-tight text-center">{opt.label}</span>
+                <span className={`text-[10px] leading-tight text-center mt-1 ${isSelected ? 'opacity-80' : 'text-on-surface-variant'}`}>{opt.subLabel}</span>
               </button>
-            ))}
+            )
+          })}
+        </div>
+
+        {/* Optional comment textarea (shows after selecting rating) */}
+        {rating !== null && (
+          <div className="mb-8 animate-[fadeIn_0.3s_ease-out]">
+            <h3 className="font-headline text-lg text-on-surface mb-3">Что можно улучшить?</h3>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Расскажите подробнее..."
+              rows={3}
+              className="w-full bg-surface-container-low rounded-2xl p-4 text-on-surface placeholder:text-on-surface-variant/50 resize-none outline-none focus:ring-2 focus:ring-primary/30 text-sm leading-relaxed"
+            />
           </div>
-        </div>
+        )}
 
-        {/* Comment */}
-        <div className="mb-8">
-          <h3 className="font-headline text-xl text-on-surface mb-4">Комментарий</h3>
-          <textarea
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Что понравилось или нет? Что рекомендуете попробовать?"
-            rows={4}
-            className="w-full bg-surface-container-low rounded-[1rem] p-4 text-on-surface placeholder:text-on-surface-variant/50 resize-none outline-none focus:ring-2 focus:ring-primary/30 text-sm leading-relaxed"
-          />
-        </div>
-
-        {/* Submit */}
+        {/* Submit button */}
         <button
           onClick={handleSubmit}
           disabled={rating === null || loading}
