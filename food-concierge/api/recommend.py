@@ -19,6 +19,7 @@ from bot.services.ranking import rank_venues
 from bot.services.confidence import calculate_confidence
 from bot.services.composer import compose_recommendations, RecommendationCard
 from bot.services.menu_options import generate_menu_options
+from bot.services.decision_engine import run_decision_engine
 from bot.services.scenario import get_scenario_weights
 from bot.services.venue_filter import detect_dog_request
 from api.schemas import (
@@ -276,48 +277,10 @@ async def run_recommendation(
 
     if budget_max:
         user["budget_max"] = budget_max
+    engine_user = dict(user)
 
-    # Initialize context_flags early (needed by parser integration)
-    context_flags = {"dog_friendly": detect_dog_request(query)}
-
-    # Parse request with 3-level cascade
-    from bot.services.request_parser import parse_request as _parse_request
-    parsed_req = await _parse_request(
-        query_text=query,
-        lat=lat,
-        lon=lon,
-        budget_max=budget_max,
-        user_profile=user,
-    )
-
-    # Enrich user restrictions with parsed hard allergens
-    existing_restrictions = json.loads(user.get("restrictions") or "[]")
-    for allergen in parsed_req.hard_allergens:
-        if allergen not in existing_restrictions:
-            existing_restrictions.append(allergen)
-    user["restrictions"] = json.dumps(existing_restrictions)
-
-    # Use parsed budget if not explicitly overridden
-    if parsed_req.budget_limit_rub and not budget_max:
-        user["budget_max"] = parsed_req.budget_limit_rub
-
-    # Pass parsed context through context_flags
-    if parsed_req.time_budget_min:
-        context_flags["time_budget_minutes"] = parsed_req.time_budget_min
-    if parsed_req.occasion_type:
-        context_flags["occasion"] = parsed_req.occasion_type
-    # Resolve service_mode: explicit format > user service_pref > parsed from text
-    resolved_service_mode = (
-        service_format
-        or user.get("service_pref")
-        or parsed_req.service_mode
-    )
-    if resolved_service_mode:
-        context_flags["service_mode"] = resolved_service_mode
-    if parsed_req.goal_type:
-        context_flags["goal_type"] = parsed_req.goal_type
-    if parsed_req.party_size:
-        context_flags["party_size"] = parsed_req.party_size
+    # Explicit API format must override text parsing.
+    clarifier_data = {"service_mode": service_format} if service_format else None
 
     # 1. Get venues
     all_venues = await get_venues_all()
@@ -331,12 +294,9 @@ async def run_recommendation(
 
     # 2. Get user affinities (skip for guest)
     affinities = {}
-    if user["id"] > 0:
-        affinities_list = await get_user_affinities(user["id"])
+    if engine_user["id"] > 0:
+        affinities_list = await get_user_affinities(engine_user["id"])
         affinities = {a["venue_id"]: a for a in affinities_list}
-
-    # 3. Detect scenario weights
-    scenario_weights, scenario_label = get_scenario_weights(query)
 
     import asyncio as _asyncio
     from dataclasses import asdict as _asdict
@@ -355,98 +315,21 @@ async def run_recommendation(
     except Exception as _e:
         logger.warning(f"Wiki meta preload failed: {_e}")
 
-    # 4. Rank (first pass — keyword matching)
-    scored = rank_venues(
-        venues=all_venues,
-        user_lat=lat, user_lon=lon,
-        user=user,
+    # 3. Run shared deterministic engine
+    outcome = await run_decision_engine(
         query=query,
-        context_flags=context_flags,
+        lat=lat,
+        lon=lon,
+        user=engine_user,
+        venues=all_venues,
         affinities=affinities,
-        weights=scenario_weights,
+        clarifier_data=clarifier_data,
     )
-
-    # 4b. AI query expansion — if keyword matching is weak, ask Claude for synonyms
-    # Trigger: top-3 passed venues have 0 matched dishes (keywords missed entirely)
-    passed_top3 = [sv for sv in scored if sv.rejection_reason is None][:3]
-    weak_matches = sum(1 for sv in passed_top3 if not sv.matched_dishes)
-    if weak_matches >= 2 and query.strip():
-        try:
-            from bot.services.query_expander import expand_query
-            expansions = await expand_query(query)
-            if expansions:
-                # Build expanded query: original + AI synonyms
-                expanded = query + " " + " ".join(expansions)
-                logger.info(f"AI expansion: '{query}' -> '{expanded}'")
-                context_flags["ai_expanded"] = True
-                scored = rank_venues(
-                    venues=all_venues,
-                    user_lat=lat, user_lon=lon,
-                    user=user,
-                    query=expanded,
-                    context_flags=context_flags,
-                    affinities=affinities,
-                    weights=scenario_weights,
-                )
-        except Exception as _e:
-            logger.warning(f"AI query expansion skipped: {_e}")
-
-    # Hard filter by service format (delivery/takeaway/dine_in)
-    if resolved_service_mode:
-        for sv in scored:
-            if sv.rejection_reason is not None:
-                continue
-            tags = _parse_venue_tags(sv.venue)
-            if resolved_service_mode == "delivery":
-                has_delivery = (
-                    tags.get("delivery") is True
-                    or bool(tags.get("chibbis_url"))
-                    or bool(tags.get("yandex_eda_url"))
-                    or bool(tags.get("delivery_sources"))
-                )
-                if not has_delivery:
-                    sv.rejection_reason = "no_delivery"
-            elif resolved_service_mode == "takeaway":
-                if tags.get("takeaway") is False:
-                    sv.rejection_reason = "no_takeaway"
-            elif resolved_service_mode == "dine_in":
-                if tags.get("dine_in") is False or sv.venue.get("venue_type") == "delivery":
-                    sv.rejection_reason = "no_dine_in"
-
-    # Split: passed venues vs rejected (with reasons from ranking)
-    all_scored = scored  # rank_venues returns all, rejected have rejection_reason set
-    passed = [sv for sv in all_scored if sv.rejection_reason is None]
+    all_scored = outcome.scored_venues
     rejected_by_ranking = [sv for sv in all_scored if sv.rejection_reason is not None]
-    scored = passed  # use only passed venues going forward
-
-    # 5. Confidence
-    confidences = {}
-    for sv in scored[:10]:
-        conf = calculate_confidence(sv.venue, existing_restrictions, sv.matched_dishes)
-        confidences[sv.venue["id"]] = conf
-
-    # 6. Compose cards
-    cards = compose_recommendations(scored[:10], confidences, query)
-
-    # 7. Generate menu options
-    for card in cards:
-        dishes_raw = card.venue.get("dishes_json") or "[]"
-        try:
-            dishes = json.loads(dishes_raw)
-        except Exception:
-            dishes = []
-        options = generate_menu_options(
-            dishes, existing_restrictions, user.get("budget_max", 2000), card.matched_dishes,
-        )
-        card.menu_options = [
-            {
-                "role": o.role,
-                "role_label": o.role_label,
-                "items": [{"name": i.dish_name, "price": i.price} for i in o.items],
-                "total_price": o.total_price,
-            }
-            for o in options
-        ]
+    cards = outcome.cards
+    confidences = outcome.confidences
+    normalized = outcome.normalized_request
 
     # 7b. Claude enrichment (personal insights)
     try:
@@ -465,7 +348,7 @@ async def run_recommendation(
         ]
         enrichment = await get_recommendation(
             system_prompt=build_structured_system_prompt(),
-            user_context=build_structured_user_context(cards_for_claude, user, query),
+            user_context=build_structured_user_context(cards_for_claude, engine_user, query),
         )
         insights = json.loads(enrichment)
         if isinstance(insights, list):
@@ -480,9 +363,18 @@ async def run_recommendation(
 
     # 8. Save to DB (fire and forget for API)
     try:
-        context_flags["parser_level"] = parsed_req.parser_level_used
+        context_flags = {
+            "dog_friendly": detect_dog_request(query),
+            "parser_level": normalized.parser_level_used,
+            "parser_confidence": round(normalized.parser_confidence, 2),
+            "request_family": normalized.request_family,
+            "service_mode": normalized.service_mode_required or normalized.service_mode_preferred,
+            "goal_tags": normalized.goal_tags,
+            "anchor_type": normalized.anchor_type,
+            "status": outcome.status,
+        }
         request_id = await save_recommendation_request(
-            user["id"], query, lat, lon, json.dumps(context_flags),
+            engine_user["id"], query, lat, lon, json.dumps(context_flags),
         )
         latency_ms = int((time.time() - start) * 1000)
         cards_json = json.dumps(
@@ -526,6 +418,7 @@ async def run_recommendation(
                         "venue_ids": [c.venue.get("id") for c in cards],
                         "familiar_count": sum(1 for c in cards if c.relationship_type == "familiar"),
                         "new_count": sum(1 for c in cards if c.relationship_type == "new"),
+                        "status": outcome.status,
                     },
                 )
             except Exception as _e:
@@ -555,7 +448,7 @@ async def run_recommendation(
 
     return RecommendResponse(
         cards=venue_cards,
-        response_text=_build_response_text(cards),
+        response_text=outcome.response_text or _build_response_text(cards),
         venues_count=len(venue_cards),
         primary_count=min(3, len(venue_cards)),
     )

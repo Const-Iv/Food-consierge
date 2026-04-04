@@ -7,6 +7,8 @@ import json
 from dataclasses import dataclass, field
 from enum import Enum
 
+from bot.services.dietary import canonicalize_restrictions, dish_conflicts_with_restriction
+
 
 class ConfidenceLevel(Enum):
     HIGH = "high"              # All data present and fresh
@@ -41,40 +43,6 @@ class VenueConfidence:
     score: float                    # 0.0 to 1.0
     risks: list[RiskFlag] = field(default_factory=list)
     data_completeness: dict = field(default_factory=dict)
-
-
-# Mapping user restriction labels to allergen keywords found in dish data
-RESTRICTION_ALLERGEN_MAP = {
-    "no_dairy": [
-        "молоко", "сливки", "сыр", "масло сливочное", "творог",
-        "dairy", "milk", "cheese",
-    ],
-    "no_gluten": [
-        "пшеница", "мука", "глютен", "хлеб",
-        "gluten", "wheat",
-    ],
-    "no_nuts": [
-        "орех", "фундук", "миндаль", "кешью", "арахис",
-        "nuts", "peanut",
-    ],
-    "no_seafood": [
-        "рыба", "креветка", "морепродукт",
-        "fish", "shrimp", "seafood",
-    ],
-    "no_eggs": ["яйцо", "яйца", "eggs"],
-    "vegetarian": [
-        "мясо", "курица", "свинина", "говядина",
-        "meat", "chicken", "pork", "beef",
-    ],
-    "vegan": [
-        "мясо", "молоко", "яйцо", "сыр", "масло сливочное", "мёд",
-        "meat", "dairy", "eggs", "honey",
-    ],
-    "no_alcohol": [
-        "вино", "пиво", "коньяк", "водка", "виски",
-        "wine", "beer", "alcohol",
-    ],
-}
 
 
 def _parse_dishes(venue: dict) -> list[dict]:
@@ -148,6 +116,7 @@ def detect_risk_flags(
     """Check for risks related to the venue and user restrictions."""
     risks: list[RiskFlag] = []
     dishes = _parse_dishes(venue)
+    user_restrictions = canonicalize_restrictions(user_restrictions)
 
     # --- Allergen/restriction checks ---
     if user_restrictions:
@@ -168,34 +137,21 @@ def detect_risk_flags(
 
         # Check matched dishes for restriction conflicts
         for restriction in user_restrictions:
-            bad_keywords = RESTRICTION_ALLERGEN_MAP.get(restriction, [])
-            if not bad_keywords:
-                continue
             for dish in matched_dishes:
-                allergens = dish.get("allergens")
-                if not isinstance(allergens, list):
-                    continue
-                for allergen in allergens:
-                    allergen_lower = allergen.lower()
-                    for kw in bad_keywords:
-                        if kw in allergen_lower:
-                            risks.append(RiskFlag(
-                                risk_type=RiskType.RESTRICTION_CONFLICT,
-                                severity="critical",
-                                message=(
-                                    f"Блюдо «{dish.get('name', '?')}» может содержать "
-                                    f"«{allergen}» (ограничение: {restriction})"
-                                ),
-                                details={
-                                    "dish": dish.get("name"),
-                                    "allergen": allergen,
-                                    "restriction": restriction,
-                                },
-                            ))
-                            break  # one match per keyword group per dish is enough
-                    else:
-                        continue
-                    break  # found conflict for this restriction+dish pair
+                if dish_conflicts_with_restriction(dish, restriction):
+                    risks.append(RiskFlag(
+                        risk_type=RiskType.RESTRICTION_CONFLICT,
+                        severity="critical",
+                        message=(
+                            f"Блюдо «{dish.get('name', '?')}» может конфликтовать "
+                            f"с ограничением {restriction}"
+                        ),
+                        details={
+                            "dish": dish.get("name"),
+                            "restriction": restriction,
+                        },
+                    ))
+                    break
 
     # --- No menu data ---
     if not dishes:
@@ -251,6 +207,7 @@ def calculate_confidence(
     Main confidence scoring function.
     Combines data completeness and risk flags into overall confidence.
     """
+    user_restrictions = canonicalize_restrictions(user_restrictions)
     completeness = assess_data_completeness(venue)
     risks = detect_risk_flags(venue, user_restrictions, matched_dishes)
 

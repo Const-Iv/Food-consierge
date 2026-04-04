@@ -3,6 +3,8 @@
 import json
 import logging
 
+from bot.services.dietary import canonicalize_restrictions
+
 logger = logging.getLogger(__name__)
 
 # Confidence thresholds per PRD
@@ -12,7 +14,18 @@ NORMAL_VENUE_CONFIDENCE = 0.45
 NORMAL_DISH_CONFIDENCE = 0.50
 
 # Restrictions that trigger stricter filtering
-STRICT_RESTRICTIONS = {"no_dairy", "no_gluten", "vegan", "no_nuts", "no_shellfish"}
+STRICT_RESTRICTIONS = {
+    "no_dairy",
+    "no_gluten",
+    "vegan",
+    "no_nuts",
+    "no_seafood",
+    "no_fish",
+    "no_eggs",
+    "no_soy",
+    "no_sesame",
+    "no_celery",
+}
 
 
 def has_strict_restrictions(user: dict) -> bool:
@@ -21,6 +34,7 @@ def has_strict_restrictions(user: dict) -> bool:
         restrictions = json.loads(user.get("restrictions") or "[]")
     except Exception:
         restrictions = []
+    restrictions = canonicalize_restrictions(restrictions)
     return bool(set(restrictions) & STRICT_RESTRICTIONS)
 
 

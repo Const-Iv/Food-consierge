@@ -14,22 +14,22 @@ async def test_level_a_structured_input():
 @pytest.mark.asyncio
 async def test_level_b_soft_restriction():
     req = await parse_request(query_text="хочу без молочки", lat=56.8, lon=60.6)
-    assert "dairy" in req.soft_exclusions
-    assert "dairy" not in req.hard_allergens
+    assert "no_dairy" in req.soft_exclusions
+    assert "no_dairy" not in req.hard_allergens
     assert req.parser_level_used == "rule_based"
 
 
 @pytest.mark.asyncio
 async def test_level_b_hard_allergen():
     req = await parse_request(query_text="аллергия на орехи", lat=56.8, lon=60.6)
-    assert "nuts" in req.hard_allergens
+    assert "no_nuts" in req.hard_allergens
     assert req.parser_level_used == "rule_based"
 
 
 @pytest.mark.asyncio
 async def test_no_soft_to_hard_upgrade():
     req = await parse_request(query_text="не люблю молочку", lat=56.8, lon=60.6)
-    assert "dairy" not in req.hard_allergens
+    assert "no_dairy" not in req.hard_allergens
 
 
 @pytest.mark.asyncio
@@ -123,7 +123,7 @@ async def test_level_c_ai_fallback_skipped_when_enough_signals():
 async def test_ai_cannot_set_hard_allergen():
     """AI result must not set hard allergens — only soft exclusions allowed."""
     # AI returns soft_exclusions (the only allergen field it can set)
-    ai_result = {"soft_exclusions": ["dairy"]}
+    ai_result = {"soft_exclusions": ["no_dairy"]}
     with patch(
         "bot.services.request_parser._ai_parse",
         new_callable=AsyncMock,
@@ -134,5 +134,5 @@ async def test_ai_cannot_set_hard_allergen():
             lat=56.8, lon=60.6,
         )
         # AI soft_exclusions go to soft_exclusions only
-        assert "dairy" not in req.hard_allergens
+        assert "no_dairy" not in req.hard_allergens
         # dairy may or may not be in soft_exclusions depending on AI call triggering

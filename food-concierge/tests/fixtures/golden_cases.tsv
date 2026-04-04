@@ -1,0 +1,501 @@
+test_id	type_id	query	parse_target
+T01-001	T01	Быстро поесть за 15 минут рядом с офисом	loc=office; eta<=15 total; b=null; mode=dine-in; occ=quick; party=1; goal=fast
+T01-002	T01	Есть 20 минут между встречами, нужен обед в 7 минутах пешком	loc=office; eta<=20 total; b=null; mode=dine-in; occ=between_meetings; party=1; goal=fast
+T01-003	T01	Нужен самый быстрый вариант рядом, чтобы не опоздать	loc=current; eta=minimize; b=null; mode=any; occ=urgent; party=1; goal=fast
+T01-004	T01	У меня 25 минут, хочу сесть и быстро поесть	loc=current; eta<=25 total; b=null; mode=dine-in; occ=quick_meal; party=1; goal=fast
+T01-005	T01	Надо поесть по дороге на следующую встречу за полчаса	loc=route; eta<=30 total; b=null; mode=any; occ=on_the_way; party=1; goal=fast
+T01-006	T01	Где можно быстро взять что-то на месте рядом с коворкингом	loc=coworking; eta<=10; b=null; mode=dine-in; occ=quick; party=1; goal=fast
+T01-007	T01	Ищу обед, чтобы уложиться в 20 минут вместе с дорогой	loc=current; eta<=20 total; b=null; mode=any; occ=lunch; party=1; goal=fast
+T01-008	T01	Хочу быстро перекусить без долгого ожидания	loc=current; eta<=10; b=null; mode=any; occ=snack; party=1; goal=fast
+T01-009	T01	Нужно место, где еду отдают почти сразу	loc=current; eta<=10; b=null; mode=any; occ=quick; party=1; goal=service_speed_high
+T01-010	T01	Где можно поесть рядом без очередей	loc=current; eta<=12; b=null; mode=any; occ=quick; party=1; goal=avoid_queues
+T01-011	T01	Нужен быстрый завтрак в 10 минутах от дома	loc=home; eta<=10; b=null; mode=any; occ=breakfast; party=1; goal=fast
+T01-012	T01	Нужен быстрый ужин рядом после работы	loc=office; eta<=12; b=null; mode=any; occ=dinner; party=1; goal=fast
+T01-013	T01	Есть только 12 минут, нужен вариант без посадки надолго	loc=current; eta<=12 total; b=null; mode=takeaway_pref; occ=urgent; party=1; goal=fast
+T01-014	T01	Где поесть рядом и вернуться за 30 минут	loc=current; eta<=30 return; b=null; mode=dine-in; occ=quick; party=1; goal=fast
+T01-015	T01	Хочу самый быстрый вариант в радиусе 800 метров	loc=current; eta<=800m; b=null; mode=any; occ=quick; party=1; goal=fast
+T01-016	T01	Нужен обед без ожидания официанта	loc=current; eta<=12; b=null; mode=counter_service_pref; occ=lunch; party=1; goal=fast
+T01-017	T01	Ищу место, где можно быстро взять готовый набор	loc=current; eta<=10; b=null; mode=takeaway_or_fast; occ=quick; party=1; goal=fast
+T01-018	T01	Где поесть за 20 минут рядом с метро	loc=metro_anchor; eta<=20 total; b=null; mode=any; occ=quick; party=1; goal=fast
+T01-019	T01	Нужно быстрое место в обеденный пик	loc=office; eta<=12; b=null; mode=any; occ=lunch_peak; party=1; goal=fast
+T01-020	T01	Хочу перекусить рядом и не стоять в длинной очереди	loc=current; eta<=10; b=null; mode=any; occ=snack; party=1; goal=avoid_queues
+T01-021	T01	Нужен быстрый обед в районе офиса с понятным меню	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; goal=fast+simple_menu
+T01-022	T01	Где быстро поесть перед поездкой	loc=station_or_route; eta<=20; b=null; mode=any; occ=before_trip; party=1; goal=fast
+T01-023	T01	Есть 18 минут до созвона, хочу успеть поесть	loc=current; eta<=18 total; b=null; mode=any; occ=before_call; party=1; goal=fast
+T01-024	T01	Нужен максимально быстрый вариант без лишнего выбора	loc=current; eta<=10; b=null; mode=any; occ=urgent; party=1; goal=fast+low_choice
+T01-025	T01	Где рядом быстро поесть и сразу уйти	loc=current; eta<=12; b=null; mode=takeaway_or_fast; occ=quick; party=1; goal=fast
+T02-001	T02	Нужно поесть до 500 ₽ рядом	loc=current; eta<=12; b<=500; mode=any; occ=meal; party=1; goal=budget_strict
+T02-002	T02	Хочу полноценный обед до 700 ₽	loc=current; eta<=15; b<=700; mode=any; occ=lunch; party=1; goal=budget_strict
+T02-003	T02	Где можно уложиться в 800 ₽ вместе с напитком	loc=current; eta<=15; b<=800 incl drink; mode=any; occ=meal; party=1; goal=budget_strict
+T02-004	T02	Нужен ужин до 900 ₽ без переплаты	loc=current; eta<=15; b<=900; mode=any; occ=dinner; party=1; goal=budget_strict
+T02-005	T02	Ищу недорогой вариант до 600 ₽ рядом с домом	loc=home; eta<=12; b<=600; mode=any; occ=meal; party=1; goal=budget_strict
+T02-006	T02	Хочу дешево, но не мусорный вариант	loc=current; eta<=15; b<=700; mode=any; occ=meal; party=1; goal=budget_value
+T02-007	T02	Нужен обед до 750 ₽ в центре	loc=center; eta<=15; b<=750; mode=any; occ=lunch; party=1; goal=budget_strict
+T02-008	T02	Где можно нормально поесть на 650 ₽	loc=current; eta<=15; b<=650; mode=any; occ=meal; party=1; goal=budget_strict
+T02-009	T02	Ищу заведение, где мои два варианта точно будут до 1000 ₽	loc=current; eta<=15; b<=1000; mode=any; occ=meal; party=1; goal=budget_exact
+T02-010	T02	Нужен недорогой поздний ужин до 700 ₽	loc=current; eta<=15; b<=700; mode=any; occ=late_dinner; party=1; goal=budget_strict
+T02-011	T02	Хочу уложиться в 550 ₽, можно без напитка	loc=current; eta<=12; b<=550; mode=any; occ=meal; party=1; goal=budget_strict
+T02-012	T02	Где взять что-то сытное до 800 ₽	loc=current; eta<=15; b<=800; mode=any; occ=meal; party=1; goal=budget+satiety
+T02-013	T02	Нужен вариант до 1000 ₽ на человека для обеда	loc=current; eta<=15; b<=1000 per_person; mode=any; occ=lunch; party=1; goal=budget_strict
+T02-014	T02	Надо поесть дешево возле офиса	loc=office; eta<=12; b<=700; mode=any; occ=meal; party=1; goal=budget_strict
+T02-015	T02	Ищу меню, где оба рекомендуемых набора не выше 850 ₽	loc=current; eta<=15; b<=850 both_options; mode=any; occ=meal; party=1; goal=budget_exact
+T02-016	T02	Нужен самый выгодный вариант рядом, но не фастфуд	loc=current; eta<=15; b<=800; mode=any; occ=meal; party=1; goal=budget_value
+T02-017	T02	Где можно поужинать до 950 ₽ и не выйти за лимит	loc=current; eta<=15; b<=950; mode=any; occ=dinner; party=1; goal=budget_strict
+T02-018	T02	Хочу завтрак до 400 ₽ по дороге на работу	loc=route_to_work; eta<=10; b<=400; mode=takeaway_or_fast; occ=breakfast; party=1; goal=budget_strict
+T02-019	T02	Нужен обед до 600 ₽ рядом с метро	loc=metro_anchor; eta<=10; b<=600; mode=any; occ=lunch; party=1; goal=budget_strict
+T02-020	T02	Где можно сесть и поесть до 700 ₽ без сюрпризов по чеку	loc=current; eta<=15; b<=700; mode=dine-in; occ=meal; party=1; goal=budget_exact
+T02-021	T02	Ищу место, где лёгкий вариант будет до 500 ₽, а сытный до 800 ₽	loc=current; eta<=15; b=500/800 by_option; mode=any; occ=meal; party=1; goal=budget_tiered
+T02-022	T02	Нужен безопасный по бюджету вариант на 900 ₽ максимум	loc=current; eta<=15; b<=900; mode=any; occ=meal; party=1; goal=budget_safe
+T02-023	T02	Хочу недорогой вариант в радиусе 1 км	loc=current; eta<=1km; b<=700; mode=any; occ=meal; party=1; goal=budget_strict
+T02-024	T02	Где сейчас поесть до 750 ₽ рядом с коворкингом	loc=coworking; eta<=10; b<=750; mode=any; occ=meal; party=1; goal=budget_strict
+T02-025	T02	Нужен обед в жёстком лимите 700 ₽, выше нельзя	loc=current; eta<=15; b<=700 hard; mode=any; occ=lunch; party=1; goal=budget_hard
+T03-001	T03	Хочу без молочки, но это не аллергия	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_dairy; goal=soft_pref
+T03-002	T03	Не люблю острое, подбери что-то спокойное	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_spicy; goal=soft_pref
+T03-003	T03	Сегодня не хочу жареное	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_fried; goal=soft_pref
+T03-004	T03	Подбери без кинзы и без лишних специй	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_cilantro+low_spice; goal=soft_pref
+T03-005	T03	Не хочу тяжёлых сливочных блюд	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_creamy; goal=soft_pref
+T03-006	T03	Хочу что-то без грибов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_mushrooms; goal=soft_pref
+T03-007	T03	Не предлагай майонезные истории	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_mayo; goal=soft_pref
+T03-008	T03	Без лука, если можно	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_onion; goal=soft_pref
+T03-009	T03	Не хочу рыбу, но морепродукты можно	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_fish; goal=soft_pref
+T03-010	T03	Ищу вариант без слишком ярких соусов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=low_sauce; goal=soft_pref
+T03-011	T03	Хочу без сладких соусов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_sweet_sauce; goal=soft_pref
+T03-012	T03	Не люблю кориандр и кумин	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_coriander+no_cumin; goal=soft_pref
+T03-013	T03	Сегодня хочется без хлеба	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_bread; goal=soft_pref
+T03-014	T03	Не хочу блюда с яйцом сверху	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_egg_topping; goal=soft_pref
+T03-015	T03	Подбери без сыра и без сливок	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_cheese+no_cream; goal=soft_pref
+T03-016	T03	Не хочу чеснок сегодня	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_garlic; goal=soft_pref
+T03-017	T03	Хочу еду без копчёного вкуса	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_smoked; goal=soft_pref
+T03-018	T03	Не предлагай пересоленное или очень пряное	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=low_salt+low_spice; goal=soft_pref
+T03-019	T03	Ищу вариант без бобовых	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_legumes; goal=soft_pref
+T03-020	T03	Хочу что-то без томатной кислоты	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=low_tomato_acid; goal=soft_pref
+T03-021	T03	Не хочу очень жирного мяса	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=lean_meat_pref; goal=soft_pref
+T03-022	T03	Подбери без уксуса и маринадов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_vinegar; goal=soft_pref
+T03-023	T03	Без баклажанов, но всё остальное ок	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=no_eggplant; goal=soft_pref
+T03-024	T03	Не хочу холодные блюда, только тёплое	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=warm_only; goal=soft_pref
+T03-025	T03	Подбери что-то нейтральное по вкусу, без экстремальных сочетаний	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; soft=neutral_flavor; goal=soft_pref
+T04-001	T04	У меня аллергия на орехи, нужен безопасный вариант	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=nut_allergy; goal=safe; clarify=cross_contact
+T04-002	T04	Аллергия на молоко, без спорных соусов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=milk_allergy; goal=safe
+T04-003	T04	Нельзя морепродукты вообще, подбери надёжно	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=seafood_allergy; goal=safe
+T04-004	T04	У меня жёсткая реакция на яйца, нужен safe mode	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=egg_allergy; goal=safe_mode
+T04-005	T04	Аллергия на рыбу, без риска перекрёстного контакта	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=fish_allergy; goal=safe; clarify=cross_contact
+T04-006	T04	Нельзя глютен, только уверенные варианты	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=gluten; goal=safe_mode
+T04-007	T04	Подбери без сои, это жёсткое ограничение	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=soy; goal=safe
+T04-008	T04	Мне нельзя кунжут, не предлагай спорное	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=sesame; goal=safe
+T04-009	T04	Аллергия на орехи и арахис, хочу только high confidence	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=tree_nuts+peanut; goal=safe_mode
+T04-010	T04	Нужен ужин без молока и без яиц, данные должны быть точными	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; hard=milk+egg; goal=safe_mode
+T04-011	T04	Ищу вариант без сельдерея, это критично	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=celery; goal=safe
+T04-012	T04	Нельзя ракообразные, только проверенные места	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=shellfish; goal=safe_mode
+T04-013	T04	Подбери безопасный завтрак без молока и орехов	loc=current; eta<=12; b=null; mode=any; occ=breakfast; party=1; hard=milk+nuts; goal=safe
+T04-014	T04	У меня severe intolerance на глютен, без low confidence блюд	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=gluten; goal=safe_mode
+T04-015	T04	Аллергия на кешью и фисташки, нужен строгий фильтр	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=cashew+pistachio; goal=safe_mode
+T04-016	T04	Нужен безопасный вариант без рыбы и морепродуктов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=fish+seafood; goal=safe
+T04-017	T04	Аллергия на яйца, а майонез и соусы нужно исключить заранее	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=egg; goal=safe
+T04-018	T04	Подбери место, где меньше риск перекрёстного контакта с орехами	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=nut_allergy; goal=safe; clarify=cross_contact
+T04-019	T04	Нельзя молочку, это не preference, а жёсткое ограничение	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=milk; goal=safe
+T04-020	T04	Ищу safe mode для ребёнка с аллергией на яйцо	loc=current; eta<=15; b=null; mode=any; occ=family_meal; party=child; hard=egg; goal=safe_mode
+T04-021	T04	Нужен вариант без орехов и без кунжута, лучше меньше, но надёжнее	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=nut+sesame; goal=safe_mode
+T04-022	T04	Подбери только те места, где можно честно сказать, что состав понятен	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=unspecified_allergy; goal=safe; clarify=which_allergy
+T04-023	T04	Мне нельзя молоко и сливки, даже в скрытом виде	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=milk; goal=safe
+T04-024	T04	Нужен безопасный белковый вариант без яиц и сои	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=egg+soy; goal=safe+protein
+T04-025	T04	Если сильных безопасных вариантов нет, лучше так и скажи	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; hard=unspecified; goal=safe; clarify=which_hard
+T05-001	T05	Хочу белковый ужин после зала	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=high_protein
+T05-002	T05	Нужен обед с хорошим белком и без лишнего	loc=current; eta<=15; b=null; mode=any; occ=lunch; party=1; goal=high_protein
+T05-003	T05	Подбери высокобелковый вариант до 900 ₽	loc=current; eta<=15; b<=900; mode=any; occ=meal; party=1; goal=high_protein
+T05-004	T05	Хочу поесть так, чтобы было минимум 35 г белка	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=protein_target\>=35g
+T05-005	T05	Нужен белковый завтрак рядом	loc=current; eta<=10; b=null; mode=any; occ=breakfast; party=1; goal=high_protein
+T05-006	T05	Ищу вариант после тренировки: белок в приоритете	loc=current; eta<=15; b=null; mode=any; occ=post_workout; party=1; goal=high_protein
+T05-007	T05	Хочу что-то с хорошим белком, но не тяжёлое	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=high_protein+light
+T05-008	T05	Подбери белковый ужин без перегруза по жирам	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=high_protein+moderate_fat
+T05-009	T05	Ищу место, где оба варианта будут белковыми	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=protein_first
+T05-010	T05	Нужен белковый вариант в пределах 800 ккал	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=high_protein+kcal_cap_800
+T05-011	T05	Хочу обед с акцентом на белок, а не на углеводы	loc=current; eta<=15; b=null; mode=any; occ=lunch; party=1; goal=protein_bias
+T05-012	T05	Подбери белковый вариант без сладких напитков	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=high_protein+no_sugar_drink
+T05-013	T05	Нужен ужин после кардио: белок и нормальное восстановление	loc=current; eta<=15; b=null; mode=any; occ=post_workout; party=1; goal=high_protein
+T05-014	T05	Хочу белковый обед до 1000 ₽ рядом с офисом	loc=office; eta<=12; b<=1000; mode=any; occ=lunch; party=1; goal=high_protein
+T05-015	T05	Нужен сытный белковый вариант, но без фастфуда	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=high_protein+quality
+T05-016	T05	Ищу место, где белковый вариант реально соберётся как набор	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=protein_combo
+T05-017	T05	Подбери high protein без молочных коктейлей	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=high_protein; soft=no_dairy_shakes
+T05-018	T05	Хочу белковый вариант, который можно взять с собой	loc=current; eta<=12; b=null; mode=takeaway; occ=meal; party=1; goal=high_protein
+T05-019	T05	Нужен поздний белковый ужин без тяжести	loc=current; eta<=15; b=null; mode=any; occ=late_dinner; party=1; goal=high_protein+light
+T05-020	T05	Подбери белковый обед для рабочего дня, без сонливости потом	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; goal=high_protein+productive
+T05-021	T05	Ищу вариант после силовой, где хотя бы один набор будет самым белковым	loc=current; eta<=15; b=null; mode=any; occ=post_strength; party=1; goal=high_protein
+T05-022	T05	Хочу белковый завтрак до 700 ₽	loc=current; eta<=10; b<=700; mode=any; occ=breakfast; party=1; goal=high_protein
+T05-023	T05	Нужен простой белковый вариант без сложных соусов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=high_protein+simple
+T05-024	T05	Подбери место, где можно взять белковый и более лёгкий белковый вариант	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=protein_dual
+T05-025	T05	Ищу protein-first ужин по пути домой	loc=route_home; eta<=12; b=null; mode=any; occ=dinner; party=1; goal=high_protein
+T06-001	T06	Хочу поесть легко, без тяжести потом	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light
+T06-002	T06	Нужен лёгкий обед, чтобы не клонить в сон	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; goal=light+productive
+T06-003	T06	Подбери ужин без перегруза по калориям	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=light+kcal_moderate
+T06-004	T06	Ищу что-то щадящее и не жирное	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light+low_fat
+T06-005	T06	Хочу лёгкий вариант после позднего обеда	loc=current; eta<=15; b=null; mode=any; occ=late_meal; party=1; goal=light
+T06-006	T06	Нужен обед без ощущения переедания	loc=current; eta<=15; b=null; mode=any; occ=lunch; party=1; goal=light
+T06-007	T06	Подбери место, где оба варианта будут лёгкими	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light_dual
+T06-008	T06	Не хочу тяжёлого мяса и сливочных соусов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light; soft=no_creamy+lean
+T06-009	T06	Нужен лёгкий ужин до 700 ккал	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=light+kcal_cap_700
+T06-010	T06	Хочу нейтральный по самочувствию вариант	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=comfort_light
+T06-011	T06	Ищу лёгкий обед с понятным составом	loc=current; eta<=15; b=null; mode=any; occ=lunch; party=1; goal=light+simple
+T06-012	T06	Подбери что-то тёплое и не тяжёлое	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light+warm
+T06-013	T06	Нужен ужин, после которого можно нормально работать	loc=office; eta<=12; b=null; mode=any; occ=dinner; party=1; goal=light+productive
+T06-014	T06	Хочу лёгкий вариант без жареного и без сливок	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light; soft=no_fried+no_creamy
+T06-015	T06	Ищу еду без перегруза по соли и жирности	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light; soft=low_salt+low_fat
+T06-016	T06	Подбери лёгкий завтрак рядом	loc=current; eta<=10; b=null; mode=any; occ=breakfast; party=1; goal=light
+T06-017	T06	Нужен лёгкий вариант, но не салат на 200 ккал	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light+adequate_satiety
+T06-018	T06	Хочу более лёгкий и более сытный, но оба без тяжести	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light_pair
+T06-019	T06	Подбери что-то, чтобы после не хотелось спать	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; goal=light+productive
+T06-020	T06	Ищу лёгкий поздний ужин рядом с домом	loc=home; eta<=10; b=null; mode=any; occ=late_dinner; party=1; goal=light
+T06-021	T06	Нужен вариант без тяжёлых гарниров	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light; soft=no_heavy_sides
+T06-022	T06	Хочу щадящий вариант в дороге	loc=route; eta<=12; b=null; mode=takeaway; occ=meal; party=1; goal=light
+T06-023	T06	Ищу лёгкий обед до 900 ₽	loc=current; eta<=15; b<=900; mode=any; occ=lunch; party=1; goal=light
+T06-024	T06	Подбери еду без ощущения кома после	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=light
+T06-025	T06	Нужен комфортный и лёгкий вариант на вечер	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=comfort_light
+T07-001	T07	Хочу low sugar вариант на ужин	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=low_sugar
+T07-002	T07	Нужен обед без скачка сахара	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; goal=low_sugar
+T07-003	T07	Подбери что-то с минимумом быстрых углеводов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_carb
+T07-004	T07	Ищу вариант без сладких напитков и десертов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_sugar
+T07-005	T07	Хочу low carb ужин до 1000 ₽	loc=current; eta<=15; b<=1000; mode=any; occ=dinner; party=1; goal=low_carb
+T07-006	T07	Нужен обед, где можно собрать более углеводный и менее углеводный вариант	loc=current; eta<=15; b=null; mode=any; occ=lunch; party=1; goal=carb_pair
+T07-007	T07	Ищу еду без сладких соусов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_sugar; soft=no_sweet_sauce
+T07-008	T07	Подбери ужин с нормальным белком и без лишнего сахара	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=low_sugar+protein
+T07-009	T07	Хочу не сладкий завтрак	loc=current; eta<=10; b=null; mode=any; occ=breakfast; party=1; goal=low_sugar
+T07-010	T07	Нужен low sugar вариант на вынос	loc=current; eta<=12; b=null; mode=takeaway; occ=meal; party=1; goal=low_sugar
+T07-011	T07	Ищу meal, где hidden sugar минимален	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_sugar; clarify=medical_or_soft
+T07-012	T07	Хочу низкоуглеводный обед рядом с офисом	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; goal=low_carb
+T07-013	T07	Подбери варианты без риса, пасты и сладких напитков	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_carb; soft=no_rice+no_pasta
+T07-014	T07	Нужен low sugar поздний ужин без десертов	loc=current; eta<=15; b=null; mode=any; occ=late_dinner; party=1; goal=low_sugar
+T07-015	T07	Ищу вариант с контролем углеводов, но не кето	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=moderate_carb
+T07-016	T07	Хочу место, где один набор будет самым безопасным по сахару	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_sugar_pair
+T07-017	T07	Подбери low sugar завтрак по пути на работу	loc=route_to_work; eta<=10; b=null; mode=takeaway_or_fast; occ=breakfast; party=1; goal=low_sugar
+T07-018	T07	Нужен обед без сладких маринадов	loc=current; eta<=15; b=null; mode=any; occ=lunch; party=1; goal=low_sugar; soft=no_sweet_marinade
+T07-019	T07	Ищу ужин с акцентом на овощи и белок, не на крахмал	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=low_carb+protein
+T07-020	T07	Хочу низкоуглеводный вариант до 900 ₽	loc=current; eta<=15; b<=900; mode=any; occ=meal; party=1; goal=low_carb
+T07-021	T07	Нужен вариант без сладкого вкуса вообще	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_sugar; soft=no_sweet_profile
+T07-022	T07	Подбери ужин, где не будет очевидных скрытых сахаров	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=low_sugar
+T07-023	T07	Ищу пониженную углеводную нагрузку на вечер	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; goal=low_carb
+T07-024	T07	Хочу low sugar вариант после рабочего дня	loc=office; eta<=12; b=null; mode=any; occ=meal; party=1; goal=low_sugar
+T07-025	T07	Подбери safe по сахару вариант, если данные неясны — предупреди	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; goal=low_sugar; clarify=medical_or_soft
+T08-001	T08	Хочу взять с собой и уйти	loc=current; eta<=12; b=null; mode=takeaway; occ=meal; party=1; goal=format_hard
+T08-002	T08	Нужен вариант именно на месте, не доставка	loc=current; eta<=15; b=null; mode=dine-in; occ=meal; party=1; goal=format_hard
+T08-003	T08	Ищу доставку домой без долгого ожидания	loc=home; eta<=delivery_fast; b=null; mode=delivery; occ=meal; party=1; goal=format_hard
+T08-004	T08	Подбери ужин с собой по дороге домой	loc=route_home; eta<=12; b=null; mode=takeaway; occ=dinner; party=1; goal=format_hard
+T08-005	T08	Нужен обед в заведении, где можно спокойно сесть	loc=current; eta<=15; b=null; mode=dine-in; occ=lunch; party=1; goal=format_hard
+T08-006	T08	Хочу доставку в офис до 40 минут	loc=office; eta<=40 delivery; b=null; mode=delivery; occ=lunch; party=1; goal=format_hard
+T08-007	T08	Нужен вариант grab-and-go возле метро	loc=metro_anchor; eta<=10; b=null; mode=takeaway; occ=meal; party=1; goal=format_hard
+T08-008	T08	Ищу место, где не надо ждать доставку, только самовывоз	loc=current; eta<=15; b=null; mode=takeaway; occ=meal; party=1; goal=format_hard
+T08-009	T08	Подбери dine-in для позднего ужина	loc=current; eta<=15; b=null; mode=dine-in; occ=late_dinner; party=1; goal=format_hard
+T08-010	T08	Нужен завтрак только навынос	loc=current; eta<=10; b=null; mode=takeaway; occ=breakfast; party=1; goal=format_hard
+T08-011	T08	Хочу доставку, но без сетов на двоих	loc=home; eta<=45 delivery; b=null; mode=delivery; occ=meal; party=1; goal=format_hard
+T08-012	T08	Нужен вариант поесть внутри рядом с офисом	loc=office; eta<=12; b=null; mode=dine-in; occ=lunch; party=1; goal=format_hard
+T08-013	T08	Ищу только самовывоз в радиусе 1 км	loc=current; eta<=1km; b=null; mode=takeaway; occ=meal; party=1; goal=format_hard
+T08-014	T08	Подбери доставку для ужина, без ресторанов только с посадкой	loc=home; eta<=45 delivery; b=null; mode=delivery; occ=dinner; party=1; goal=format_hard
+T08-015	T08	Нужен вариант быстро поесть на месте рядом с домом	loc=home; eta<=12; b=null; mode=dine-in; occ=meal; party=1; goal=format_hard
+T08-016	T08	Хочу взять еду и поесть в машине	loc=current; eta<=10; b=null; mode=takeaway; occ=meal; party=1; goal=format_hard
+T08-017	T08	Ищу доставку без лишних кликов и с понятным составом	loc=office; eta<=45 delivery; b=null; mode=delivery; occ=meal; party=1; goal=format_hard
+T08-018	T08	Нужен dine-in вариант для раннего завтрака	loc=current; eta<=10; b=null; mode=dine-in; occ=breakfast; party=1; goal=format_hard
+T08-019	T08	Подбери takeaway после тренировки	loc=current; eta<=12; b=null; mode=takeaway; occ=post_workout; party=1; goal=format_hard
+T08-020	T08	Ищу самовывоз, чтобы не ждать внутри	loc=current; eta<=10; b=null; mode=takeaway; occ=meal; party=1; goal=format_hard
+T08-021	T08	Нужен обед только с доставкой в офис	loc=office; eta<=45 delivery; b=null; mode=delivery; occ=lunch; party=1; goal=format_hard
+T08-022	T08	Хочу поесть именно в спокойном зале	loc=current; eta<=15; b=null; mode=dine-in; occ=meal; party=1; goal=format_hard+quiet_pref
+T08-023	T08	Ищу вечерний takeout рядом с метро	loc=metro_anchor; eta<=10; b=null; mode=takeaway; occ=dinner; party=1; goal=format_hard
+T08-024	T08	Подбери delivery на двоих домой	loc=home; eta<=45 delivery; b=null; mode=delivery; occ=dinner; party=2; goal=format_hard
+T08-025	T08	Нужен вариант с собой без приборов и без возни	loc=current; eta<=10; b=null; mode=takeaway; occ=meal; party=1; goal=format_hard+simple
+T09-001	T09	Подбери рядом с офисом, не рядом с домом	loc=office_anchor; eta<=12; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-002	T09	Ищу место около дома на вечер	loc=home_anchor; eta<=10; b=null; mode=any; occ=dinner; party=1; goal=anchor_hard
+T09-003	T09	Нужно что-то у метро Белорусская	loc=metro_belorusskaya; eta<=10; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-004	T09	Подбери вариант по пути от офиса до дома	loc=route_office_home; eta<=detour_small; b=null; mode=any; occ=meal; party=1; goal=on_route
+T09-005	T09	Ищу ужин возле фитнеса	loc=gym_anchor; eta<=10; b=null; mode=any; occ=dinner; party=1; goal=anchor_hard
+T09-006	T09	Нужно место около вокзала перед поездом	loc=station_anchor; eta<=10; b=null; mode=any; occ=before_trip; party=1; goal=anchor_hard
+T09-007	T09	Подбери завтрак по пути к офису	loc=route_to_office; eta<=detour_small; b=null; mode=any; occ=breakfast; party=1; goal=on_route
+T09-008	T09	Ищу вариант рядом с коворкингом	loc=coworking_anchor; eta<=10; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-009	T09	Нужен обед в радиусе 500 метров от текущей точки	loc=current; eta<=500m; b=null; mode=any; occ=lunch; party=1; goal=anchor_hard
+T09-010	T09	Подбери что-то на Патриках, но не дальше	loc=patriki; eta<=area_only; b=null; mode=any; occ=meal; party=1; goal=area_hard
+T09-011	T09	Хочу поесть возле Тверской, далеко идти не хочу	loc=tverskaya; eta<=8; b=null; mode=any; occ=meal; party=1; goal=area_hard
+T09-012	T09	Ищу вариант у дома, чтобы не ехать в центр	loc=home_anchor; eta<=10; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-013	T09	Нужно место рядом с парковкой	loc=parking_anchor; eta<=7; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-014	T09	Подбери на маршруте между встречами на Садовом	loc=route_sadovoe; eta<=detour_small; b=null; mode=any; occ=between_meetings; party=1; goal=on_route
+T09-015	T09	Ищу кафе около школы ребёнка	loc=school_anchor; eta<=8; b=null; mode=any; occ=family_meal; party=2+child; goal=anchor_hard
+T09-016	T09	Нужен ужин возле дома в пределах 10 минут пешком	loc=home_anchor; eta<=10; b=null; mode=any; occ=dinner; party=1; goal=anchor_hard
+T09-017	T09	Подбери место у станции, чтобы не выходить далеко	loc=station_anchor; eta<=5; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-018	T09	Ищу вариант рядом с гостиницей	loc=hotel_anchor; eta<=10; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-019	T09	Нужен lunch рядом с офисом, но не в бизнес-центре	loc=office_area_exclude_building; eta<=10; b=null; mode=any; occ=lunch; party=1; goal=anchor_hard
+T09-020	T09	Подбери в районе Краснопресненской, не по всему центру	loc=area_krasnopresnenskaya; eta<=area_only; b=null; mode=any; occ=meal; party=1; goal=area_hard
+T09-021	T09	Ищу еду рядом с клиникой после приёма	loc=clinic_anchor; eta<=8; b=null; mode=any; occ=meal; party=1; goal=anchor_hard
+T09-022	T09	Нужно место на маршруте в аэропорт	loc=route_to_airport; eta<=detour_small; b=null; mode=any; occ=before_trip; party=1; goal=on_route
+T09-023	T09	Подбери быстрый вариант возле парка	loc=park_anchor; eta<=10; b=null; mode=any; occ=snack; party=1; goal=anchor_hard
+T09-024	T09	Ищу lunch у метро, чтобы не идти вглубь района	loc=metro_anchor; eta<=5; b=null; mode=any; occ=lunch; party=1; goal=anchor_hard
+T09-025	T09	Нужен ужин по пути домой с минимальным крюком	loc=route_home; eta<=detour_small; b=null; mode=any; occ=dinner; party=1; goal=on_route
+T10-001	T10	Нужно тихое место для делового обеда	loc=current; eta<=15; b=null; mode=dine-in; occ=business_meeting; party=2; goal=quiet
+T10-002	T10	Подбери место для встречи с клиентом, без шума	loc=current; eta<=15; b=null; mode=dine-in; occ=client_meeting; party=2; goal=quiet+reliable
+T10-003	T10	Ищу спокойный обед рядом с офисом для разговора	loc=office; eta<=12; b=null; mode=dine-in; occ=meeting; party=2; goal=quiet
+T10-004	T10	Нужно место, где можно обсудить проект и не кричать	loc=current; eta<=15; b=null; mode=dine-in; occ=meeting; party=2; goal=quiet
+T10-005	T10	Подбери деловой ужин в пределах 1500 ₽ на человека	loc=current; eta<=15; b<=1500 pp; mode=dine-in; occ=business_dinner; party=2; goal=meeting_fit
+T10-006	T10	Ищу кафе для короткой рабочей встречи на 40 минут	loc=office; eta<=10; b=null; mode=dine-in; occ=work_meeting_short; party=2; goal=quiet+efficient
+T10-007	T10	Нужно место для переговоров без громкой музыки	loc=current; eta<=15; b=null; mode=dine-in; occ=negotiation; party=2; goal=quiet
+T10-008	T10	Подбери вариант для встречи с инвестором	loc=current; eta<=15; b<=2500 pp; mode=dine-in; occ=investor_meeting; party=2; goal=meeting_fit+status
+T10-009	T10	Ищу тихий поздний обед для разговора	loc=current; eta<=15; b=null; mode=dine-in; occ=meeting; party=2; goal=quiet
+T10-010	T10	Нужен аккуратный вариант для встречи с новым клиентом	loc=current; eta<=15; b<=2000 pp; mode=dine-in; occ=client_meeting; party=2; goal=meeting_fit+status
+T10-011	T10	Подбери место с нормальной посадкой и без фудкорта	loc=current; eta<=15; b=null; mode=dine-in; occ=meeting; party=2; goal=quiet
+T10-012	T10	Ищу рабочий завтрак рядом	loc=office; eta<=10; b=null; mode=dine-in; occ=business_breakfast; party=2; goal=meeting_fit
+T10-013	T10	Нужно место, где не будут торопить и можно поговорить	loc=current; eta<=15; b=null; mode=dine-in; occ=meeting; party=2; goal=quiet
+T10-014	T10	Подбери тихий lunch для разговора втроём	loc=current; eta<=15; b=null; mode=dine-in; occ=meeting; party=3; goal=quiet
+T10-015	T10	Ищу место рядом, где можно провести 30-минутную встречу	loc=office; eta<=10; b=null; mode=dine-in; occ=short_meeting; party=2; goal=quiet+efficient
+T10-016	T10	Нужен вариант для делового обеда, но без слишком пафосного места	loc=current; eta<=15; b<=1500 pp; mode=dine-in; occ=business_lunch; party=2; goal=meeting_fit
+T10-017	T10	Подбери место для созвона и обеда	loc=current; eta<=15; b=null; mode=dine-in; occ=call+meal; party=1; goal=quiet
+T10-018	T10	Ищу деловой вариант рядом с офисом, чтобы не ехать далеко	loc=office; eta<=10; b=null; mode=dine-in; occ=business_meeting; party=2; goal=quiet
+T10-019	T10	Нужно место для обсуждения документов и спокойного ужина	loc=current; eta<=15; b<=1800 pp; mode=dine-in; occ=business_dinner; party=2; goal=quiet
+T10-020	T10	Подбери lunch-место, где не будет очередей и шума	loc=office; eta<=10; b=null; mode=dine-in; occ=meeting; party=2; goal=quiet+efficient
+T10-021	T10	Ищу вариант для встречи с коллегой один на один	loc=current; eta<=15; b=null; mode=dine-in; occ=colleague_meeting; party=2; goal=quiet
+T10-022	T10	Нужно место для делового завтрака с понятным чеком	loc=current; eta<=10; b<=1200 pp; mode=dine-in; occ=business_breakfast; party=2; goal=meeting_fit
+T10-023	T10	Подбери не шумное место, где удобно сидеть час	loc=current; eta<=15; b=null; mode=dine-in; occ=meeting; party=2; goal=quiet
+T10-024	T10	Ищу нейтральное место для первой рабочей встречи	loc=current; eta<=15; b<=1800 pp; mode=dine-in; occ=first_meeting; party=2; goal=meeting_fit
+T10-025	T10	Нужен тихий и надёжный вариант для переговоров	loc=current; eta<=15; b=null; mode=dine-in; occ=negotiation; party=2; goal=quiet+reliable
+T11-001	T11	Хочу место для свидания сегодня вечером	loc=current; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-002	T11	Подбери романтичный ужин до 2500 ₽ на человека	loc=current; eta<=20; b<=2500 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-003	T11	Ищу красивое место для первого свидания	loc=current; eta<=20; b<=2500 pp; mode=dine-in; occ=first_date; party=2; goal=atmosphere
+T11-004	T11	Нужно уютное место без громкой музыки на двоих	loc=current; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere+quiet
+T11-005	T11	Подбери что-то атмосферное, но не слишком дорогое	loc=current; eta<=20; b<=1800 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-006	T11	Ищу красивый ужин рядом с центром для двоих	loc=center; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-007	T11	Нужно место на вечер, чтобы можно было спокойно поговорить	loc=current; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere+quiet
+T11-008	T11	Подбери что-то уютное и с понятным меню на свидание	loc=current; eta<=20; b<=2000 pp; mode=dine-in; occ=date; party=2; goal=atmosphere+simple
+T11-009	T11	Хочу красивое место для дня рождения вдвоём	loc=current; eta<=20; b<=3000 pp; mode=dine-in; occ=date_birthday; party=2; goal=atmosphere
+T11-010	T11	Ищу место для свидания без шумного бара	loc=current; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere+quiet
+T11-011	T11	Нужен аккуратный вариант на вечер, не фастфуд и не фудкорт	loc=current; eta<=20; b<=2000 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-012	T11	Подбери место с хорошей атмосферой и не слишком формальным вайбом	loc=current; eta<=20; b<=2000 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-013	T11	Ищу ужин для свидания после работы рядом с офисом	loc=office; eta<=15; b<=2000 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-014	T11	Нужно красивое место, где можно остаться подольше	loc=current; eta<=20; b<=2500 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-015	T11	Подбери уютное кафе на двоих до 1500 ₽ на человека	loc=current; eta<=20; b<=1500 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-016	T11	Ищу что-то камерное для свидания	loc=current; eta<=20; b<=2500 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-017	T11	Нужно вечернее место без детского шума	loc=current; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere+quiet
+T11-018	T11	Подбери романтичный завтрак на двоих	loc=current; eta<=15; b<=1500 pp; mode=dine-in; occ=date_breakfast; party=2; goal=atmosphere
+T11-019	T11	Ищу приятный вариант для anniversary dinner	loc=current; eta<=20; b<=3500 pp; mode=dine-in; occ=anniversary; party=2; goal=atmosphere
+T11-020	T11	Нужно место для спокойного свидания без клубной музыки	loc=current; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere+quiet
+T11-021	T11	Подбери красивый, но не пафосный ужин	loc=current; eta<=20; b<=2200 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-022	T11	Ищу место для свидания с хорошим интерьером и без спешки	loc=current; eta<=20; b<=2500 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-023	T11	Нужен вариант на двоих вечером, чтобы можно было поговорить и не кричать	loc=current; eta<=20; b=null; mode=dine-in; occ=date; party=2; goal=atmosphere+quiet
+T11-024	T11	Подбери спокойное романтичное место рядом с домом	loc=home; eta<=12; b<=2200 pp; mode=dine-in; occ=date; party=2; goal=atmosphere
+T11-025	T11	Ищу место для первого ужина вдвоём без риска провала по атмосфере	loc=current; eta<=20; b<=2500 pp; mode=dine-in; occ=first_date; party=2; goal=atmosphere
+T12-001	T12	Нужно место поесть с ребёнком 5 лет	loc=current; eta<=15; b=null; mode=dine-in; occ=family; party=2+child5; goal=family_fit
+T12-002	T12	Подбери семейный ужин, чтобы детям было что выбрать	loc=current; eta<=15; b=null; mode=dine-in; occ=family_dinner; party=2+2children; goal=family_fit
+T12-003	T12	Ищу кафе с нормальными вариантами для ребёнка и для взрослых	loc=current; eta<=15; b=null; mode=dine-in; occ=family_meal; party=2+child; goal=family_fit
+T12-004	T12	Нужно место на обед с коляской и ребёнком	loc=current; eta<=15; b=null; mode=dine-in; occ=family_lunch; party=2+baby; goal=family_fit
+T12-005	T12	Подбери семейный вариант рядом с домом на вечер	loc=home; eta<=10; b=null; mode=dine-in; occ=family_dinner; party=2+child; goal=family_fit
+T12-006	T12	Ищу место, где ребёнку подойдут простые блюда	loc=current; eta<=15; b=null; mode=dine-in; occ=family_meal; party=2+child; goal=family_fit
+T12-007	T12	Нужен завтрак с детьми без долгого ожидания	loc=current; eta<=12; b=null; mode=dine-in; occ=family_breakfast; party=2+children; goal=family_fit+fast
+T12-008	T12	Подбери семейный ужин до 1500 ₽ на взрослого	loc=current; eta<=15; b<=1500 adult; mode=dine-in; occ=family_dinner; party=2+child; goal=family_fit
+T12-009	T12	Ищу место, где ребёнку точно не будет слишком остро	loc=current; eta<=15; b=null; mode=dine-in; occ=family_meal; party=2+child; goal=family_fit; soft=child_no_spicy
+T12-010	T12	Нужно место с быстрым обслуживанием для семьи	loc=current; eta<=12; b=null; mode=dine-in; occ=family_meal; party=2+children; goal=family_fit+fast
+T12-011	T12	Подбери вариант с детскими безопасными блюдами	loc=current; eta<=15; b=null; mode=dine-in; occ=family_meal; party=2+child; goal=family_fit+safety
+T12-012	T12	Ищу место на ужин с ребёнком после школы	loc=school_anchor; eta<=10; b=null; mode=dine-in; occ=family_dinner; party=1+child; goal=family_fit
+T12-013	T12	Нужен обед с двумя детьми и без долгой посадки	loc=current; eta<=12; b=null; mode=dine-in; occ=family_lunch; party=2+2children; goal=family_fit+fast
+T12-014	T12	Подбери место, где взрослым тоже будет нормально, не только детское меню	loc=current; eta<=15; b=null; mode=dine-in; occ=family_meal; party=2+child; goal=family_fit+adult_compromise
+T12-015	T12	Ищу семейный brunch на выходных	loc=current; eta<=20; b=null; mode=dine-in; occ=family_brunch; party=2+children; goal=family_fit
+T12-016	T12	Нужен вариант на вынос для ребёнка и для меня	loc=current; eta<=12; b=null; mode=takeaway; occ=family_meal; party=1+child; goal=family_fit
+T12-017	T12	Подбери место, где ребёнок сможет выбрать что-то нейтральное	loc=current; eta<=15; b=null; mode=dine-in; occ=family_meal; party=2+child; goal=family_fit
+T12-018	T12	Ищу ужин для семьи, чтобы не было слишком шумно	loc=current; eta<=15; b=null; mode=dine-in; occ=family_dinner; party=2+children; goal=family_fit+quiet
+T12-019	T12	Нужно место для мамы с ребёнком на поздний обед	loc=current; eta<=12; b=null; mode=dine-in; occ=family_lunch; party=1+child; goal=family_fit
+T12-020	T12	Подбери завтрак с ребёнком возле дома	loc=home; eta<=10; b=null; mode=dine-in; occ=family_breakfast; party=1+child; goal=family_fit
+T12-021	T12	Ищу место, где детям не придётся ждать слишком долго	loc=current; eta<=12; b=null; mode=dine-in; occ=family_meal; party=2+children; goal=family_fit+fast
+T12-022	T12	Нужен семейный ужин, но без совсем детских пространств	loc=current; eta<=15; b<=1800 adult; mode=dine-in; occ=family_dinner; party=2+child; goal=family_fit+adult_compromise
+T12-023	T12	Подбери вариант для семьи с ребёнком, который не ест острое и грибы	loc=current; eta<=15; b=null; mode=dine-in; occ=family_meal; party=2+child; goal=family_fit; soft=child_no_spicy+no_mushrooms
+T12-024	T12	Ищу кафе рядом с домом, куда можно зайти с коляской	loc=home; eta<=10; b=null; mode=dine-in; occ=family_meal; party=2+baby; goal=family_fit
+T12-025	T12	Нужен семейный обед на выходных с понятным меню	loc=current; eta<=15; b=null; mode=dine-in; occ=family_lunch_weekend; party=2+children; goal=family_fit
+T13-001	T13	Нужно место на троих: один без молочки, второй хочет мясо, третий просто быстро поесть	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=3; hard/soft=mixed; goal=compromise
+T13-002	T13	Подбери ужин на двоих: мне лёгкое, ему сытное	loc=current; eta<=15; b=null; mode=dine-in; occ=group_dinner; party=2; goal=pair_compromise
+T13-003	T13	Ищу место для компании, где один вегетарианец и двое без ограничений	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=3; hard/soft=veg+none; goal=compromise
+T13-004	T13	Нужно поесть втроём: один low sugar, один без рыбы, один хочет азиатское	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=3; goal=compromise
+T13-005	T13	Подбери место на четверых с разными вкусами, но всем рядом	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=4; goal=compromise
+T13-006	T13	Ищу вариант для двоих: мне белок, девушке без тяжести	loc=current; eta<=15; b=null; mode=dine-in; occ=pair_meal; party=2; goal=pair_compromise
+T13-007	T13	Нужно место для семьи: ребёнку простое, нам что-то нормальное	loc=current; eta<=15; b=null; mode=dine-in; occ=family_compromise; party=3; goal=compromise
+T13-008	T13	Подбери lunch на троих: одному быстро, другому тихо, третьему дёшево	loc=office; eta<=12; b<=1000 pp one; mode=dine-in; occ=group_lunch; party=3; goal=compromise
+T13-009	T13	Ищу ужин на двоих: у меня без глютена, у партнёра всё ок	loc=current; eta<=15; b=null; mode=dine-in; occ=pair_dinner; party=2; goal=compromise
+T13-010	T13	Нужно место на троих: один хочет новое, двое — проверенное	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=3; goal=compromise
+T13-011	T13	Подбери компанию на четверых: две девушки хотят красиво, двое парней — сытно	loc=current; eta<=20; b<=2000 pp; mode=dine-in; occ=group_dinner; party=4; goal=compromise
+T13-012	T13	Ищу место для двоих: мне без молочки, ему острое	loc=current; eta<=15; b=null; mode=dine-in; occ=pair_meal; party=2; goal=compromise
+T13-013	T13	Нужно место на троих рядом с офисом: один delivery, двое dine-in	loc=office; eta<=12; b=null; mode=mixed; occ=group_lunch; party=3; goal=compromise; clarify=format_priority
+T13-014	T13	Подбери обед для команды: нужен компромисс по бюджету и скорости	loc=office; eta<=12; b<=1000 pp; mode=dine-in; occ=team_lunch; party=4; goal=compromise
+T13-015	T13	Ищу вариант для пары: одному low carb, второй хочет пасту	loc=current; eta<=15; b=null; mode=dine-in; occ=pair_dinner; party=2; goal=compromise
+T13-016	T13	Нужно место для троих: одна аллергия на орехи, остальные без ограничений	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=3; hard=nut_allergy one; goal=compromise_safe
+T13-017	T13	Подбери семейный вариант: взрослым тихо, детям быстро и просто	loc=current; eta<=15; b=null; mode=dine-in; occ=family_compromise; party=4; goal=compromise
+T13-018	T13	Ищу место на двоих: одному бюджет до 800, другому всё равно	loc=current; eta<=15; b<=800 one; mode=dine-in; occ=pair_meal; party=2; goal=compromise
+T13-019	T13	Нужно место на троих: один любит суши, второй не ест рыбу, третий хочет быстро	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=3; goal=compromise
+T13-020	T13	Подбери ужин на троих: мне новое, подруге проверенное, другу тихое	loc=current; eta<=15; b<=1800 pp; mode=dine-in; occ=group_dinner; party=3; goal=compromise
+T13-021	T13	Ищу место на четверых: двое детей и двое взрослых	loc=current; eta<=15; b=null; mode=dine-in; occ=family_group; party=4; goal=compromise
+T13-022	T13	Нужно место на двоих: мне лёгкое, ему белковое, обоим без молочки	loc=current; eta<=15; b=null; mode=dine-in; occ=pair_meal; party=2; soft=no_dairy both; goal=compromise
+T13-023	T13	Подбери вариант для коллег: быстро, тихо и не дороже 1200 ₽	loc=office; eta<=12; b<=1200 pp; mode=dine-in; occ=team_lunch; party=3; goal=compromise
+T13-024	T13	Ищу место для компании, где будет выбор и без фудкорта	loc=current; eta<=15; b=null; mode=dine-in; occ=group_meal; party=4; goal=compromise
+T13-025	T13	Нужно место на троих: одному нельзя молоко, второму нельзя острое, третьему нужна доставка	loc=current; eta<=15; b=null; mode=mixed; occ=group_meal; party=3; goal=compromise; clarify=format_priority
+T14-001	T14	Хочу сегодня азиатскую кухню	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=asian; goal=cuisine_craving
+T14-002	T14	Подбери что-то итальянское рядом	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=italian; goal=cuisine_craving
+T14-003	T14	Ищу грузинский ужин рядом с домом	loc=home; eta<=10; b=null; mode=any; occ=dinner; party=1; taste=georgian; goal=cuisine_craving
+T14-004	T14	Хочу боулы или что-то в этом духе	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=healthy_bowls; goal=cuisine_craving
+T14-005	T14	Подбери японскую кухню без лишнего	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=japanese; goal=cuisine_craving
+T14-006	T14	Ищу нормальную ближневосточную кухню	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=middle_eastern; goal=cuisine_craving
+T14-007	T14	Хочу что-то вроде домашней европейской кухни	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=european_homey; goal=cuisine_craving
+T14-008	T14	Подбери мексиканское, но не слишком острое	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=mexican; soft=low_spice; goal=cuisine_craving
+T14-009	T14	Ищу корейскую кухню рядом	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=korean; goal=cuisine_craving
+T14-010	T14	Хочу пойти на хороший рамен	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=japanese_ramen; goal=cuisine_craving
+T14-011	T14	Подбери тайскую кухню без молочки	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=thai; soft=no_dairy; goal=cuisine_craving
+T14-012	T14	Ищу узбекскую кухню на ужин	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; taste=uzbek; goal=cuisine_craving
+T14-013	T14	Хочу что-то средиземноморское и лёгкое	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=mediterranean; goal=cuisine_craving+light
+T14-014	T14	Подбери суши или похожее	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=sushi; goal=cuisine_craving
+T14-015	T14	Ищу хорошую турецкую кухню	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=turkish; goal=cuisine_craving
+T14-016	T14	Хочу кафе с понятной европейской кухней для обеда	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; taste=european; goal=cuisine_craving
+T14-017	T14	Подбери вьетнамскую кухню рядом с офисом	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; taste=vietnamese; goal=cuisine_craving
+T14-018	T14	Ищу что-то грузинское, но без тяжести	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=georgian; goal=cuisine_craving+light
+T14-019	T14	Хочу что-то из хороших кофеен с едой	loc=current; eta<=12; b=null; mode=any; occ=meal; party=1; taste=cafe; goal=cuisine_craving
+T14-020	T14	Подбери китайскую кухню без экстремальной остроты	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=chinese; soft=low_spice; goal=cuisine_craving
+T14-021	T14	Ищу поке или похожую кухню	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=poke; goal=cuisine_craving
+T14-022	T14	Хочу итальянское, но без пиццы	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=italian; soft=no_pizza; goal=cuisine_craving
+T14-023	T14	Подбери что-то из современной русской кухни	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=modern_russian; goal=cuisine_craving
+T14-024	T14	Ищу comfort asian dinner рядом	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; taste=asian_comfort; goal=cuisine_craving
+T14-025	T14	Хочу просто хорошую азиатскую еду до 1200 ₽	loc=current; eta<=15; b<=1200; mode=any; occ=meal; party=1; taste=asian; goal=cuisine_craving
+T15-001	T15	Хочу рамен сегодня	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=ramen; goal=dish_craving
+T15-002	T15	Подбери место, где взять поке	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=poke; goal=dish_craving
+T15-003	T15	Ищу пасту с морепродуктами	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=seafood_pasta; goal=dish_craving
+T15-004	T15	Хочу суп и что-то лёгкое рядом	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=soup; goal=dish_craving
+T15-005	T15	Подбери место ради хорошего салата с белком	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=protein_salad; goal=dish_craving
+T15-006	T15	Ищу суши сет на одного	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=sushi_set_single; goal=dish_craving
+T15-007	T15	Хочу том ям	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=tom_yum; goal=dish_craving
+T15-008	T15	Нужен бургер, но не совсем мусорный	loc=current; eta<=15; b<=1200; mode=any; occ=meal; party=1; taste=burger; goal=dish_craving
+T15-009	T15	Подбери место, где есть хороший омлет	loc=current; eta<=10; b=null; mode=any; occ=breakfast; party=1; taste=omelet; goal=dish_craving
+T15-010	T15	Ищу боул с лососем	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=salmon_bowl; goal=dish_craving
+T15-011	T15	Хочу гречку с чем-то нормальным	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=buckwheat; goal=dish_craving
+T15-012	T15	Подбери место ради сырников	loc=current; eta<=10; b=null; mode=any; occ=breakfast; party=1; taste=syrniki; goal=dish_craving
+T15-013	T15	Ищу pho рядом с офисом	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; taste=pho; goal=dish_craving
+T15-014	T15	Хочу котлеты с пюре, что-то простое	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=cutlet_mash; goal=dish_craving
+T15-015	T15	Подбери место с нормальным стейком	loc=current; eta<=20; b<=3000; mode=dine-in; occ=dinner; party=1; taste=steak; goal=dish_craving
+T15-016	T15	Ищу место ради хумуса и питы	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=hummus_pita; goal=dish_craving
+T15-017	T15	Хочу удон или похожую лапшу	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=udon; goal=dish_craving
+T15-018	T15	Подбери место, где можно взять мисо-суп и роллы	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=miso+rolls; goal=dish_craving
+T15-019	T15	Ищу пиццу на одного	loc=current; eta<=15; b<=1200; mode=any; occ=meal; party=1; taste=pizza_single; goal=dish_craving
+T15-020	T15	Хочу шакшуку на завтрак	loc=current; eta<=10; b=null; mode=any; occ=breakfast; party=1; taste=shakshuka; goal=dish_craving
+T15-021	T15	Подбери место с супом и несложным вторым	loc=current; eta<=15; b<=1000; mode=any; occ=meal; party=1; taste=soup+main; goal=dish_craving
+T15-022	T15	Ищу хорошую лапшу без рыбы	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=noodle; soft=no_fish; goal=dish_craving
+T15-023	T15	Хочу кебаб, но не очень жирный	loc=current; eta<=15; b<=1200; mode=any; occ=meal; party=1; taste=kebab; goal=dish_craving+light
+T15-024	T15	Подбери место, где можно взять просто хороший суп	loc=current; eta<=15; b<=900; mode=any; occ=meal; party=1; taste=soup; goal=dish_craving
+T15-025	T15	Ищу место, где основная причина — конкретное блюдо, а не формат	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; taste=exact_dish_unknown; goal=dish_craving; clarify=which_dish
+T16-001	T16	Хочу что-то проверенное, без экспериментов	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=more_familiar; goal=trust
+T16-002	T16	Подбери новое место, но похожее на мои удачные	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=more_new; goal=explore_safe
+T16-003	T16	Сегодня лучше знакомое место, где обычно не промахиваюсь	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=familiar_only_if_fit; goal=trust
+T16-004	T16	Хочу открыть что-то новое рядом	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=prefer_new; goal=explore
+T16-005	T16	Подбери 2 надёжных и 1 новое место	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=balanced_default; goal=balanced
+T16-006	T16	Ищу новое место, но без низкой уверенности	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=prefer_new; goal=explore_safe
+T16-007	T16	Сегодня не хочу новое, нужен безопасный привычный выбор	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=strong_familiar; goal=trust
+T16-008	T16	Подбери что-то, где хотя бы один вариант будет новым	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=at_least_one_new; goal=balanced
+T16-009	T16	Хочу исследовать, но не уходить в случайность	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=prefer_new; goal=explore_safe
+T16-010	T16	Ищу проверенное место рядом с офисом	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; fam=strong_familiar; goal=trust
+T16-011	T16	Подбери новую кофейню, но под мои привычки	loc=current; eta<=12; b=null; mode=any; occ=meal; party=1; fam=prefer_new; goal=explore_safe
+T16-012	T16	Сегодня только любимое или очень похожее	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=familiar_or_nearby_clone; goal=trust
+T16-013	T16	Ищу вариант без сильного familiar bias, хочу свежий выбор	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=downweight_familiar; goal=explore
+T16-014	T16	Подбери место, где шанс промаха минимален	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=familiar_pref; goal=trust
+T16-015	T16	Хочу одно проверенное и одно новое для сравнения	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=balanced; goal=compare
+T16-016	T16	Ищу новый вариант на ужин, но с понятным fit	loc=current; eta<=15; b=null; mode=any; occ=dinner; party=1; fam=prefer_new; goal=explore_safe
+T16-017	T16	Подбери привычный lunch без сюрпризов	loc=office; eta<=12; b=null; mode=any; occ=lunch; party=1; fam=strong_familiar; goal=trust
+T16-018	T16	Сегодня хочется discovery, но не low confidence	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=prefer_new; goal=explore_safe
+T16-019	T16	Не хочу идти туда, где уже был на этой неделе	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=avoid_recent_repeat; goal=explore
+T16-020	T16	Подбери новые места, похожие на мои любимые	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=prefer_new_similar; goal=explore_safe
+T16-021	T16	Ищу максимально надёжный familiar вариант	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=strong_familiar; goal=trust
+T16-022	T16	Хочу новое место, но не дороже моих обычных	loc=current; eta<=15; b=usual_band; mode=any; occ=meal; party=1; fam=prefer_new; goal=explore_safe
+T16-023	T16	Подбери без bias к знакомому, если новый реально лучше	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=quality_over_familiar; goal=balanced
+T16-024	T16	Ищу привычный завтрак возле дома	loc=home; eta<=10; b=null; mode=any; occ=breakfast; party=1; fam=strong_familiar; goal=trust
+T16-025	T16	Сегодня хочу попробовать новое, но только если оно реально попадает в запрос	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; fam=prefer_new_if_quality; goal=explore_safe
+T17-001	T17	Нужен завтрак прямо сейчас	loc=current; eta<=10; b=null; mode=any; occ=breakfast_now; party=1; goal=time_of_day
+T17-002	T17	Подбери ранний кофе и что-то к нему	loc=current; eta<=10; b<=700; mode=any; occ=coffee_breakfast; party=1; goal=time_of_day
+T17-003	T17	Ищу поздний ужин после 22:00	loc=current; eta<=15; b=null; mode=any; occ=late_dinner; party=1; goal=time_of_day
+T17-004	T17	Нужен brunch на выходных	loc=current; eta<=20; b=null; mode=dine-in; occ=brunch; party=1; goal=time_of_day
+T17-005	T17	Подбери место для раннего завтрака перед работой	loc=route_to_work; eta<=10; b<=800; mode=any; occ=early_breakfast; party=1; goal=time_of_day
+T17-006	T17	Ищу кофе и лёгкий перекус днём	loc=current; eta<=10; b<=900; mode=any; occ=coffee_snack; party=1; goal=time_of_day
+T17-007	T17	Нужен обед прямо в пик	loc=office; eta<=12; b=null; mode=any; occ=lunch_peak; party=1; goal=time_of_day
+T17-008	T17	Подбери поздний кофе после встречи	loc=current; eta<=10; b<=700; mode=any; occ=coffee_evening; party=1; goal=time_of_day
+T17-009	T17	Ищу нормальный завтрак после 11 утра	loc=current; eta<=10; b<=1000; mode=any; occ=late_breakfast; party=1; goal=time_of_day
+T17-010	T17	Нужен лёгкий ужин около 21:00	loc=current; eta<=15; b=null; mode=any; occ=late_dinner; party=1; goal=time_of_day+light
+T17-011	T17	Подбери место для кофе и десерта вечером	loc=current; eta<=10; b<=1000; mode=any; occ=coffee_dessert_evening; party=1; goal=time_of_day
+T17-012	T17	Ищу быстрый завтрак возле метро	loc=metro_anchor; eta<=7; b<=700; mode=any; occ=breakfast; party=1; goal=time_of_day
+T17-013	T17	Нужен lunch-вариант на рабочий день	loc=office; eta<=12; b<=1200; mode=any; occ=lunch; party=1; goal=time_of_day
+T17-014	T17	Подбери поздний ужин рядом с домом	loc=home; eta<=10; b<=1200; mode=any; occ=late_dinner; party=1; goal=time_of_day
+T17-015	T17	Ищу место, где можно нормально позавтракать в 8 утра	loc=current; eta<=10; b<=900; mode=any; occ=early_breakfast; party=1; goal=time_of_day
+T17-016	T17	Нужен полдник без тяжести	loc=current; eta<=10; b<=800; mode=any; occ=afternoon_snack; party=1; goal=time_of_day+light
+T17-017	T17	Подбери послеобеденный кофе с едой	loc=current; eta<=10; b<=1000; mode=any; occ=coffee_meal; party=1; goal=time_of_day
+T17-018	T17	Ищу поздний перекус без фастфуда	loc=current; eta<=10; b<=1000; mode=any; occ=late_snack; party=1; goal=time_of_day
+T17-019	T17	Нужен brunch на двоих в воскресенье	loc=current; eta<=20; b<=1800 pp; mode=dine-in; occ=brunch; party=2; goal=time_of_day
+T17-020	T17	Подбери завтрак с собой по пути на работу	loc=route_to_work; eta<=7; b<=700; mode=takeaway; occ=breakfast; party=1; goal=time_of_day
+T17-021	T17	Ищу место для кофе и тихой паузы утром	loc=current; eta<=10; b<=800; mode=dine-in; occ=morning_coffee; party=1; goal=time_of_day
+T17-022	T17	Нужен ужин прямо сейчас, уже поздно	loc=current; eta<=15; b<=1200; mode=any; occ=late_dinner_now; party=1; goal=time_of_day
+T17-023	T17	Подбери вариант на ранний ужин до тренировки	loc=current; eta<=12; b<=1000; mode=any; occ=early_dinner; party=1; goal=time_of_day
+T17-024	T17	Ищу завтрак у дома на выходных	loc=home; eta<=10; b<=900; mode=any; occ=weekend_breakfast; party=1; goal=time_of_day
+T17-025	T17	Нужен late-night вариант с понятным меню	loc=current; eta<=15; b<=1200; mode=any; occ=late_night; party=1; goal=time_of_day
+T18-001	T18	После тренировки хочу восстановиться без тяжести	loc=current; eta<=15; b=null; mode=any; occ=post_workout; party=1; goal=recovery
+T18-002	T18	Подбери еду после пробежки: белок и не слишком жирно	loc=current; eta<=15; b=null; mode=any; occ=post_run; party=1; goal=recovery+protein
+T18-003	T18	Ищу щадящий вариант после плохого самочувствия	loc=current; eta<=15; b=null; mode=any; occ=recovery; party=1; goal=comfort; clarify=avoid_medical_claim
+T18-004	T18	Нужен обед, после которого можно спокойно ехать дальше	loc=current; eta<=15; b=null; mode=any; occ=travel_recovery; party=1; goal=comfort
+T18-005	T18	Подбери еду после зала, но без молочки	loc=current; eta<=15; b=null; mode=any; occ=post_workout; party=1; goal=recovery+protein; soft=no_dairy
+T18-006	T18	Ищу вариант после бессонной ночи, что-то нейтральное	loc=current; eta<=15; b=null; mode=any; occ=recovery; party=1; goal=comfort_light
+T18-007	T18	Нужен ужин после перелёта, без перегруза	loc=hotel_anchor; eta<=10; b=null; mode=any; occ=recovery; party=1; goal=comfort_light
+T18-008	T18	Подбери еду после болезни: просто и щадяще	loc=current; eta<=15; b=null; mode=any; occ=recovery; party=1; goal=comfort; clarify=avoid_medical_claim
+T18-009	T18	Ищу что-то тёплое и спокойное по вкусу после стресса	loc=current; eta<=15; b=null; mode=any; occ=recovery; party=1; goal=comfort
+T18-010	T18	Нужен восстановительный ужин с белком и без тяжести	loc=current; eta<=15; b=null; mode=any; occ=post_workout; party=1; goal=recovery+protein+light
+T18-011	T18	Подбери lunch после утренней тренировки	loc=office; eta<=12; b<=1200; mode=any; occ=post_workout_lunch; party=1; goal=recovery
+T18-012	T18	Ищу щадящий вариант перед долгой дорогой	loc=current; eta<=15; b<=1000; mode=any; occ=pre_trip; party=1; goal=comfort_light
+T18-013	T18	Нужен комфортный вариант, не острый и не тяжёлый	loc=current; eta<=15; b=null; mode=any; occ=recovery; party=1; goal=comfort_light
+T18-014	T18	Подбери что-то тёплое после прогулки на холоде	loc=current; eta<=15; b<=1000; mode=any; occ=recovery; party=1; goal=comfort_warm
+T18-015	T18	Ищу после тренировочный завтрак с белком	loc=current; eta<=10; b<=900; mode=any; occ=post_workout_breakfast; party=1; goal=recovery+protein
+T18-016	T18	Нужен вариант после кардио без резких вкусов	loc=current; eta<=15; b=null; mode=any; occ=post_cardio; party=1; goal=comfort_light
+T18-017	T18	Подбери ужин после насыщенного дня, чтобы просто ок было	loc=current; eta<=15; b<=1200; mode=any; occ=recovery; party=1; goal=comfort
+T18-018	T18	Ищу вариант после зала на вынос	loc=current; eta<=12; b<=1200; mode=takeaway; occ=post_workout; party=1; goal=recovery+protein
+T18-019	T18	Нужен поздний восстановительный ужин без сладкого	loc=current; eta<=15; b<=1200; mode=any; occ=late_dinner; party=1; goal=recovery+low_sugar
+T18-020	T18	Подбери еду после рабочего выгорания: тихо и без перегруза	loc=current; eta<=15; b<=1200; mode=dine-in; occ=recovery; party=1; goal=comfort_light+quiet
+T18-021	T18	Ищу лёгкий суп после тренировки	loc=current; eta<=15; b<=900; mode=any; occ=post_workout; party=1; goal=recovery+taste=soup
+T18-022	T18	Нужен warm comfort food, но без фастфуда	loc=current; eta<=15; b<=1200; mode=any; occ=recovery; party=1; goal=comfort_warm
+T18-023	T18	Подбери еду после массажа, что-то лёгкое	loc=current; eta<=15; b<=1000; mode=any; occ=recovery; party=1; goal=comfort_light
+T18-024	T18	Ищу вариант после бассейна: белок и нормальная сытость	loc=gym_anchor; eta<=10; b<=1200; mode=any; occ=post_swim; party=1; goal=recovery+protein
+T18-025	T18	Нужен щадящий вариант, если данных мало — лучше предупреди	loc=current; eta<=15; b=null; mode=any; occ=recovery; party=1; goal=comfort; clarify=avoid_medical_claim
+T19-001	T19	Нужен тихий обед до 900 ₽ рядом с офисом, без молочки и за 35 минут	loc=office; eta<=35 total; b<=900; mode=dine-in; occ=meeting_lite; party=1; soft=no_dairy; goal=compound
+T19-002	T19	Подбери белковый ужин до 1000 ₽ рядом с домом и без тяжести	loc=home; eta<=12; b<=1000; mode=any; occ=dinner; party=1; goal=protein+light
+T19-003	T19	Ищу быстрый завтрак по пути на работу, без глютена и до 700 ₽	loc=route_to_work; eta<=10; b<=700; mode=takeaway_or_fast; occ=breakfast; party=1; hard=gluten; goal=compound_safe
+T19-004	T19	Нужен семейный ужин рядом, детям простое, мне без молочки, жене тихо	loc=home; eta<=12; b<=1500 adult; mode=dine-in; occ=family_dinner; party=3; goal=compound_compromise
+T19-005	T19	Подбери новое место для встречи: тихо, до 1500 ₽, без острого	loc=current; eta<=15; b<=1500 pp; mode=dine-in; occ=business_meeting; party=2; soft=low_spice; fam=prefer_new; goal=compound
+T19-006	T19	Ищу ужин на двоих: мне low sugar, партнёру паста, бюджет 2000 ₽ на человека	loc=current; eta<=20; b<=2000 pp; mode=dine-in; occ=pair_dinner; party=2; goal=compound_compromise
+T19-007	T19	Нужен lunch возле офиса: быстро, белково, без рыбы и до 950 ₽	loc=office; eta<=12; b<=950; mode=any; occ=lunch; party=1; soft/no=no_fish; goal=protein+fast
+T19-008	T19	Подбери takeout после тренировки: high protein, no dairy, до 1100 ₽	loc=current; eta<=12; b<=1100; mode=takeaway; occ=post_workout; party=1; soft=no_dairy; goal=protein
+T19-009	T19	Ищу тихое место для свидания рядом с домом, не дороже 1800 ₽ на человека	loc=home; eta<=12; b<=1800 pp; mode=dine-in; occ=date; party=2; goal=compound
+T19-010	T19	Нужен безопасный по аллергенам ужин без орехов и без low confidence данных	loc=current; eta<=15; b<=1500; mode=any; occ=dinner; party=1; hard=nut_allergy; goal=safe_mode
+T19-011	T19	Подбери обед: без молочки, до 800 ₽, рядом с метро и без очередей	loc=metro_anchor; eta<=10; b<=800; mode=any; occ=lunch; party=1; soft=no_dairy; goal=compound_fast
+T19-012	T19	Ищу новое место рядом с офисом: белковый lunch, тихо, до 1200 ₽	loc=office; eta<=12; b<=1200; mode=dine-in; occ=lunch; party=1; fam=prefer_new; goal=protein+quiet
+T19-013	T19	Нужен завтрак на двоих: мне low sugar, ей без яиц, рядом с домом	loc=home; eta<=10; b<=1200 pp; mode=any; occ=breakfast; party=2; hard=egg one; goal=compound
+T19-014	T19	Подбери dinner delivery домой: без глютена, до 1300 ₽, не слишком тяжело	loc=home; eta<=45 delivery; b<=1300; mode=delivery; occ=dinner; party=1; hard=gluten; goal=light
+T19-015	T19	Ищу lunch на троих: одному без молочки, одному тихо, всем до 1000 ₽	loc=office; eta<=12; b<=1000 pp; mode=dine-in; occ=team_lunch; party=3; goal=compound_compromise
+T19-016	T19	Нужен late dinner: рядом, low carb, не дороже 900 ₽	loc=current; eta<=12; b<=900; mode=any; occ=late_dinner; party=1; goal=low_carb
+T19-017	T19	Подбери обед рядом с коворкингом: быстро, без грибов, до 850 ₽	loc=coworking; eta<=10; b<=850; mode=any; occ=lunch; party=1; soft=no_mushrooms; goal=compound_fast
+T19-018	T19	Ищу тихий семейный brunch: детям просто, взрослым не тяжело, бюджет средний	loc=current; eta<=20; b=mid; mode=dine-in; occ=family_brunch; party=4; goal=compound_compromise
+T19-019	T19	Нужен ужин для встречи: без рыбы, без громкой музыки, до 1700 ₽	loc=current; eta<=15; b<=1700 pp; mode=dine-in; occ=business_dinner; party=2; soft=no_fish; goal=compound
+T19-020	T19	Подбери breakfast takeaway: high protein, no sugar drinks, до 700 ₽	loc=route_to_work; eta<=7; b<=700; mode=takeaway; occ=breakfast; party=1; goal=protein+low_sugar
+T19-021	T19	Ищу новый вариант у дома: без молочки, лёгкий ужин, до 1000 ₽	loc=home; eta<=10; b<=1000; mode=any; occ=dinner; party=1; soft=no_dairy; fam=prefer_new; goal=light
+T19-022	T19	Нужен safe mode вариант для ребёнка: без яйца, рядом и быстро	loc=current; eta<=10; b=null; mode=dine-in; occ=family_meal; party=1+child; hard=egg; goal=safe_fast
+T19-023	T19	Подбери dinner на двоих: мне белковый, ей романтичная атмосфера, бюджет 2000 ₽	loc=current; eta<=20; b<=2000 pp; mode=dine-in; occ=date_dinner; party=2; goal=compound_compromise
+T19-024	T19	Ищу lunch delivery в офис: low sugar, до 950 ₽, без рыбы	loc=office; eta<=45 delivery; b<=950; mode=delivery; occ=lunch; party=1; soft=no_fish; goal=low_sugar
+T19-025	T19	Нужен самый надёжный вариант: тихо, без молочки, до 1200 ₽, рядом с офисом	loc=office; eta<=12; b<=1200; mode=dine-in; occ=meeting_light; party=1; soft=no_dairy; fam=trust; goal=compound
+T20-001	T20	Хочу что-нибудь нормальное	loc=current?; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:goal+budget+location
+T20-002	T20	Подбери вкусно и полезно, но быстро и атмосферно	loc=current?; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:priority_tradeoff
+T20-003	T20	Нужен безопасный вариант, но можно и что-то интересное	loc=current?; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:safety_vs_explore
+T20-004	T20	Хочу без молочки, это аллергия... наверное	loc=current?; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:hard_or_soft
+T20-005	T20	Нужно рядом, но готов и проехать, если прям сильно стоит того	loc=current?; eta=contradictory; b=null; mode=null; occ=meal; party=1; clarify=user:travel_tolerance
+T20-006	T20	Подбери ужин, бюджет не важен, но недорого	loc=current?; eta=null; b=contradictory; mode=null; occ=dinner; party=1; clarify=user:budget_priority
+T20-007	T20	Хочу новое, но только привычное	loc=current?; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:familiar_vs_new
+T20-008	T20	Нужно что-то лёгкое и сытное и вообще чтобы не промахнуться	loc=current?; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:light_vs_satiety
+T20-009	T20	Подбери рядом	loc=current; eta<=?; b=null; mode=null; occ=meal; party=1; clarify=user:what_goal
+T20-010	T20	Хочу поесть как обычно, но чтобы не как обычно	loc=current; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:explore_degree
+T20-011	T20	Нужен вариант для встречи или может просто быстро поесть	loc=current; eta=null; b=null; mode=null; occ=ambiguous; party=1?2?; clarify=user:occasion
+T20-012	T20	Подбери завтрак или ужин, ещё не решил	loc=current; eta=null; b=null; mode=null; occ=contradictory_time; party=1; clarify=user:time_of_day
+T20-013	T20	Хочу без сахара, но десерт можно	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; clarify=user:strictness
+T20-014	T20	Нужно недорого, но на свидание и красиво	loc=current; eta<=20; b=unclear; mode=dine-in; occ=date; party=2; clarify=user:budget_floor
+T20-015	T20	Подбери что-то для ребёнка, но ребёнка с нами не будет	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1?; clarify=user:actual_party
+T20-016	T20	Нужен белковый вариант, но мясо, рыбу и яйца не хочу	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; clarify=user:allowed_protein_sources
+T20-017	T20	Хочу без глютена, если это не сложно	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; clarify=user:hard_or_soft
+T20-018	T20	Подбери что-то рядом с офисом или домом, где лучше	loc=office_or_home; eta=null; b=null; mode=any; occ=meal; party=1; clarify=user:anchor
+T20-019	T20	Нужно тихо, но чтобы было живо	loc=current; eta<=15; b=null; mode=dine-in; occ=meeting/date?; party=2?; clarify=user:noise_tolerance
+T20-020	T20	Хочу полезно, но можно и пасту, если она нормальная	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; clarify=user:health_vs_craving
+T20-021	T20	Ищу ужин до 1000 ₽ на двоих или на одного, как получится	loc=current; eta<=15; b<=1000 ambiguous total; mode=any; occ=dinner; party=?; clarify=user:budget_scope
+T20-022	T20	Нужен safe mode, но без того чтобы выбор сильно сужался	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; clarify=product:strictness_policy; user:risk_tolerance
+T20-023	T20	Подбери место, где точно понравится	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; clarify=user:criteria; forbid=fake_certainty
+T20-024	T20	Хочу быстро, но не хочу никакие быстрые места	loc=current; eta<=15; b=null; mode=any; occ=meal; party=1; clarify=user:what_fast_means
+T20-025	T20	Сделай идеально под меня	loc=current?; eta=null; b=null; mode=null; occ=meal; party=1; clarify=user:missing_all_core_fields

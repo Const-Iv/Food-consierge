@@ -30,7 +30,7 @@ async def test_parser_rule_based_no_ai(db_setup):
         mock_ai.assert_not_called()
         assert req.parser_level_used in ("structured", "rule_based")
         assert req.budget_limit_rub == 800
-        assert "dairy" in req.soft_exclusions
+        assert "no_dairy" in req.soft_exclusions
 
 
 @pytest.mark.asyncio
@@ -38,8 +38,8 @@ async def test_soft_restriction_never_becomes_hard(db_setup):
     """'без молочки' must stay as soft_exclusion, never hard_allergen."""
     from bot.services.request_parser import parse_request
     req = await parse_request(query_text="без молочки", lat=56.8, lon=60.6)
-    assert "dairy" not in req.hard_allergens
-    assert "dairy" in req.soft_exclusions
+    assert "no_dairy" not in req.hard_allergens
+    assert "no_dairy" in req.soft_exclusions
 
 
 @pytest.mark.asyncio
@@ -47,8 +47,8 @@ async def test_hard_allergen_from_text(db_setup):
     """'аллергия на орехи' must go to hard_allergens."""
     from bot.services.request_parser import parse_request
     req = await parse_request(query_text="аллергия на орехи", lat=56.8, lon=60.6)
-    assert "nuts" in req.hard_allergens
-    assert "nuts" not in req.soft_exclusions
+    assert "no_nuts" in req.hard_allergens
+    assert "no_nuts" not in req.soft_exclusions
 
 
 @pytest.mark.asyncio
