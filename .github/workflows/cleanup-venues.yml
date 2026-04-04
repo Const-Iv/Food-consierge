@@ -13,16 +13,16 @@ jobs:
           host: 141.105.69.250
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          command_timeout: 2m
+          command_timeout: 3m
           script: |
-            echo "=== Find DB ==="
-            find /root /opt /var -name "food_concierge.db" -type f 2>/dev/null
-            echo "=== Processes ==="
-            ps aux | grep -i "food\|uvicorn\|gunicorn" | grep -v grep | head -5
-            echo "=== Docker ==="
-            docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -i food || echo "no docker food"
-            echo "=== DB sizes ==="
-            for f in $(find /root /opt /var -name "food_concierge.db" -type f 2>/dev/null); do echo "$f: $(wc -c < $f) bytes, $(sqlite3 $f 'SELECT COUNT(*) FROM venues WHERE is_active=1') active"; done
+            echo "=== Check known DB paths ==="
+            ls -la /root/food-concierge/food_concierge.db 2>/dev/null || echo "not at /root/food-concierge/"
+            ls -la /root/food_concierge.db 2>/dev/null || echo "not at /root/"
+            echo "=== ENV ==="
+            grep DB_PATH /root/food-concierge/.env 2>/dev/null || echo "no .env"
+            cat /root/food-concierge/docker-compose.yml 2>/dev/null | grep -A2 -i volume || echo "no docker-compose"
+            echo "=== Process ==="
+            ps aux | grep -i "food\|uvicorn" | grep -v grep | head -3
             cd /root/food-concierge
             python3 -c "
             import math, sqlite3
