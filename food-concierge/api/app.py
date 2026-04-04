@@ -149,6 +149,12 @@ async def get_venue(venue_id: int):
     except Exception:
         tags = []
 
+    # Working hours
+    from api.hours import fetch_venue_hours, format_working_hours, compute_is_open_now
+    hours_rows = await fetch_venue_hours(venue_id)
+    working_hours = format_working_hours(hours_rows) if hours_rows else None
+    is_open_now = compute_is_open_now(hours_rows)
+
     return {
         "id": venue["id"],
         "name": venue.get("name", ""),
@@ -165,6 +171,8 @@ async def get_venue(venue_id: int):
         "url_2gis": venue.get("url_2gis"),
         "url_yandex": venue.get("url_yandex"),
         "tags": tags,
+        "working_hours": working_hours,
+        "is_open_now": is_open_now,
         "dishes": [
             {
                 "name": d.get("name", ""),

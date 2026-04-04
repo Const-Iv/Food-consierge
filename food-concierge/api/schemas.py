@@ -39,6 +39,11 @@ class MenuOptionOut(BaseModel):
     total_price: float | None = None
 
 
+class WorkingHoursDay(BaseModel):
+    day: str
+    hours: str
+
+
 class DeliverySourceOut(BaseModel):
     type: str        # "own", "chibbis", "yandex_eda"
     url: str | None = None
@@ -71,6 +76,7 @@ class VenueCardOut(BaseModel):
     url_yandex: str | None = None
     maps_url: str | None = None
     photo: str | None = None
+    is_open_now: bool | None = None
     service_formats: list[str] = []          # ["dine_in", "takeaway", "delivery"]
     delivery_sources: list[DeliverySourceOut] = []  # detailed delivery options
 
