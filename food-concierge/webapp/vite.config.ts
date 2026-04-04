@@ -8,6 +8,10 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:8000',
+      '/tdc/api': {
+        target: 'http://localhost:8000',
+        rewrite: (path: string) => path.replace(/^\/tdc/, ''),
+      },
     },
   },
 })

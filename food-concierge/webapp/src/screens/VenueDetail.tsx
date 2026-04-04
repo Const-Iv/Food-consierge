@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getVenue, getVenueEvents, trackEvent, type VenueEvent } from '../api/client'
+import { useEffect, useState, useRef } from 'react'
+import { getVenue, getVenueEvents, getSubscriptions, subscribeVenue, unsubscribeVenue, submitVisitSurvey, trackEvent, type VenueEvent, type DeliverySource } from '../api/client'
 
 interface MenuItem {
   name: string
@@ -33,6 +33,8 @@ interface VenueCard {
   url_yandex: string | null
   maps_url: string | null
   photo: string | null
+  service_formats?: string[]
+  delivery_sources?: DeliverySource[]
 }
 
 interface Dish {
@@ -75,6 +77,11 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const [venue, setVenue] = useState<VenueData | null>(null)
   const [loading, setLoading] = useState(true)
   const [venueEvents, setVenueEvents] = useState<VenueEvent[]>([])
+  const [subscribed, setSubscribed] = useState(false)
+  const deliverySectionRef = useRef<HTMLDivElement>(null)
+  const [showSurvey, setShowSurvey] = useState(false)
+  const [surveyRating, setSurveyRating] = useState<number | null>(null)
+  const [surveyDone, setSurveyDone] = useState(false)
 
   useEffect(() => {
     getVenue(venueId)
@@ -82,7 +89,27 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
       .catch(() => setVenue(null))
       .finally(() => setLoading(false))
     getVenueEvents(venueId).then(setVenueEvents).catch(() => {})
+    getSubscriptions().then(ids => setSubscribed(ids.includes(venueId))).catch(() => {})
   }, [venueId])
+
+  const handleSubscribe = async () => {
+    if (subscribed) {
+      await unsubscribeVenue(venueId)
+      setSubscribed(false)
+      trackEvent('venue_unsubscribed', { venue_id: venueId })
+    } else {
+      await subscribeVenue(venueId)
+      setSubscribed(true)
+      trackEvent('venue_subscribed', { venue_id: venueId })
+    }
+  }
+
+  const handleSurveySubmit = async (visited: boolean) => {
+    await submitVisitSurvey({ venue_id: venueId, venue_name: name, visited, rating: surveyRating })
+    setSurveyDone(true)
+    trackEvent('visit_survey_submitted', { venue_id: venueId, visited, rating: surveyRating })
+    setTimeout(() => setShowSurvey(false), 1500)
+  }
 
   const name = card?.name || venue?.name || ''
   const phone = card?.phone || venue?.phone || null
@@ -100,6 +127,9 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const score = scoreRaw ? Math.round(scoreRaw * 100) : null
   const rating2gis = card?.rating_2gis || null
   const photo = card?.photo || null
+  const serviceFormats = card?.service_formats || []
+  const deliverySources = card?.delivery_sources || []
+  const hasDelivery = serviceFormats.includes('delivery') && deliverySources.length > 0
 
   if (loading && !card) {
     return (
@@ -120,16 +150,23 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
         <span className="font-['Manrope'] text-lg font-bold text-white truncate mx-4">{name}</span>
-        {onOpenFeedback ? (
+        <div className="flex items-center gap-2">
           <button
-            onClick={() => onOpenFeedback(name)}
-            className="text-[#ababab] hover:text-[#cefc20] transition-colors active:scale-95"
+            onClick={handleSubscribe}
+            className={`transition-colors active:scale-95 ${subscribed ? 'text-[#cefc20]' : 'text-[#ababab] hover:text-[#cefc20]'}`}
+            title={subscribed ? 'Отписаться от уведомлений' : 'Подписаться на события'}
           >
-            <span className="material-symbols-outlined">rate_review</span>
+            <span className="material-symbols-outlined ms-fill">{subscribed ? 'notifications' : 'notifications_none'}</span>
           </button>
-        ) : (
-          <div className="w-8" />
-        )}
+          {onOpenFeedback && (
+            <button
+              onClick={() => onOpenFeedback(name)}
+              className="text-[#ababab] hover:text-[#cefc20] transition-colors active:scale-95"
+            >
+              <span className="material-symbols-outlined">rate_review</span>
+            </button>
+          )}
+        </div>
       </header>
 
       <main className="pt-16">
@@ -205,6 +242,65 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
           </div>
         </section>
 
+        {/* Service formats & delivery sources */}
+        {serviceFormats.length > 0 && (
+          <section className="px-5 mt-7" ref={deliverySectionRef}>
+            <h2 className="font-['Manrope'] text-xs font-bold uppercase tracking-widest text-[#ababab] mb-3">Способы получения</h2>
+            <div className="flex gap-2 mb-3">
+              {serviceFormats.includes('dine_in') && (
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#cefc20]/10 border-[#cefc20]/40 text-[#cefc20]">
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>restaurant</span>
+                  <span className="font-['Inter'] text-xs font-medium">В зале</span>
+                </div>
+              )}
+              {serviceFormats.includes('takeaway') && (
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#cefc20]/10 border-[#cefc20]/40 text-[#cefc20]">
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>takeout_dining</span>
+                  <span className="font-['Inter'] text-xs font-medium">С собой</span>
+                </div>
+              )}
+              {serviceFormats.includes('delivery') && (
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#cefc20]/10 border-[#cefc20]/40 text-[#cefc20]">
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delivery_dining</span>
+                  <span className="font-['Inter'] text-xs font-medium">Доставка</span>
+                </div>
+              )}
+            </div>
+            {hasDelivery && (
+              <div className="space-y-2">
+                {deliverySources.map((src, i) => {
+                  const iconMap: Record<string, string> = { own: 'storefront', chibbis: 'local_shipping', yandex_eda: 'moped' }
+                  const labelMap: Record<string, string> = { own: 'Свой сайт', chibbis: 'Chibbis', yandex_eda: 'Яндекс Еда' }
+                  return (
+                    <a
+                      key={i}
+                      href={src.url || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (!src.url) e.preventDefault()
+                        trackEvent('delivery_source_clicked', { venue_id: venueId, source_type: src.type })
+                      }}
+                      className="flex items-center gap-3 bg-[#1a1a1a] rounded-lg p-3 border border-transparent hover:border-[#cefc20]/20 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[#cefc20] shrink-0" style={{ fontSize: 20 }}>
+                        {iconMap[src.type] || 'local_shipping'}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white">{labelMap[src.type] || src.type}</p>
+                        {src.note && <p className="text-xs text-[#ababab] mt-0.5">{src.note}</p>}
+                      </div>
+                      {src.url && (
+                        <span className="material-symbols-outlined text-[#ababab] shrink-0" style={{ fontSize: 18 }}>arrow_forward</span>
+                      )}
+                    </a>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Why Chosen */}
         {fitBullets.length > 0 && (
           <section className="px-5 mt-7">
@@ -256,7 +352,14 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                       ))}
                     </div>
                   </div>
-                  <button className="mt-3 w-full py-2 bg-[#cefc20] text-[#506500] rounded-lg text-xs font-bold uppercase tracking-widest active:scale-95 transition-transform">
+                  <button
+                    className="mt-3 w-full py-2 bg-[#cefc20] text-[#506500] rounded-lg text-xs font-bold uppercase tracking-widest active:scale-95 transition-transform"
+                    onClick={() => {
+                      trackEvent('menu_option_selected', { venue_id: venueId, role: opt.role, total_price: opt.total_price })
+                      const url = ctaUrl || mapsUrl
+                      if (url) window.open(url, '_blank', 'noopener,noreferrer')
+                    }}
+                  >
                     Выбрать
                   </button>
                 </div>
@@ -316,7 +419,65 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             <DishList dishes={venue.dishes} />
           </section>
         )}
+
+        {/* "I visited" trigger */}
+        <div className="px-5 mt-8 mb-2 flex justify-center">
+          <button
+            onClick={() => { setSurveyDone(false); setSurveyRating(null); setShowSurvey(true) }}
+            className="flex items-center gap-1.5 text-xs text-[#ababab] hover:text-[#cefc20] transition-colors"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>check_circle</span>
+            Я здесь побывал
+          </button>
+        </div>
       </main>
+
+      {/* Visit survey modal */}
+      {showSurvey && (
+        <div className="fixed inset-0 z-50 flex items-end" onClick={() => setShowSurvey(false)}>
+          <div
+            className="w-full bg-[#131313] rounded-t-2xl p-6 pb-10 border-t border-white/10"
+            onClick={e => e.stopPropagation()}
+          >
+            {surveyDone ? (
+              <div className="flex flex-col items-center gap-3 py-4">
+                <span className="material-symbols-outlined text-[#cefc20] ms-fill" style={{ fontSize: 48 }}>check_circle</span>
+                <p className="text-white font-semibold">Спасибо!</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-white font-['Manrope'] font-bold text-lg mb-1">Вы посетили?</p>
+                <p className="text-[#ababab] text-sm mb-5">{name}</p>
+                <div className="flex justify-center gap-2 mb-6">
+                  {[1, 2, 3, 4, 5].map(n => (
+                    <button
+                      key={n}
+                      onClick={() => setSurveyRating(surveyRating === n ? null : n)}
+                      className={`text-3xl transition-transform active:scale-90 ${surveyRating && surveyRating >= n ? 'opacity-100' : 'opacity-30'}`}
+                    >
+                      ⭐
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => handleSurveySubmit(true)}
+                    className="flex-1 bg-[#cefc20] text-[#506500] py-3.5 rounded-full font-bold text-sm active:scale-95 transition-transform"
+                  >
+                    Да, был
+                  </button>
+                  <button
+                    onClick={() => handleSurveySubmit(false)}
+                    className="flex-1 bg-[#201f1f] border border-[#262626] text-[#ababab] py-3.5 rounded-full font-bold text-sm active:scale-95 transition-transform"
+                  >
+                    Не дошёл
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Fixed bottom actions */}
       <div className="fixed bottom-0 left-0 w-full z-40">
@@ -357,6 +518,22 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
               <span className="material-symbols-outlined">call</span>
               Позвонить
             </a>
+          )}
+          {hasDelivery && (
+            <button
+              onClick={() => {
+                trackEvent('order_cta_clicked', { venue_id: venueId })
+                if (deliverySources.length === 1 && deliverySources[0].url) {
+                  window.open(deliverySources[0].url, '_blank')
+                } else {
+                  deliverySectionRef.current?.scrollIntoView({ behavior: 'smooth' })
+                }
+              }}
+              className="flex-1 bg-[#201f1f] border border-[#262626] text-[#ababab] py-4 rounded-full flex items-center justify-center gap-2 font-bold tracking-wide active:scale-95 transition-transform"
+            >
+              <span className="material-symbols-outlined">shopping_bag</span>
+              Заказать
+            </button>
           )}
         </div>
         <div className="h-8 bg-[#0e0e0e]" />

@@ -21,11 +21,86 @@ from bot.services.menu_options import generate_menu_options
 from bot.services.scenario import get_scenario_weights
 from bot.services.venue_filter import detect_dog_request
 from api.schemas import (
-    VenueCardOut, MenuOptionOut, MenuOptionItemOut, MatchedDishOut, RecommendResponse,
+    VenueCardOut, DeliverySourceOut, MenuOptionOut, MenuOptionItemOut,
+    MatchedDishOut, RecommendResponse,
 )
 import config
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_venue_tags(venue: dict) -> dict:
+    """Parse tags_json from venue dict into a dict. Returns {} on failure."""
+    raw = venue.get("tags_json") or venue.get("tags") or "{}"
+    if isinstance(raw, dict):
+        return raw
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except (json.JSONDecodeError, TypeError):
+        return {}
+
+
+def _build_service_formats(tags: dict, venue: dict) -> list[str]:
+    """Build list of supported service formats from tags_json."""
+    formats = []
+    if tags.get("dine_in") is not False and venue.get("venue_type") != "delivery":
+        formats.append("dine_in")
+    if tags.get("takeaway") is True:
+        formats.append("takeaway")
+    has_delivery = (
+        tags.get("delivery") is True
+        or bool(tags.get("chibbis_url"))
+        or bool(tags.get("yandex_eda_url"))
+        or bool(tags.get("delivery_sources"))
+    )
+    if has_delivery:
+        formats.append("delivery")
+    return formats
+
+
+def _build_delivery_sources(tags: dict) -> list[DeliverySourceOut]:
+    """Build delivery source list from tags_json."""
+    sources: list[DeliverySourceOut] = []
+
+    # Explicit delivery_sources array in tags
+    raw_sources = tags.get("delivery_sources")
+    if isinstance(raw_sources, list):
+        for src in raw_sources:
+            if isinstance(src, dict):
+                sources.append(DeliverySourceOut(
+                    type=src.get("type", "unknown"),
+                    url=src.get("url"),
+                    note=src.get("note"),
+                ))
+        return sources
+
+    # Fallback: build from individual URL fields
+    chibbis_url = tags.get("chibbis_url")
+    if chibbis_url:
+        sources.append(DeliverySourceOut(
+            type="chibbis",
+            url=chibbis_url,
+            note="~+20% к ценам ресторана",
+        ))
+
+    yandex_eda_url = tags.get("yandex_eda_url")
+    if yandex_eda_url:
+        sources.append(DeliverySourceOut(
+            type="yandex_eda",
+            url=yandex_eda_url,
+            note="~+20% к ценам ресторана",
+        ))
+
+    # Own delivery (no aggregator)
+    if tags.get("delivery") is True and not sources:
+        sources.append(DeliverySourceOut(
+            type="own",
+            url=None,
+            note="Собственная доставка",
+        ))
+
+    return sources
 
 
 def _first_photo(menu_photos_json: str | None) -> str | None:
@@ -140,6 +215,8 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
         url_yandex=card.url_yandex or venue.get("url_yandex"),
         maps_url=card.maps_url or venue.get("maps_url"),
         photo=venue.get("cover_photo_url") or _first_photo(venue.get("menu_photos_json")),
+        service_formats=_build_service_formats(_parse_venue_tags(venue), venue),
+        delivery_sources=_build_delivery_sources(_parse_venue_tags(venue)),
     )
 
 
@@ -167,6 +244,7 @@ async def run_recommendation(
     lon: float,
     user: dict | None = None,
     budget_max: int | None = None,
+    service_format: str | None = None,
 ) -> RecommendResponse:
     """Execute the full recommendation pipeline and return structured response."""
     start = time.time()
@@ -213,8 +291,14 @@ async def run_recommendation(
         context_flags["time_budget_minutes"] = parsed_req.time_budget_min
     if parsed_req.occasion_type:
         context_flags["occasion_type"] = parsed_req.occasion_type
-    if parsed_req.service_mode:
-        context_flags["service_mode"] = parsed_req.service_mode
+    # Resolve service_mode: explicit format > user service_pref > parsed from text
+    resolved_service_mode = (
+        service_format
+        or user.get("service_pref")
+        or parsed_req.service_mode
+    )
+    if resolved_service_mode:
+        context_flags["service_mode"] = resolved_service_mode
     if parsed_req.goal_type:
         context_flags["goal_type"] = parsed_req.goal_type
 
@@ -257,6 +341,28 @@ async def run_recommendation(
         affinities=affinities,
         weights=scenario_weights,
     )
+
+    # Hard filter by service format (delivery/takeaway/dine_in)
+    if resolved_service_mode:
+        for sv in scored:
+            if sv.rejection_reason is not None:
+                continue
+            tags = _parse_venue_tags(sv.venue)
+            if resolved_service_mode == "delivery":
+                has_delivery = (
+                    tags.get("delivery") is True
+                    or bool(tags.get("chibbis_url"))
+                    or bool(tags.get("yandex_eda_url"))
+                    or bool(tags.get("delivery_sources"))
+                )
+                if not has_delivery:
+                    sv.rejection_reason = "no_delivery"
+            elif resolved_service_mode == "takeaway":
+                if tags.get("takeaway") is False:
+                    sv.rejection_reason = "no_takeaway"
+            elif resolved_service_mode == "dine_in":
+                if tags.get("dine_in") is False or sv.venue.get("venue_type") == "delivery":
+                    sv.rejection_reason = "no_dine_in"
 
     # Split: passed venues vs rejected (with reasons from ranking)
     all_scored = scored  # rank_venues returns all, rejected have rejection_reason set

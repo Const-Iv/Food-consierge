@@ -39,6 +39,12 @@ class MenuOptionOut(BaseModel):
     total_price: float | None = None
 
 
+class DeliverySourceOut(BaseModel):
+    type: str        # "own", "chibbis", "yandex_eda"
+    url: str | None = None
+    note: str | None = None  # "~+20% к ценам ресторана"
+
+
 class VenueCardOut(BaseModel):
     venue_id: int | None = None
     name: str
@@ -64,6 +70,8 @@ class VenueCardOut(BaseModel):
     url_yandex: str | None = None
     maps_url: str | None = None
     photo: str | None = None
+    service_formats: list[str] = []          # ["dine_in", "takeaway", "delivery"]
+    delivery_sources: list[DeliverySourceOut] = []  # detailed delivery options
 
 
 class RecommendResponse(BaseModel):

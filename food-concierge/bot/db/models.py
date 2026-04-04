@@ -260,4 +260,6 @@ MIGRATIONS_SQL = [
     "INSERT OR IGNORE INTO config (key, value) VALUES ('use_ai_explanations', 'false')",
     "INSERT OR IGNORE INTO config (key, value) VALUES ('use_ai_parser', 'true')",
     "INSERT OR IGNORE INTO config (key, value) VALUES ('min_menu_options_required', '2')",
+    # Yandex Eda delivery URL for venues
+    "ALTER TABLE venues ADD COLUMN yandex_eda_url TEXT",
 ]

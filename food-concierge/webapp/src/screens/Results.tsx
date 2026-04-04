@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
-import { trackEvent } from '../api/client'
+import { trackEvent, type DeliverySource } from '../api/client'
 
 interface MenuItem {
   name: string
@@ -36,6 +36,8 @@ interface VenueCard {
   url_yandex: string | null
   maps_url: string | null
   photo: string | null
+  service_formats?: string[]
+  delivery_sources?: DeliverySource[]
 }
 
 interface ResultsProps {
@@ -46,6 +48,8 @@ interface ResultsProps {
   onBack: () => void
   onOpenVenue?: (venueId: number, card?: VenueCard) => void
   onOpenFeedback?: (venueName: string) => void
+  isGuest?: boolean
+  onStartOnboarding?: () => void
 }
 
 function confidenceBadge(level: string | null): { label: string; cls: string } {
@@ -200,6 +204,27 @@ function CardComponent({
           </div>
         )}
 
+        {/* Service format pills */}
+        {card.service_formats && card.service_formats.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {card.service_formats.includes('dine_in') && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#444] font-['Inter'] text-[11px] text-[#ababab]">
+                🍽 В зале
+              </span>
+            )}
+            {card.service_formats.includes('takeaway') && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#444] font-['Inter'] text-[11px] text-[#ababab]">
+                📦 С собой
+              </span>
+            )}
+            {card.service_formats.includes('delivery') && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#444] font-['Inter'] text-[11px] text-[#ababab]">
+                🚗 Доставка
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Price grid */}
         {priceItems.length > 0 && (
           <div>
@@ -313,8 +338,20 @@ export default function Results({
   onBack,
   onOpenVenue,
   onOpenFeedback,
+  isGuest,
+  onStartOnboarding,
 }: ResultsProps) {
   const hasCards = cards && cards.length > 0
+  const [bannerDismissed, setBannerDismissed] = useState(false)
+  const bannerTracked = useRef(false)
+
+  const showBanner = isGuest && !bannerDismissed
+  useEffect(() => {
+    if (showBanner && !bannerTracked.current) {
+      trackEvent('soft_conversion_shown')
+      bannerTracked.current = true
+    }
+  }, [showBanner])
 
   return (
     <div className="min-h-screen bg-[#0e0e0e]">
@@ -374,6 +411,36 @@ export default function Results({
               </div>
             )}
           </>
+        )}
+
+        {/* Soft-conversion banner for guest users */}
+        {showBanner && (
+          <div className="bg-[#262626] rounded-xl p-5 flex flex-col items-center text-center space-y-3">
+            <span className="material-symbols-outlined text-[#cefc20] text-3xl">bookmark_add</span>
+            <h3 className="font-['Manrope'] text-lg font-bold text-white">Сохранить предпочтения?</h3>
+            <p className="text-[#ababab] text-sm leading-relaxed">
+              Рекомендации станут точнее — сервис запомнит ваши ограничения
+            </p>
+            <button
+              onClick={() => {
+                trackEvent('soft_conversion_accepted')
+                onStartOnboarding?.()
+              }}
+              className="w-full h-11 bg-[#cefc20] text-[#0e0e0e] font-['Inter'] font-bold text-sm rounded-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
+            >
+              Настроить профиль
+              <span className="material-symbols-outlined text-lg">arrow_forward</span>
+            </button>
+            <button
+              onClick={() => {
+                trackEvent('soft_conversion_dismissed')
+                setBannerDismissed(true)
+              }}
+              className="text-[#ababab] text-sm hover:text-white transition-colors"
+            >
+              Позже
+            </button>
+          </div>
         )}
 
         {venuesCount < 1 && !hasCards && (

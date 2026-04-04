@@ -83,7 +83,41 @@ async def recommend(req: RecommendRequest):
         lon=req.lon,
         user=user,
         budget_max=req.budget_max,
+        service_format=req.format,
     )
+
+
+# ---------- Venue catalog ----------
+
+@app.get("/api/venues/catalog")
+async def venues_catalog():
+    """Return all active venues with coordinates for map & list."""
+    all_venues = await get_venues_all()
+    results = []
+    for v in all_venues:
+        cuisine_raw = v.get("cuisine", "[]")
+        try:
+            cuisines = json.loads(cuisine_raw) if isinstance(cuisine_raw, str) else cuisine_raw
+        except Exception:
+            cuisines = []
+        if isinstance(cuisines, str):
+            cuisines = [cuisines]
+        results.append({
+            "id": v["id"],
+            "name": v.get("name", ""),
+            "address": v.get("address"),
+            "lat": v.get("lat"),
+            "lon": v.get("lon"),
+            "cuisine": cuisines,
+            "avg_check": v.get("avg_check"),
+            "venue_type": v.get("venue_type"),
+            "rating_2gis": v.get("rating_2gis"),
+            "rating_yandex": v.get("rating_yandex"),
+            "url_2gis": v.get("url_2gis"),
+            "url_yandex": v.get("url_yandex"),
+            "cover_photo_url": v.get("cover_photo_url"),
+        })
+    return results
 
 
 # ---------- Venue details ----------
