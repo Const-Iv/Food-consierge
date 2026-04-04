@@ -478,3 +478,129 @@ async def update_delivery_links(venue_id: int, links_json: str) -> None:
             (links_json, venue_id),
         )
         await db.commit()
+
+
+# ─── Stats query functions ─────────────────────────────────────────────────────
+
+def _period_clause(period: str) -> str:
+    """Return a SQL fragment for filtering by period. Uses :col: placeholder replaced by caller."""
+    if period == "today":
+        return "AND {col} >= date('now')"
+    elif period == "week":
+        return "AND {col} >= date('now', '-7 days')"
+    elif period == "month":
+        return "AND {col} >= date('now', '-30 days')"
+    return ""
+
+
+async def get_venue_stats(venue_id: int, period: str = "week") -> dict:
+    """Return aggregate stats for a venue over the given period."""
+    rr_clause = _period_clause(period).format(col="rr.created_at")
+    ev_clause = _period_clause(period).format(col="event_time")
+    vi_clause = _period_clause(period).format(col="created_at")
+
+    async with aiosqlite.connect(get_db_path()) as db:
+        # Recommendations: how many times venue appeared in recommendation candidates
+        async with db.execute(
+            f"SELECT COUNT(*) FROM recommendation_candidates rc "
+            f"JOIN recommendation_requests rr ON rr.id = rc.request_id "
+            f"WHERE rc.venue_id = ? {rr_clause}",
+            (venue_id,),
+        ) as cur:
+            recommendations = (await cur.fetchone())[0]
+
+        # Views: venue_detail_view events
+        async with db.execute(
+            f"SELECT COUNT(*) FROM events "
+            f"WHERE venue_id = ? AND event_name = 'venue_detail_view' {ev_clause}",
+            (venue_id,),
+        ) as cur:
+            views = (await cur.fetchone())[0]
+
+        # Clicks: link_click events
+        async with db.execute(
+            f"SELECT COUNT(*) FROM events "
+            f"WHERE venue_id = ? AND event_name = 'link_click' {ev_clause}",
+            (venue_id,),
+        ) as cur:
+            clicks = (await cur.fetchone())[0]
+
+        # Visits: confirmed visits from venue_intents
+        async with db.execute(
+            f"SELECT COUNT(*) FROM venue_intents "
+            f"WHERE venue_id = ? AND survey_result = 'visited' {vi_clause}",
+            (venue_id,),
+        ) as cur:
+            visits = (await cur.fetchone())[0]
+
+        # Avg rank among recommendation candidates
+        async with db.execute(
+            f"SELECT AVG(rc.rank) FROM recommendation_candidates rc "
+            f"JOIN recommendation_requests rr ON rr.id = rc.request_id "
+            f"WHERE rc.venue_id = ? {rr_clause}",
+            (venue_id,),
+        ) as cur:
+            avg_rank = (await cur.fetchone())[0]
+
+    return {
+        "recommendations": recommendations,
+        "views": views,
+        "clicks": clicks,
+        "visits": visits,
+        "avg_rank": round(avg_rank, 1) if avg_rank else None,
+    }
+
+
+async def get_venue_stats_daily(venue_id: int, period: str = "week") -> dict:
+    """Return day-by-day counts for recommendations and views."""
+    rr_clause = _period_clause(period).format(col="rr.created_at")
+    ev_clause = _period_clause(period).format(col="event_time")
+
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            f"SELECT date(rr.created_at) as day, COUNT(*) as cnt "
+            f"FROM recommendation_candidates rc "
+            f"JOIN recommendation_requests rr ON rr.id = rc.request_id "
+            f"WHERE rc.venue_id = ? {rr_clause} "
+            f"GROUP BY day ORDER BY day",
+            (venue_id,),
+        ) as cur:
+            recs = [{"day": r[0], "count": r[1]} for r in await cur.fetchall()]
+
+        async with db.execute(
+            f"SELECT date(event_time) as day, COUNT(*) as cnt "
+            f"FROM events "
+            f"WHERE venue_id = ? AND event_name = 'venue_detail_view' {ev_clause} "
+            f"GROUP BY day ORDER BY day",
+            (venue_id,),
+        ) as cur:
+            views = [{"day": r[0], "count": r[1]} for r in await cur.fetchall()]
+
+    return {"recommendations": recs, "views": views}
+
+
+async def get_venue_reviews(venue_id: int, limit: int = 20) -> list[dict]:
+    """Return recent guest feedback for a venue."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM venue_intents "
+            "WHERE venue_id = ? AND (comment IS NOT NULL OR rating IS NOT NULL) "
+            "ORDER BY created_at DESC LIMIT ?",
+            (venue_id, limit),
+        ) as cur:
+            return [dict(r) for r in await cur.fetchall()]
+
+
+async def get_venue_top_queries(venue_id: int, limit: int = 10) -> list[dict]:
+    """Return the most frequent search queries that surfaced this venue."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        async with db.execute(
+            "SELECT rr.query_text, COUNT(*) as cnt "
+            "FROM recommendation_candidates rc "
+            "JOIN recommendation_requests rr ON rr.id = rc.request_id "
+            "WHERE rc.venue_id = ? "
+            "GROUP BY rr.query_text ORDER BY cnt DESC LIMIT ?",
+            (venue_id, limit),
+        ) as cur:
+            return [{"query": r[0], "count": r[1]} for r in await cur.fetchall()]
