@@ -314,3 +314,112 @@ async def get_venue_dish_categories(venue_id: int) -> list[str]:
             (venue_id,),
         ) as cur:
             return [row["category"] for row in await cur.fetchall()]
+
+
+# ─── Event query functions ─────────────────────────────────────────────────────
+
+async def get_venue_events(venue_id: int, event_type: str | None = None) -> list[dict]:
+    """Return all events for a venue, optionally filtered by type, newest first."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        if event_type:
+            async with db.execute(
+                """SELECT * FROM venue_events
+                   WHERE venue_id = ? AND type = ?
+                   ORDER BY event_date DESC""",
+                (venue_id, event_type),
+            ) as cur:
+                return [dict(r) for r in await cur.fetchall()]
+        else:
+            async with db.execute(
+                """SELECT * FROM venue_events
+                   WHERE venue_id = ?
+                   ORDER BY event_date DESC""",
+                (venue_id,),
+            ) as cur:
+                return [dict(r) for r in await cur.fetchall()]
+
+
+async def get_event_by_id(event_id: int) -> dict | None:
+    """Fetch a single event by primary key."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM venue_events WHERE id = ?", (event_id,)) as cur:
+            row = await cur.fetchone()
+    return dict(row) if row else None
+
+
+async def create_event(
+    venue_id: int,
+    title: str,
+    description: str,
+    event_type: str,
+    category: str,
+    event_date: str,
+    event_time: str,
+    price: str,
+    created_by: int,
+    is_recurring: bool = False,
+    day_of_week: str = "",
+    image_url: str = "",
+    status: str = "active",
+) -> int:
+    """Insert a new event. Fetches venue name/address for denormalized fields.
+
+    Returns the new event id.
+    """
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        # Fetch venue name/address for denormalized storage
+        venue_name = ""
+        venue_address = ""
+        async with db.execute(
+            "SELECT name, address FROM venues WHERE id = ?", (venue_id,)
+        ) as cur:
+            row = await cur.fetchone()
+            if row:
+                venue_name = row["name"] or ""
+                venue_address = row["address"] or ""
+
+        cursor = await db.execute(
+            """INSERT INTO venue_events
+               (venue_id, title, description, type, category, event_date, event_time,
+                price, created_by, is_recurring, day_of_week, image_url, status,
+                venue_name, venue_address, source, is_active)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cabinet', 1)""",
+            (
+                venue_id, title, description, event_type, category,
+                event_date, event_time, price, created_by,
+                1 if is_recurring else 0,
+                day_of_week, image_url, status,
+                venue_name, venue_address,
+            ),
+        )
+        event_id = cursor.lastrowid
+        await db.commit()
+    return event_id
+
+
+async def update_event(event_id: int, **fields) -> None:
+    """Update allowed event fields. Always sets updated_at=datetime('now')."""
+    allowed = {
+        "title", "description", "type", "category",
+        "event_date", "event_time", "price",
+        "is_recurring", "day_of_week", "image_url", "status",
+    }
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if not updates:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    set_clause += ", updated_at = datetime('now')"
+    values = list(updates.values()) + [event_id]
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute(f"UPDATE venue_events SET {set_clause} WHERE id = ?", values)
+        await db.commit()
+
+
+async def delete_event(event_id: int) -> None:
+    """Permanently delete an event."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        await db.execute("DELETE FROM venue_events WHERE id = ?", (event_id,))
+        await db.commit()
