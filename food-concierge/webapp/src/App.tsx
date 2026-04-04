@@ -48,6 +48,7 @@ export default function App() {
   const [homeQuery, setHomeQuery] = useState('')
   const [clarifierQuery, setClarifierQuery] = useState('')
   const [surveyIntent, setSurveyIntent] = useState<SurveyIntent | null>(null)
+  const [venueBackAction, setVenueBackAction] = useState<() => void>(() => () => setScreen('results'))
 
   useEffect(() => {
     getProfile()
@@ -114,6 +115,7 @@ export default function App() {
 
   const handleOpenVenue = (venueId: number, card?: any) => {
     setSelectedVenue({ id: venueId, card })
+    setVenueBackAction(() => () => setScreen('results'))
     setScreen('venue-detail')
     // Save intent for post-visit survey
     if (card?.name) {
@@ -145,14 +147,36 @@ export default function App() {
       return <Onboarding onComplete={() => setNeedsOnboarding(false)} skipPhone={skipPhone} />
     }
 
+    // VenueDetail & Feedback can be opened from any tab, so check first
+    if (screen === 'venue-detail' && selectedVenue) {
+      return (
+        <VenueDetail
+          venueId={selectedVenue.id}
+          card={selectedVenue.card}
+          onBack={venueBackAction}
+          onOpenFeedback={handleOpenFeedback}
+        />
+      )
+    }
+
+    if (screen === 'feedback') {
+      return (
+        <Feedback
+          venueName={feedbackVenue}
+          onComplete={() => setScreen('results')}
+          onBack={() => setScreen('results')}
+        />
+      )
+    }
+
     if (tab === 'profile') return <Profile />
     if (tab === 'venues') {
       return (
         <Venues
           onOpenVenue={(venueId) => {
             setSelectedVenue({ id: venueId })
+            setVenueBackAction(() => () => setTab('venues'))
             setScreen('venue-detail')
-            setTab('search')
           }}
         />
       )
@@ -162,8 +186,8 @@ export default function App() {
         <Events
           onOpenVenue={(venueId) => {
             setSelectedVenue({ id: venueId })
+            setVenueBackAction(() => () => setTab('events'))
             setScreen('venue-detail')
-            setTab('search')
           }}
         />
       )
@@ -200,27 +224,6 @@ export default function App() {
       )
     }
 
-    if (screen === 'venue-detail' && selectedVenue) {
-      return (
-        <VenueDetail
-          venueId={selectedVenue.id}
-          card={selectedVenue.card}
-          onBack={() => setScreen('results')}
-          onOpenFeedback={handleOpenFeedback}
-        />
-      )
-    }
-
-    if (screen === 'feedback') {
-      return (
-        <Feedback
-          venueName={feedbackVenue}
-          onComplete={() => setScreen('results')}
-          onBack={() => setScreen('results')}
-        />
-      )
-    }
-
     if (screen === 'results' && result) {
       return (
         <Results
@@ -249,7 +252,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0e0e0e]">
-      <div className="pb-32">{renderContent()}</div>
+      <div className="pb-24">{renderContent()}</div>
 
       {surveyIntent && <SurveyModal intent={surveyIntent} onClose={handleSurveyClose} />}
 

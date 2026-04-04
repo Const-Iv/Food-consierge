@@ -92,7 +92,7 @@ export default function Profile() {
         <h1 className="font-['Manrope'] text-3xl font-bold text-white">Профиль</h1>
       </header>
 
-      <main className="px-5 pb-32 space-y-8 pt-6">
+      <main className="px-5 pb-24 space-y-8 pt-6">
         {/* Cuisines */}
         <section>
           <h2 className="font-['Manrope'] text-xl text-white mb-4">Любимые кухни</h2>

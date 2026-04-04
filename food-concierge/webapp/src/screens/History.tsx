@@ -51,7 +51,7 @@ export default function History({ onRepeat }: HistoryProps) {
         <h1 className="font-['Manrope'] text-3xl font-bold text-white">История</h1>
       </header>
 
-      <main className="px-5 pb-32 pt-4">
+      <main className="px-5 pb-24 pt-4">
         {items.length === 0 ? (
           <div className="pt-12 text-center">
             <div className="w-16 h-16 rounded-xl bg-[#201f1f] flex items-center justify-center mx-auto mb-4">

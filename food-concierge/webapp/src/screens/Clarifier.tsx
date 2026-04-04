@@ -59,7 +59,7 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
         <h1 className="font-['Manrope'] font-bold text-xl text-[#cefc20]">Уточним запрос</h1>
       </header>
 
-      <main className="px-5 pb-32 pt-6 space-y-8">
+      <main className="px-5 pb-24 pt-6 space-y-8">
         {/* Hero */}
         <section>
           <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Персонализация</p>
@@ -153,7 +153,7 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
       </main>
 
       {/* Fixed CTA */}
-      <footer className="fixed bottom-0 left-0 right-0 px-5 pb-32 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent pointer-events-none">
+      <footer className="fixed bottom-0 left-0 right-0 px-5 pb-24 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent pointer-events-none">
         <button
           onClick={handleFind}
           className="w-full pointer-events-auto py-5 rounded-full bg-[#cefc20] text-[#506500] font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.15)] active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-3"

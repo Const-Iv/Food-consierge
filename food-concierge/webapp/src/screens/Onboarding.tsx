@@ -170,6 +170,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
       const tryGet = () => {
         lm.getLocation((loc: any) => {
           if (loc) {
+            try { localStorage.setItem('fc_geo_coords', JSON.stringify({ lat: loc.latitude, lon: loc.longitude })) } catch {}
             setGeoState('granted')
           } else {
             setGeoState('error')
@@ -181,7 +182,10 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
       else lm.init(() => tryGet())
     } else if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        () => setGeoState('granted'),
+        (pos) => {
+          try { localStorage.setItem('fc_geo_coords', JSON.stringify({ lat: pos.coords.latitude, lon: pos.coords.longitude })) } catch {}
+          setGeoState('granted')
+        },
         () => { setGeoState('error'); setGeoError('Геолокация недоступна — укажите адрес на экране поиска') },
         { timeout: 10000 },
       )
@@ -196,6 +200,9 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   }
 
   const handleTimeNext = () => {
+    if (timeChoice) {
+      try { localStorage.setItem('fc_time_preference', timeChoice) } catch {}
+    }
     finishAsGuest()
   }
 
@@ -336,7 +343,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           <div className="w-6" />
         </header>
 
-        <main className="flex-1 flex flex-col items-center justify-center px-5 pb-32">
+        <main className="flex-1 flex flex-col items-center justify-center px-5 pb-24">
           <StepIndicator step="geo" flow={flow} />
 
           <div className="w-full max-w-sm text-center space-y-6">
@@ -393,7 +400,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           <div className="w-6" />
         </header>
 
-        <main className="flex-1 px-5 pt-8 pb-32">
+        <main className="flex-1 px-5 pt-8 pb-24">
           <StepIndicator step="time" flow={flow} />
 
           <div className="max-w-sm mx-auto text-center mb-10">
@@ -540,7 +547,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   if (step === 'consents') {
     const requiredMet = CONSENT_ITEMS.filter(c => c.required).every(c => consents[c.id])
     return (
-      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-32">
+      <div className="min-h-screen bg-[#0e0e0e] px-5 pt-12 pb-24">
         <StepIndicator step="consents" flow={flow} />
         <div className="mb-8">
           <h2 className="font-['Manrope'] text-3xl font-bold text-white mb-2">
