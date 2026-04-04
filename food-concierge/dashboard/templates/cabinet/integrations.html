@@ -1,0 +1,253 @@
+{% extends "cabinet/base.html" %}
+{% block title %}Интеграции — {{ venue.name }} — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-gray-900">Интеграции</h1>
+  <p class="text-sm text-gray-500 mt-0.5">{{ venue.name }}</p>
+</div>
+
+{# ── Success flash ─────────────────────────────────────────────────────────── #}
+{% set saved = request.query_params.get('saved') %}
+{% if saved %}
+<div class="mb-5 px-4 py-3 bg-green-50 border border-green-200 rounded-xl text-sm text-green-700">
+  {% if saved == 'pos' %}Настройки POS-системы сохранены.
+  {% elif saved == 'delivery' %}Ссылки на доставку сохранены.
+  {% else %}Изменения сохранены.
+  {% endif %}
+</div>
+{% endif %}
+
+{# ══════════════════════════════════════════════════════════════════════════ #}
+{# Section 1 — POS-система                                                   #}
+{# ══════════════════════════════════════════════════════════════════════════ #}
+<div class="bg-white border border-gray-200 rounded-2xl p-6 mb-6">
+  <h2 class="text-base font-semibold text-gray-900 mb-4">POS-система</h2>
+
+  {# Determine current POS type #}
+  {% set pos_iiko = integrations_by_type.get('iiko') %}
+  {% set pos_sbis = integrations_by_type.get('sbis') %}
+  {% if pos_iiko %}
+    {% set current_pos = 'iiko' %}
+  {% elif pos_sbis %}
+    {% set current_pos = 'sbis' %}
+  {% else %}
+    {% set current_pos = 'none' %}
+  {% endif %}
+
+  <form method="post" action="/cabinet/venues/{{ venue.id }}/integrations/pos">
+    {# ── Radio group ────────────────────────────────────────────────────── #}
+    <div class="flex flex-wrap gap-4 mb-5">
+
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="radio" name="pos_type" value="none"
+               {{ 'checked' if current_pos == 'none' }}
+               onchange="showPosConfig(this.value)"
+               class="accent-indigo-600 w-4 h-4">
+        <span class="text-sm text-gray-700">Не подключено</span>
+      </label>
+
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="radio" name="pos_type" value="iiko"
+               {{ 'checked' if current_pos == 'iiko' }}
+               onchange="showPosConfig(this.value)"
+               class="accent-indigo-600 w-4 h-4">
+        <span class="text-sm text-gray-700">iiko</span>
+      </label>
+
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="radio" name="pos_type" value="sbis"
+               {{ 'checked' if current_pos == 'sbis' }}
+               onchange="showPosConfig(this.value)"
+               class="accent-indigo-600 w-4 h-4">
+        <span class="text-sm text-gray-700">СБИС</span>
+      </label>
+
+    </div>
+
+    {# ── iiko config ────────────────────────────────────────────────────── #}
+    <div id="pos-config-iiko" class="space-y-3 mb-4" style="display:none">
+      <p class="text-xs text-gray-500">Введите данные iiko API:</p>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">API-логин</label>
+          <input type="text" name="api_login"
+                 value="{{ pos_iiko.config.api_login if pos_iiko else '' }}"
+                 placeholder="username"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">ID организации</label>
+          <input type="text" name="org_id"
+                 value="{{ pos_iiko.config.org_id if pos_iiko else '' }}"
+                 placeholder="00000000-0000-0000-0000-000000000000"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        </div>
+      </div>
+    </div>
+
+    {# ── СБИС config ────────────────────────────────────────────────────── #}
+    <div id="pos-config-sbis" class="space-y-3 mb-4" style="display:none">
+      <p class="text-xs text-gray-500">Введите данные СБИС API:</p>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">API-ключ</label>
+        <input type="text" name="api_key"
+               value="{{ pos_sbis.config.api_key if pos_sbis else '' }}"
+               placeholder="sk-..."
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+      </div>
+    </div>
+
+    {# ── Sync interval (visible when POS selected) ──────────────────────── #}
+    <div id="pos-sync-row" class="mb-5" style="display:none">
+      <label class="block text-xs font-medium text-gray-600 mb-1">Интервал синхронизации</label>
+      <select name="sync_interval"
+              class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        {% set _active = pos_iiko if pos_iiko else (pos_sbis if pos_sbis else {}) %}
+      {% set cur_interval = _active.get('sync_interval', 'daily') %}
+        <option value="hourly"  {{ 'selected' if cur_interval == 'hourly'  }}>Каждый час</option>
+        <option value="daily"   {{ 'selected' if cur_interval == 'daily'   }}>Ежедневно</option>
+        <option value="manual"  {{ 'selected' if cur_interval == 'manual'  }}>Вручную</option>
+      </select>
+    </div>
+
+    {# ── Sync status badge ──────────────────────────────────────────────── #}
+    {% set active_int = pos_iiko or pos_sbis %}
+    {% if active_int %}
+    <div class="mb-4 flex items-center gap-2 text-xs text-gray-500">
+      <span class="inline-block w-2 h-2 rounded-full
+                   {{ 'bg-green-500' if active_int.status == 'active' else 'bg-gray-400' }}"></span>
+      Статус: <span class="font-medium text-gray-700">
+        {% if active_int.status == 'active' %}Активна
+        {% elif active_int.status == 'error' %}Ошибка
+        {% else %}{{ active_int.status }}{% endif %}
+      </span>
+      {% if active_int.last_synced_at %}
+      &nbsp;· последняя синхронизация {{ active_int.last_synced_at }}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <button type="submit"
+            class="px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
+      Сохранить POS
+    </button>
+  </form>
+</div>
+
+{# ══════════════════════════════════════════════════════════════════════════ #}
+{# Section 2 — Ссылки на доставку                                            #}
+{# ══════════════════════════════════════════════════════════════════════════ #}
+<div class="bg-white border border-gray-200 rounded-2xl p-6">
+  <h2 class="text-base font-semibold text-gray-900 mb-1">Ссылки на доставку</h2>
+  <p class="text-sm text-gray-500 mb-4">
+    Добавьте ссылки на агрегаторы доставки (Яндекс Еда, Delivery Club и т.д.).
+  </p>
+
+  {# Read-only menu source URL info #}
+  {% if venue.menu_source_url %}
+  <div class="mb-4 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg flex items-center gap-2">
+    <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101"/>
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M14.828 14.828a4 4 0 015.656 0l4-4a4 4 0 01-5.656-5.656l-1.102 1.101"/>
+    </svg>
+    <div class="min-w-0">
+      <p class="text-xs text-gray-500">Источник меню (автоматически)</p>
+      <p class="text-xs text-gray-700 truncate">{{ venue.menu_source_url }}</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/cabinet/venues/{{ venue.id }}/delivery-links"
+        id="delivery-form">
+    <div id="delivery-links-list" class="space-y-2 mb-4">
+      {% for link in delivery_links %}
+      <div class="delivery-row flex items-center gap-2">
+        <input type="text" name="link_name_{{ loop.index0 }}"
+               value="{{ link.name }}"
+               placeholder="Название (напр. Яндекс Еда)"
+               class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        <input type="url" name="link_url_{{ loop.index0 }}"
+               value="{{ link.url }}"
+               placeholder="https://..."
+               class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        <button type="button" onclick="removeDeliveryRow(this)"
+                class="p-2 text-red-400 hover:text-red-600 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button type="button" onclick="addDeliveryRow()"
+              class="inline-flex items-center gap-1.5 px-4 py-2 border border-indigo-200 text-indigo-600 text-sm font-medium rounded-lg hover:bg-indigo-50 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+        Добавить
+      </button>
+      <button type="submit"
+              class="px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
+        Сохранить ссылки
+      </button>
+    </div>
+  </form>
+</div>
+
+{# ══════════════════════════════════════════════════════════════════════════ #}
+{# JS                                                                         #}
+{# ══════════════════════════════════════════════════════════════════════════ #}
+<script>
+// ── POS radio show/hide ──────────────────────────────────────────────────────
+function showPosConfig(type) {
+  document.getElementById('pos-config-iiko').style.display = type === 'iiko' ? 'block' : 'none';
+  document.getElementById('pos-config-sbis').style.display = type === 'sbis' ? 'block' : 'none';
+  document.getElementById('pos-sync-row').style.display  = (type !== 'none') ? 'block' : 'none';
+}
+
+// Run on page load based on current checked radio
+(function () {
+  const checked = document.querySelector('input[name="pos_type"]:checked');
+  if (checked) showPosConfig(checked.value);
+})();
+
+// ── Delivery links dynamic list ──────────────────────────────────────────────
+function reindexDeliveryRows() {
+  const rows = document.querySelectorAll('#delivery-links-list .delivery-row');
+  rows.forEach(function (row, i) {
+    row.querySelectorAll('input').forEach(function (inp) {
+      // Replace trailing _N with _i
+      inp.name = inp.name.replace(/_\d+$/, '_' + i);
+    });
+  });
+}
+
+function addDeliveryRow() {
+  const list = document.getElementById('delivery-links-list');
+  const idx = list.querySelectorAll('.delivery-row').length;
+  const div = document.createElement('div');
+  div.className = 'delivery-row flex items-center gap-2';
+  div.innerHTML =
+    '<input type="text" name="link_name_' + idx + '" placeholder="Название (напр. Яндекс Еда)"' +
+    ' class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">' +
+    '<input type="url" name="link_url_' + idx + '" placeholder="https://..."' +
+    ' class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">' +
+    '<button type="button" onclick="removeDeliveryRow(this)"' +
+    ' class="p-2 text-red-400 hover:text-red-600 transition-colors">' +
+    '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
+    '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>' +
+    '</svg></button>';
+  list.appendChild(div);
+}
+
+function removeDeliveryRow(btn) {
+  btn.closest('.delivery-row').remove();
+  reindexDeliveryRows();
+}
+</script>
+{% endblock %}
