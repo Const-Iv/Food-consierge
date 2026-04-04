@@ -77,6 +77,34 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
         setTimeout(() => setWeatherVisible(true), 100)
       }
     }).catch(() => {})
+
+    // Silently refresh GPS coordinates in background if we have cached ones
+    if (savedGeo) {
+      const lm = getTgLocationManager()
+      if (lm) {
+        const tryRefresh = () => {
+          lm.getLocation((loc: any) => {
+            if (loc) {
+              const coords = { lat: loc.latitude, lon: loc.longitude }
+              setGeoCoords(coords)
+              try { localStorage.setItem('fc_geo_coords', JSON.stringify(coords)) } catch {}
+            }
+          })
+        }
+        if (lm.isInited) tryRefresh()
+        else lm.init(() => tryRefresh())
+      } else if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const coords = { lat: pos.coords.latitude, lon: pos.coords.longitude }
+            setGeoCoords(coords)
+            try { localStorage.setItem('fc_geo_coords', JSON.stringify(coords)) } catch {}
+          },
+          () => {},
+          { timeout: 10000 },
+        )
+      }
+    }
   }, [])
 
   // Sync initialQuery when it changes (e.g., from history repeat)

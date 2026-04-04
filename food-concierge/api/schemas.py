@@ -109,6 +109,7 @@ class RecommendResponse(BaseModel):
     cards: list[VenueCardOut]
     response_text: str = ""  # backward compat: formatted text
     venues_count: int = 0
+    primary_count: int = 3  # number of cards to show initially
 
 
 class AuthPhoneRequest(BaseModel):

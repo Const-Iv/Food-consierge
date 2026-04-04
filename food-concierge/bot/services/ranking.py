@@ -216,18 +216,22 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
     return _clamp(base + bonus)
 
 
-def menu_coverage_score(matched_dishes: list, total_dishes: int) -> float:
-    """Ratio of matched dishes to a reasonable coverage threshold.
+def menu_coverage_score(matched_dishes: list, total_dishes: int, best_dish_score: float = 0.0) -> float:
+    """Score based on dish matches: count + quality of best match.
 
-    1.0 if 3+ matches out of the menu.
+    1.0 if 3+ matches or a single high-quality match (score >= 5).
     """
     if total_dishes == 0:
         return 0.3  # no menu data — low but not zero
     n = len(matched_dishes)
     if n == 0:
         return 0.0
-    # 3 matches = perfect coverage; more is capped at 1.0
-    return _clamp(n / 3.0)
+    # Count-based: 3 matches = 1.0
+    count_score = n / 3.0
+    # Quality-based: best match score >= 5 means exact dish name hit
+    quality_score = min(1.0, best_dish_score / 5.0) if best_dish_score > 0 else 0.0
+    # Take the better of count vs quality
+    return _clamp(max(count_score, quality_score))
 
 
 def restriction_safety_score(
@@ -590,12 +594,15 @@ def rank_venues(
             venue_tags = []
 
         # Find matched dishes using venue_filter scoring
+        best_dish_score = 0.0
         if keywords:
             scored_dishes = sorted(
                 ((d, _score_dish(d, keywords, budget_max)) for d in dishes),
                 key=lambda x: -x[1],
             )
             matched = [d for d, s in scored_dishes if s > 0][:6]
+            if scored_dishes and scored_dishes[0][1] > 0:
+                best_dish_score = scored_dishes[0][1]
         else:
             matched = []
 
@@ -608,7 +615,7 @@ def rank_venues(
             distance=distance_score(dist_km),
             budget_fit=budget_fit_score(venue.get("avg_check"), budget_min, budget_max),
             context_fit=context_fit_score(venue, context_flags),
-            menu_coverage=menu_coverage_score(matched, len(dishes)),
+            menu_coverage=menu_coverage_score(matched, len(dishes), best_dish_score),
             restriction_safety=restriction_safety_score(
                 matched if matched else dishes[:10],  # check matched or sample
                 user_restrictions,
