@@ -199,31 +199,66 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
         # Business lunch / meeting
         is_business = occasion == "meeting" or "бизнес" in query_lower or "ланч" in query_lower
         if is_business:
+            venue_name_lower = (venue.get("name") or "").lower()
+            has_business_signal = False
             if tags_json.get("business_lunch"):
                 bonus += 0.4
+                has_business_signal = True
             elif any(kw in description_lower for kw in ["бизнес-ланч", "бизнес ланч", "деловой обед"]):
                 bonus += 0.2
-            # Meetings prefer reliable, quiet venues with reservation
+                has_business_signal = True
             if tags_json.get("reservation"):
                 bonus += 0.1
+                has_business_signal = True
             if tags_json.get("wifi"):
                 bonus += 0.05
+            if (venue.get("venue_type") or "") == "restaurant":
+                bonus += 0.1
+                has_business_signal = True
+            # Penalty for casual/street food
+            _casual = ["шашлык", "шаурма", "фаст", "столовая", "пельмен",
+                       "блинная", "чебурек", "хот-дог", "фуд-корт"]
+            if any(w in venue_name_lower or w in description_lower for w in _casual):
+                bonus -= 0.3
+            elif not has_business_signal:
+                bonus -= 0.1
 
         # Romantic / date
         is_date = occasion == "date" or "роман" in query_lower or "свидан" in query_lower or "свечах" in query_lower
         if is_date:
+            venue_name_lower = (venue.get("name") or "").lower()
+            venue_type = (venue.get("venue_type") or "").lower()
+            has_romantic_signal = False
+
             if tags_json.get("romantic") or "роман" in description_lower:
                 bonus += 0.4
+                has_romantic_signal = True
             if tags_json.get("wine_list") or "винн" in description_lower:
                 bonus += 0.15
+                has_romantic_signal = True
             if tags_json.get("reservation"):
                 bonus += 0.1
+                has_romantic_signal = True
             if tags_json.get("vip_room"):
                 bonus += 0.1
+                has_romantic_signal = True
             if tags_json.get("live_music"):
                 bonus += 0.05
-            # Penalty for noisy/casual places on dates
+            # Restaurant type is more fitting for dates than cafe/delivery
+            if venue_type == "restaurant":
+                bonus += 0.1
+                has_romantic_signal = True
+
+            # Penalty for clearly unromantic venues
             if tags_json.get("karaoke") or tags_json.get("dance_floor"):
+                bonus -= 0.2
+            _unromantic = ["шашлык", "шаурма", "фаст", "fast food", "столовая",
+                           "пельмен", "блинная", "чебурек", "пирожк", "хот-дог",
+                           "фуд-корт", "food court", "бистро"]
+            if any(w in venue_name_lower or w in description_lower for w in _unromantic):
+                bonus -= 0.4
+            elif not has_romantic_signal:
+                # No romantic features at all — mild penalty
                 bonus -= 0.15
 
         # Family / children
