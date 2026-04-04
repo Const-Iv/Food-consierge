@@ -326,5 +326,6 @@ MIGRATIONS_SQL = [
     # Cabinet: event management fields
     "ALTER TABLE venue_events ADD COLUMN status TEXT DEFAULT 'active'",
     "ALTER TABLE venue_events ADD COLUMN created_by INTEGER",
+    # 2GIS description (raw, before merge)
     "ALTER TABLE venues ADD COLUMN description_2gis TEXT",
 ]
