@@ -195,13 +195,13 @@ export default function VenueDetail() {
             </a>
           )}
           {phone && (
-            <a
-              href={`tel:${phone}`}
-              className="w-full py-4 bg-surface-container-low text-on-surface font-bold rounded-full flex items-center justify-center gap-3 active:scale-95 transition-transform"
+            <button
+              onClick={() => window.location.href = `tel:${phone}`}
+              className="w-full py-4 bg-surface-container-low text-on-surface font-bold rounded-full flex items-center justify-center gap-3 active:scale-95 transition-transform cursor-pointer"
             >
               <span className="material-symbols-outlined text-primary">call</span>
-              Позвонить
-            </a>
+              Позвонить · {phone}
+            </button>
           )}
         </div>
 
