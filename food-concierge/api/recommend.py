@@ -144,7 +144,7 @@ def _avg_price_from_dishes(dishes: list[dict]) -> int | None:
     return prices[mid]
 
 
-def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
+def _card_to_schema(card: RecommendationCard, is_open_now: bool | None = None) -> VenueCardOut:
     """Convert internal RecommendationCard to API response schema."""
     venue = card.venue
 
@@ -215,6 +215,7 @@ def _card_to_schema(card: RecommendationCard) -> VenueCardOut:
         url_2gis=card.url_2gis or venue.get("url_2gis"),
         url_yandex=card.url_yandex or venue.get("url_yandex"),
         maps_url=card.maps_url or venue.get("maps_url"),
+        is_open_now=is_open_now,
         photo=venue.get("cover_photo_url") or _first_photo(venue.get("menu_photos_json")),
         service_formats=_build_service_formats(_parse_venue_tags(venue), venue),
         delivery_sources=_build_delivery_sources(_parse_venue_tags(venue)),
@@ -487,8 +488,23 @@ async def run_recommendation(
     except Exception as e:
         logger.error(f"Failed to save recommendation: {e}")
 
-    # 9. Convert to schema
-    venue_cards = [_card_to_schema(c) for c in cards]
+    # 9. Fetch working hours for is_open_now badges
+    open_now_map: dict[int, bool | None] = {}
+    try:
+        from api.hours import fetch_venue_hours, compute_is_open_now
+        for card in cards:
+            vid = card.venue.get("id")
+            if vid:
+                hours_rows = await fetch_venue_hours(vid)
+                open_now_map[vid] = compute_is_open_now(hours_rows)
+    except Exception as _e:
+        logger.warning(f"Working hours fetch failed: {_e}")
+
+    # 10. Convert to schema
+    venue_cards = [
+        _card_to_schema(c, is_open_now=open_now_map.get(c.venue.get("id")))
+        for c in cards
+    ]
 
     return RecommendResponse(
         cards=venue_cards,

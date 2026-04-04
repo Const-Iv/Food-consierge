@@ -25,6 +25,7 @@ interface VenueCard {
   rating_yandex: number | null
   relationship_type: string | null
   relationship_label: string | null
+  description: string | null
   total_score: number | null
   fit_explanation: string | null
   fit_bullets: string[]
@@ -138,8 +139,25 @@ function CardComponent({
         )}
 
         {/* Confidence badge */}
-        <div className={`absolute top-4 left-4 backdrop-blur-md px-3 py-1 rounded border text-[10px] font-bold uppercase tracking-wider ${badge.cls}`}>
-          {badge.label}
+        <div style={{ position: 'absolute', top: 16, left: 16, display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div className={`backdrop-blur-md px-3 py-1 rounded border text-[10px] font-bold uppercase tracking-wider ${badge.cls}`}>
+            {badge.label}
+          </div>
+          {card.relationship_label && (
+            <div style={{
+              backdropFilter: 'blur(12px)',
+              background: 'rgba(255,255,255,0.08)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              color: '#ccc',
+              fontSize: 10,
+              fontWeight: 600,
+              padding: '4px 8px',
+              borderRadius: 4,
+              letterSpacing: '0.02em',
+            }}>
+              {card.relationship_label}
+            </div>
+          )}
         </div>
 
         {/* Feedback button */}
@@ -156,7 +174,22 @@ function CardComponent({
         {hasPhoto && (
           <div className="absolute bottom-5 left-4 right-4">
             <div className="flex items-end justify-between mb-2">
-              <h3 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">{card.name}</h3>
+              <div style={{ minWidth: 0 }}>
+                <h3 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">{card.name}</h3>
+                {card.description && !card.cuisine && (
+                  <p style={{
+                    color: '#888',
+                    fontSize: 12,
+                    lineHeight: 1.4,
+                    marginTop: 2,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}>
+                    {card.description.split('\n')[0]}
+                  </p>
+                )}
+              </div>
               {distanceLabel && (
                 <div className="flex items-center gap-1 text-[#cefc20] shrink-0 ml-2">
                   <span className="material-symbols-outlined text-sm">schedule</span>
@@ -196,6 +229,19 @@ function CardComponent({
             <p className="text-[#ababab] text-sm mt-0.5">
               {[card.cuisine, card.avg_check && `~${card.avg_check}₽`].filter(Boolean).join(' · ')}
             </p>
+            {card.description && !card.cuisine && (
+              <p style={{
+                color: '#888',
+                fontSize: 12,
+                lineHeight: 1.4,
+                marginTop: 2,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}>
+                {card.description.split('\n')[0]}
+              </p>
+            )}
             {card.fit_explanation && (
               <p className="text-[#ababab] text-sm mt-2 italic border-l-2 border-[#cefc20] pl-3">
                 "{card.fit_explanation}"

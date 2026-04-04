@@ -28,6 +28,9 @@ interface VenueCard {
   risk_note: string | null
   confidence_level: string | null
   rating_2gis: number | null
+  rating_yandex: number | null
+  description: string | null
+  relationship_label: string | null
   phone: string | null
   url_2gis: string | null
   url_yandex: string | null
@@ -82,6 +85,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const [showSurvey, setShowSurvey] = useState(false)
   const [surveyRating, setSurveyRating] = useState<number | null>(null)
   const [surveyDone, setSurveyDone] = useState(false)
+  const [descExpanded, setDescExpanded] = useState(false)
 
   useEffect(() => {
     getVenue(venueId)
@@ -126,6 +130,8 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const scoreRaw = card?.total_score
   const score = scoreRaw ? Math.round(scoreRaw * 100) : null
   const rating2gis = card?.rating_2gis || null
+  const ratingYandex = card?.rating_yandex || null
+  const description = card?.description || null
   const photo = card?.photo || null
   const serviceFormats = card?.service_formats || []
   const deliverySources = card?.delivery_sources || []
@@ -195,7 +201,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             )}
 
             {/* Stats row */}
-            {(etaMinutes || avgCheck || rating2gis || score) && (
+            {(etaMinutes || avgCheck || rating2gis || ratingYandex || score) && (
               <div className="flex justify-around items-center mb-4 pb-4 border-b border-[#262626]">
                 {etaMinutes && (
                   <div className="flex flex-col items-center gap-1">
@@ -209,10 +215,12 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                     <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">~{avgCheck}₽</span>
                   </div>
                 )}
-                {rating2gis && (
+                {(rating2gis || ratingYandex) && (
                   <div className="flex flex-col items-center gap-1">
                     <span className="material-symbols-outlined text-[#cefc20] ms-fill">star</span>
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">{rating2gis} 2ГИС</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">
+                      {[rating2gis && `2ГИС ${rating2gis}`, ratingYandex && `Яндекс ${ratingYandex}`].filter(Boolean).join(' · ')}
+                    </span>
                   </div>
                 )}
                 {score && (
@@ -241,6 +249,36 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             </div>
           </div>
         </section>
+
+        {/* Description — collapsible */}
+        {description && (
+          <section className="px-5 mt-5">
+            <button
+              onClick={() => setDescExpanded(!descExpanded)}
+              style={{ background: 'none', border: 'none', padding: 0, width: '100%', textAlign: 'left', cursor: 'pointer' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <h2 className="font-['Manrope'] text-xs font-bold uppercase tracking-widest text-[#ababab]">О заведении</h2>
+                <span className="material-symbols-outlined text-[#ababab]" style={{ fontSize: 18 }}>
+                  {descExpanded ? 'expand_less' : 'expand_more'}
+                </span>
+              </div>
+              <p style={{
+                color: '#aaa',
+                fontSize: 13,
+                lineHeight: 1.5,
+                whiteSpace: 'pre-line',
+                overflow: 'hidden',
+                display: '-webkit-box',
+                WebkitLineClamp: descExpanded ? 9999 : 2,
+                WebkitBoxOrient: 'vertical',
+                margin: 0,
+              }}>
+                {description}
+              </p>
+            </button>
+          </section>
+        )}
 
         {/* Service formats & delivery sources */}
         {serviceFormats.length > 0 && (
