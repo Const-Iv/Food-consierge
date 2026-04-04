@@ -146,8 +146,8 @@ async def save_venues(venues: list[dict]):
                     tags_update["delivery_time"] = v["delivery_time"]
 
                 await db.execute(
-                    "UPDATE venues SET tags_json = ?, rating_yandex = COALESCE(?, rating_yandex) WHERE id = ?",
-                    (json.dumps(tags_update, ensure_ascii=False), v.get("rating_yandex"), existing[0]),
+                    "UPDATE venues SET tags_json = ?, rating_yandex = COALESCE(?, rating_yandex), yandex_eda_url = COALESCE(?, yandex_eda_url) WHERE id = ?",
+                    (json.dumps(tags_update, ensure_ascii=False), v.get("rating_yandex"), v.get("yandex_eda_url"), existing[0]),
                 )
                 skipped += 1
                 logger.info("Updated existing: %s (id=%d)", name, existing[0])
@@ -167,8 +167,8 @@ async def save_venues(venues: list[dict]):
 
                 await db.execute(
                     """INSERT OR IGNORE INTO venues
-                    (name, address, venue_type, tags_json, rating_yandex, yandex_maps_url, is_active)
-                    VALUES (?, ?, ?, ?, ?, ?, 1)""",
+                    (name, address, venue_type, tags_json, rating_yandex, yandex_maps_url, yandex_eda_url, is_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 1)""",
                     (
                         name,
                         "Киров (доставка)",  # placeholder address
@@ -176,6 +176,7 @@ async def save_venues(venues: list[dict]):
                         json.dumps(tags, ensure_ascii=False),
                         v.get("rating_yandex"),
                         yandex_maps_url,
+                        v.get("yandex_eda_url"),
                     ),
                 )
                 saved += 1
