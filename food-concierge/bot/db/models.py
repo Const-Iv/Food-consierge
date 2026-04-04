@@ -195,6 +195,30 @@ CREATE TABLE IF NOT EXISTS saved_recommendations (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, venue_name)
 );
+
+CREATE TABLE IF NOT EXISTS venue_owners (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id             INTEGER NOT NULL REFERENCES users(id),
+    venue_id            INTEGER NOT NULL REFERENCES venues(id),
+    verified_at         TEXT NOT NULL,
+    verification_method TEXT NOT NULL DEFAULT 'sms',
+    role                TEXT NOT NULL DEFAULT 'owner',
+    is_active           INTEGER NOT NULL DEFAULT 1,
+    UNIQUE(user_id, venue_id)
+);
+
+CREATE TABLE IF NOT EXISTS venue_integrations (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id         INTEGER NOT NULL REFERENCES venues(id),
+    type             TEXT NOT NULL,
+    config_json      TEXT NOT NULL DEFAULT '{}',
+    status           TEXT NOT NULL DEFAULT 'active',
+    last_sync_at     TEXT,
+    last_sync_result TEXT,
+    sync_interval    TEXT DEFAULT 'daily',
+    created_at       TEXT NOT NULL,
+    UNIQUE(venue_id, type)
+);
 """
 
 MIGRATIONS_SQL = [
@@ -262,4 +286,20 @@ MIGRATIONS_SQL = [
     "INSERT OR IGNORE INTO config (key, value) VALUES ('min_menu_options_required', '2')",
     # Yandex Eda delivery URL for venues
     "ALTER TABLE venues ADD COLUMN yandex_eda_url TEXT",
+    # Venue self-description from VK/website
+    "ALTER TABLE venues ADD COLUMN description TEXT",
+    # Cabinet: user auth fields
+    "ALTER TABLE users ADD COLUMN email TEXT",
+    "ALTER TABLE users ADD COLUMN password_hash TEXT",
+    # Cabinet: venue enrichment fields
+    "ALTER TABLE venues ADD COLUMN gallery_json TEXT DEFAULT '[]'",
+    "ALTER TABLE venues ADD COLUMN delivery_links_json TEXT DEFAULT '[]'",
+    "ALTER TABLE venues ADD COLUMN description TEXT DEFAULT ''",
+    # Cabinet: dish management fields
+    "ALTER TABLE dishes ADD COLUMN is_hidden INTEGER DEFAULT 0",
+    "ALTER TABLE dishes ADD COLUMN manual_overrides_json TEXT",
+    "ALTER TABLE dishes ADD COLUMN sort_order INTEGER DEFAULT 0",
+    # Cabinet: event management fields
+    "ALTER TABLE venue_events ADD COLUMN status TEXT DEFAULT 'active'",
+    "ALTER TABLE venue_events ADD COLUMN created_by INTEGER",
 ]
