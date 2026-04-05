@@ -4,7 +4,8 @@ classify_dishes.py — Enrich dishes in venues.dishes_json with structured class
 
 Adds to each dish dict:
   entity_type, course_role, can_be_primary_meal, is_alcoholic,
-  restriction_flags, _classified
+  restriction_flags, hidden_derivatives, cooking_profile, confidence_score,
+  _classified
 
 Usage:
     python classify_dishes.py [--db PATH] [--dry-run]
@@ -143,6 +144,71 @@ def _classify_course_role(category: str, name: str, entity_type: str) -> str:
     return "other"
 
 
+def _detect_hidden_derivatives(dish: dict) -> list[str]:
+    """Detect likely hidden animal derivatives based on dish type."""
+    derivatives = []
+    name = (dish.get("name") or "").lower()
+    cat = (dish.get("category") or "").lower()
+    text = name + " " + cat
+
+    # Soups — likely have broth, uncertain if plant-based
+    soup_keywords = ["суп", "борщ", "бульон", "солянк", "похлёбк", "уха", "рассольник", "окрошка", "харчо"]
+    if any(k in text for k in soup_keywords):
+        flags = dish.get("restriction_flags", {})
+        if not flags.get("contains_meat") and not flags.get("contains_fish"):
+            derivatives.append("broth_base_uncertain")
+        elif flags.get("contains_meat"):
+            derivatives.append("meat_broth")
+        elif flags.get("contains_fish"):
+            derivatives.append("fish_broth")
+
+    # Sauces — could contain animal fat, dairy
+    sauce_keywords = ["соус", "подлив", "майонез", "сметан"]
+    if any(k in text for k in sauce_keywords):
+        flags = dish.get("restriction_flags", {})
+        if not flags.get("contains_dairy"):
+            derivatives.append("sauce_uncertain")
+
+    # Pastry / dough — could contain butter, eggs
+    pastry_keywords = ["слоен", "тесто", "пирог", "пирожок", "беляш", "чебурек", "пельмен", "манты", "хинкал"]
+    if any(k in text for k in pastry_keywords):
+        flags = dish.get("restriction_flags", {})
+        if not flags.get("contains_egg") and not flags.get("contains_dairy"):
+            derivatives.append("animal_derivative_uncertain")
+
+    return derivatives
+
+
+def _detect_cooking_profile(dish: dict) -> dict:
+    """Detect cooking method from dish name and category."""
+    name = (dish.get("name") or "").lower()
+    cat = (dish.get("category") or "").lower()
+    text = name + " " + cat
+    return {
+        "fried": any(k in text for k in ["жарен", "обжарен", "поджарен", "панир", "в кляре", "во фритюр", "картофель фри"]),
+        "deep_fried": any(k in text for k in ["фри", "фритюр", "во фритюр"]),
+        "grilled": any(k in text for k in ["гриль", "на решетк", "на углях", "барбекю", "bbq", "мангал"]),
+        "smoked": any(k in text for k in ["копч", "смокед", "копчёный", "копченый"]),
+        "raw": any(k in text for k in ["карпаччо", "тартар", "севич", "сашими", "строган"]),
+        "baked": any(k in text for k in ["печён", "запечён", "в духовк", "в печи", "из духовки"]),
+    }
+
+
+def _calc_confidence(dish: dict) -> float:
+    """Calculate classification confidence score."""
+    score = 0.30  # base
+    if dish.get("allergens"):      score += 0.20  # has allergen data
+    if dish.get("kcal"):           score += 0.10  # has nutrition
+    if dish.get("protein_g"):      score += 0.05
+    if dish.get("description"):    score += 0.10  # has description
+    entity = dish.get("entity_type")
+    if entity and entity not in ("other", None):
+        score += 0.15  # clearly classified
+    if dish.get("restriction_flags"):
+        score += 0.10  # has flags
+    return round(min(score, 1.0), 2)
+
+
 def _classify_restriction_flags(allergens: list[str]) -> dict[str, bool]:
     """Build restriction_flags dict from allergens list."""
     # Combine all allergen strings into one searchable blob
@@ -185,6 +251,13 @@ def classify_dish(dish: dict) -> dict:
     enriched["can_be_primary_meal"] = can_be_primary_meal
     enriched["is_alcoholic"] = is_alcoholic
     enriched["restriction_flags"] = restriction_flags
+    enriched["hidden_derivatives"] = _detect_hidden_derivatives(
+        {**dish, "restriction_flags": restriction_flags}
+    )
+    enriched["cooking_profile"] = _detect_cooking_profile(dish)
+    enriched["confidence_score"] = _calc_confidence(
+        {**dish, "entity_type": entity_type, "restriction_flags": restriction_flags}
+    )
     enriched["_classified"] = True
     return enriched
 
@@ -216,6 +289,10 @@ def process_db(db_path: str, dry_run: bool) -> None:
         "dishes_classified": 0,
         "by_entity_type": {},
         "by_course_role": {},
+        "broth_base_uncertain": 0,
+        "has_hidden_derivatives": 0,
+        "confidence_high": 0,   # >= 0.7
+        "confidence_low": 0,    # < 0.5
     }
 
     updates: list[tuple[str, int]] = []  # (new_json, venue_id)
@@ -248,7 +325,15 @@ def process_db(db_path: str, dry_run: bool) -> None:
 
             stats["dishes_total"] += 1
 
-            if dish.get("_classified"):
+            # Always re-classify to ensure new fields (hidden_derivatives,
+            # cooking_profile, confidence_score) are present even on previously
+            # classified dishes.
+            needs_new_fields = (
+                "hidden_derivatives" not in dish
+                or "cooking_profile" not in dish
+                or "confidence_score" not in dish
+            )
+            if dish.get("_classified") and not needs_new_fields:
                 stats["dishes_skipped"] += 1
                 enriched_dishes.append(dish)
                 continue
@@ -262,6 +347,18 @@ def process_db(db_path: str, dry_run: bool) -> None:
             cr = classified["course_role"]
             stats["by_entity_type"][et] = stats["by_entity_type"].get(et, 0) + 1
             stats["by_course_role"][cr] = stats["by_course_role"].get(cr, 0) + 1
+
+            hd = classified.get("hidden_derivatives", [])
+            if hd:
+                stats["has_hidden_derivatives"] += 1
+            if "broth_base_uncertain" in hd:
+                stats["broth_base_uncertain"] += 1
+
+            cs = classified.get("confidence_score", 0.0)
+            if cs >= 0.7:
+                stats["confidence_high"] += 1
+            elif cs < 0.5:
+                stats["confidence_low"] += 1
 
         if venue_changed:
             stats["venues_updated"] += 1
@@ -295,6 +392,13 @@ def process_db(db_path: str, dry_run: bool) -> None:
     log.info("By course_role:")
     for k, v in sorted(stats["by_course_role"].items()):
         log.info("  %-12s : %d", k, v)
+    log.info("")
+    log.info("Hidden derivatives:")
+    log.info("  broth_base_uncertain : %d", stats["broth_base_uncertain"])
+    log.info("  any hidden derivative: %d", stats["has_hidden_derivatives"])
+    log.info("Confidence score:")
+    log.info("  high (>=0.7) : %d", stats["confidence_high"])
+    log.info("  low  (<0.5)  : %d", stats["confidence_low"])
 
 
 # ---------------------------------------------------------------------------

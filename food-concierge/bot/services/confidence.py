@@ -247,7 +247,7 @@ def calculate_confidence(
     else:
         level = ConfidenceLevel.INSUFFICIENT
 
-    return VenueConfidence(
+    confidence = VenueConfidence(
         venue_id=venue.get("id", 0),
         venue_name=venue.get("name", ""),
         level=level,
@@ -255,6 +255,25 @@ def calculate_confidence(
         risks=risks,
         data_completeness=completeness,
     )
+
+    # Use dish-level confidence scores if available
+    dish_confidences = []
+    for d in (matched_dishes or []):
+        dish_conf = d.get("confidence_score")
+        if dish_conf is not None:
+            dish_confidences.append(float(dish_conf))
+
+    if dish_confidences:
+        avg_dish_confidence = sum(dish_confidences) / len(dish_confidences)
+        # If dish data is weak — downgrade venue confidence
+        if avg_dish_confidence < 0.5:
+            # Demote from HIGH to MEDIUM, from MEDIUM to LOW
+            if confidence.level == ConfidenceLevel.HIGH:
+                confidence = VenueConfidence(level=ConfidenceLevel.MEDIUM, risks=confidence.risks)
+            elif confidence.level == ConfidenceLevel.MEDIUM:
+                confidence = VenueConfidence(level=ConfidenceLevel.LOW, risks=confidence.risks)
+
+    return confidence
 
 
 def format_risk_note(confidence: VenueConfidence) -> str | None:
@@ -294,6 +313,24 @@ def format_risk_note(confidence: VenueConfidence) -> str | None:
     if missing:
         return "ℹ️ Нет данных: " + ", ".join(missing)
     return None
+
+
+def dishes_safe_for_restrictions(
+    dishes: list[dict],
+    hard_restrictions: list[str],
+    min_confidence: float = 0.65,
+) -> list[dict]:
+    """
+    For T04 (hard allergens), return only dishes with sufficient confidence.
+    In safe mode, low-confidence dishes are excluded even if they *seem* safe.
+    """
+    safe = []
+    for d in dishes:
+        conf = d.get("confidence_score", 0.3)
+        if conf < min_confidence:
+            continue  # Can't guarantee safety for low-confidence dishes
+        safe.append(d)
+    return safe
 
 
 def filter_by_confidence(
