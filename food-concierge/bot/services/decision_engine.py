@@ -554,7 +554,50 @@ async def run_decision_engine(
             return True  # can't tell without classification, let through
         filtered_venues = [v for v in filtered_venues if _has_any_food(v)]
 
+    hard_restrictions = normalized.hard_restrictions
+    menu_context = _menu_request_context(normalized)
     user_for_ranking = _user_for_ranking(user, normalized)
+
+    # AC-6: VenueScore is computed only for venues that have ≥2 valid menu options.
+    # Pre-feasibility pass: load dishes and try to build options before ranking.
+    _budget_max_pre = normalized.budget_constraint.max_rub or user_for_ranking.get("budget_max") or 2000
+    _t04_safe = bool(normalized.hard_restrictions and (
+        normalized.request_family == "T04"
+        or any(r in normalized.hard_restrictions for r in ["no_nuts", "no_gluten", "no_sesame"])
+    ))
+    _dishes_cache: dict[int, list[dict]] = {}
+    _feasible_ids: set[int] = set()
+
+    for _v in filtered_venues:
+        _vid = _v.get("id")
+        if _vid is None:
+            continue
+        _dishes = _load_dishes_for_venue(_vid)
+        if _dishes is None:
+            _raw = _v.get("dishes_json") or _v.get("delivery_dishes_json") or "[]"
+            try:
+                _dishes = json.loads(_raw)
+            except Exception:
+                _dishes = []
+        if _t04_safe and _dishes:
+            from bot.services.confidence import dishes_safe_for_restrictions
+            _safe = dishes_safe_for_restrictions(_dishes, normalized.hard_restrictions, min_confidence=0.65)
+            if len(_safe) >= 2:
+                _dishes = _safe
+        _pre_opts = generate_menu_options(
+            dishes=_dishes,
+            user_restrictions=hard_restrictions,
+            budget_max=_budget_max_pre,
+            matched_dishes=[],
+            request_context=menu_context,
+            soft_exclusions=normalized.soft_exclusions,
+        )
+        if len(_pre_opts) >= 2:
+            _feasible_ids.add(_vid)
+            _dishes_cache[_vid] = _dishes
+
+    filtered_venues = [v for v in filtered_venues if v.get("id") in _feasible_ids]
+
     weights = REQUEST_FAMILY_WEIGHTS.get(normalized.request_family or "", None)
     scored = rank_venues(
         venues=filtered_venues,
@@ -570,8 +613,6 @@ async def run_decision_engine(
 
     confidences: dict[int, VenueConfidence] = {}
     options_by_venue: dict[int, list[dict]] = {}
-    menu_context = _menu_request_context(normalized)
-    hard_restrictions = normalized.hard_restrictions
 
     for sv in scored:
         venue_id = sv.venue.get("id")
@@ -598,30 +639,10 @@ async def run_decision_engine(
             sv.rejection_reason = sv.rejection_reason or "too_slow"
             continue
 
-        dishes = _load_dishes_for_venue(venue_id)
-
+        # Use cached dishes from pre-feasibility pass (AC-6)
+        dishes = _dishes_cache.get(venue_id)
         if dishes is None:
-            # Fallback to dishes_json
-            raw_dishes = sv.venue.get("dishes_json") or sv.venue.get("delivery_dishes_json") or "[]"
-            try:
-                dishes = json.loads(raw_dishes)
-            except Exception:
-                dishes = []
-
-        # T04 safe mode: filter to high-confidence dishes only
-        if normalized.hard_restrictions and (
-            normalized.request_family == "T04"
-            or any(r in normalized.hard_restrictions for r in ["no_nuts", "no_gluten", "no_sesame"])
-        ):
-            from bot.services.confidence import dishes_safe_for_restrictions
-            safe_dishes_for_options = dishes_safe_for_restrictions(
-                dishes,
-                normalized.hard_restrictions,
-                min_confidence=0.65,
-            )
-            # Only use filtered list if it has enough dishes for at least one option
-            if len(safe_dishes_for_options) >= 2:
-                dishes = safe_dishes_for_options
+            dishes = []
 
         options = generate_menu_options(
             dishes=dishes,
