@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+from bot.db.database import get_db_path
 from bot.services.composer import RecommendationCard, compose_recommendations
 from bot.services.confidence import ConfidenceLevel, VenueConfidence, calculate_confidence
 from bot.services.dietary import canonicalize_restrictions
@@ -116,6 +117,85 @@ BLOCKING_CLARIFY_FLAGS: set[str] = {
     "budget_scope",
     "actual_party",
 }
+
+
+def _load_dishes_for_venue(venue_id: int) -> list[dict] | None:
+    """
+    Load dishes from relational tables if available.
+    Returns None if no data in dishes table for this venue.
+    Falls back to None → caller uses dishes_json.
+    """
+    try:
+        import sqlite3
+        path = get_db_path()
+        conn = sqlite3.connect(path)
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+        cur.execute("""
+            SELECT
+                d.id, d.name, d.description, d.category, d.price as price,
+                d.kcal, d.protein_g, d.fat_g, d.carbs_g, d.allergens, d.tags,
+                d.is_available,
+                dc.entity_type, dc.course_role, dc.can_be_primary_meal, dc.is_alcoholic,
+                dc.goal_tags as dc_goal_tags,
+                df.contains_meat, df.contains_fish, df.contains_seafood,
+                df.contains_dairy, df.contains_egg, df.contains_gluten,
+                df.contains_nuts, df.contains_sesame,
+                df.contains_animal_broth, df.broth_base_uncertain,
+                dcp.fried_flag, dcp.grilled_flag, dcp.smoked_flag
+            FROM dishes d
+            LEFT JOIN dish_classification dc ON dc.dish_id = d.id
+            LEFT JOIN dish_flags df ON df.dish_id = d.id
+            LEFT JOIN dish_cooking_profile dcp ON dcp.dish_id = d.id
+            WHERE d.venue_id = ? AND d.is_available != 0
+            ORDER BY d.id
+        """, (venue_id,))
+
+        rows = cur.fetchall()
+        conn.close()
+
+        if not rows:
+            return None  # No data — use dishes_json fallback
+
+        dishes = []
+        for row in rows:
+            d = dict(row)
+            # Build restriction_flags from boolean columns
+            d["restriction_flags"] = {
+                "contains_meat": bool(d.pop("contains_meat", False) or False),
+                "contains_fish": bool(d.pop("contains_fish", False) or False),
+                "contains_seafood": bool(d.pop("contains_seafood", False) or False),
+                "contains_dairy": bool(d.pop("contains_dairy", False) or False),
+                "contains_egg": bool(d.pop("contains_egg", False) or False),
+                "contains_gluten": bool(d.pop("contains_gluten", False) or False),
+                "contains_nuts": bool(d.pop("contains_nuts", False) or False),
+                "contains_sesame": bool(d.pop("contains_sesame", False) or False),
+            }
+            # Build hidden_derivatives
+            hidden = []
+            if d.pop("contains_animal_broth", False):
+                hidden.append("meat_broth")
+            if d.pop("broth_base_uncertain", False):
+                hidden.append("broth_base_uncertain")
+            d["hidden_derivatives"] = hidden
+            # Build cooking_profile
+            d["cooking_profile"] = {
+                "fried": bool(d.pop("fried_flag", False) or False),
+                "grilled": bool(d.pop("grilled_flag", False) or False),
+                "smoked": bool(d.pop("smoked_flag", False) or False),
+            }
+            # Normalize classification fields
+            d["can_be_primary_meal"] = bool(d.get("can_be_primary_meal", False))
+            d["is_alcoholic"] = bool(d.get("is_alcoholic", False))
+            d["_classified"] = True
+            # Clean up None values in flags
+            d["restriction_flags"] = {k: v for k, v in d["restriction_flags"].items() if v is not None}
+            dishes.append(d)
+
+        return dishes
+    except Exception:
+        return None  # Any error → fallback to dishes_json
 
 
 def _midpoint(a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float]:
@@ -518,11 +598,15 @@ async def run_decision_engine(
             sv.rejection_reason = sv.rejection_reason or "too_slow"
             continue
 
-        raw_dishes = sv.venue.get("dishes_json") or sv.venue.get("delivery_dishes_json") or "[]"
-        try:
-            dishes = json.loads(raw_dishes)
-        except Exception:
-            dishes = []
+        dishes = _load_dishes_for_venue(venue_id)
+
+        if dishes is None:
+            # Fallback to dishes_json
+            raw_dishes = sv.venue.get("dishes_json") or sv.venue.get("delivery_dishes_json") or "[]"
+            try:
+                dishes = json.loads(raw_dishes)
+            except Exception:
+                dishes = []
 
         # T04 safe mode: filter to high-confidence dishes only
         if normalized.hard_restrictions and (

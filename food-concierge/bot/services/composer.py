@@ -80,6 +80,35 @@ def _venue_coords(venue: dict) -> tuple[float, float] | None:
     return None
 
 
+def _venue_cuisine(venue: dict) -> str:
+    """Extract primary cuisine tag from venue dict."""
+    import json as _json
+    cuisine = venue.get("cuisine") or ""
+    tags = venue.get("tags_json") or ""
+    if isinstance(tags, str):
+        try:
+            tags = _json.loads(tags)
+        except Exception:
+            tags = {}
+    if isinstance(tags, dict):
+        cuisines = tags.get("cuisines") or tags.get("cuisine") or []
+        if cuisines:
+            return (cuisines[0] if isinstance(cuisines, list) else str(cuisines)).lower().strip()
+    return cuisine.lower().strip()
+
+
+def _venue_price_band(venue: dict) -> str:
+    """Bucket avg_check into price bands."""
+    avg = venue.get("avg_check") or 0
+    if avg <= 600:
+        return "budget"
+    if avg <= 1200:
+        return "mid"
+    if avg <= 2500:
+        return "upper_mid"
+    return "premium"
+
+
 # ---------------------------------------------------------------------------
 # Fit explanation generation
 # ---------------------------------------------------------------------------
@@ -211,35 +240,55 @@ def _build_card(
 def apply_diversity_filter(
     cards: list[ScoredVenue],
     min_dist_km: float,
+    max_same_cuisine: int = 2,
+    max_same_price_band: int = 2,
 ) -> list[ScoredVenue]:
-    """Remove venues too close to each other (keep higher-scored one).
+    """Filter venues for diversity:
 
-    Input must be sorted by total_score DESC. For each pair that is closer
-    than *min_dist_km*, the lower-scored venue is removed.
+    - Geographic: keep cards >= min_dist_km apart (existing logic)
+    - Cuisine: max max_same_cuisine cards with same cuisine
+    - Price band: max max_same_price_band cards in same price band
+
+    Input must be sorted by total_score DESC. Higher-scored venues are kept.
     """
     if not cards:
         return cards
 
     kept: list[ScoredVenue] = []
+    cuisine_counts: dict[str, int] = {}
+    price_band_counts: dict[str, int] = {}
 
     for candidate in cards:
         c_coords = _venue_coords(candidate.venue)
-        if c_coords is None:
-            kept.append(candidate)
+
+        # Geo check (existing logic)
+        too_close = False
+        if c_coords is not None:
+            for already in kept:
+                a_coords = _venue_coords(already.venue)
+                if a_coords is None:
+                    continue
+                dist = _haversine_km(c_coords[0], c_coords[1], a_coords[0], a_coords[1])
+                if dist < min_dist_km:
+                    too_close = True
+                    break
+        if too_close:
             continue
 
-        too_close = False
-        for already in kept:
-            a_coords = _venue_coords(already.venue)
-            if a_coords is None:
-                continue
-            dist = _haversine_km(c_coords[0], c_coords[1], a_coords[0], a_coords[1])
-            if dist < min_dist_km:
-                too_close = True
-                break
+        # Cuisine diversity check
+        cuisine = _venue_cuisine(candidate.venue)
+        if cuisine and cuisine_counts.get(cuisine, 0) >= max_same_cuisine:
+            continue
 
-        if not too_close:
-            kept.append(candidate)
+        # Price band diversity check
+        band = _venue_price_band(candidate.venue)
+        if price_band_counts.get(band, 0) >= max_same_price_band:
+            continue
+
+        kept.append(candidate)
+        if cuisine:
+            cuisine_counts[cuisine] = cuisine_counts.get(cuisine, 0) + 1
+        price_band_counts[band] = price_band_counts.get(band, 0) + 1
 
     return kept
 
@@ -378,4 +427,14 @@ def compose_recommendations(
         familiar_cards = [_build_card(preferred, conf, "familiar")]
         new_cards = new_cards[: max(0, TARGET_CARDS - 1)]
 
-    return familiar_cards + new_cards
+    final_cards = familiar_cards + new_cards
+
+    # Ensure explanation diversity — shuffle if top-2 start identically
+    if len(final_cards) >= 2:
+        first_words = [c.fit_explanation.split()[0] if c.fit_explanation else "" for c in final_cards[:2]]
+        if first_words[0] == first_words[1] and first_words[0]:
+            # Swap second and third if available
+            if len(final_cards) >= 3:
+                final_cards[1], final_cards[2] = final_cards[2], final_cards[1]
+
+    return final_cards
