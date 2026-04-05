@@ -241,7 +241,33 @@ def restriction_keywords(restriction: str) -> list[str]:
     return RESTRICTION_KEYWORDS.get(canonical, [canonical])
 
 
+_RESTRICTION_FLAG_MAP: dict[str, list[str]] = {
+    "no_meat": ["contains_meat"],
+    "no_poultry": ["contains_meat"],          # poultry is included in contains_meat
+    "vegetarian": ["contains_meat", "contains_fish", "contains_seafood"],
+    "vegetarian_lacto_ovo": ["contains_meat", "contains_fish", "contains_seafood"],
+    "vegan": ["contains_meat", "contains_fish", "contains_seafood", "contains_dairy", "contains_egg"],
+    "no_fish": ["contains_fish"],
+    "no_seafood": ["contains_seafood"],
+    "no_dairy": ["contains_dairy"],
+    "no_egg": ["contains_egg"],
+    "no_eggs": ["contains_egg"],
+    "no_gluten": ["contains_gluten"],
+    "no_nuts": ["contains_nuts"],
+    "no_sesame": ["contains_sesame"],
+}
+
+
 def dish_conflicts_with_restriction(dish: dict, restriction: str) -> bool:
+    # Fast path: use structured flags if available
+    if dish.get("_classified") and "restriction_flags" in dish:
+        flags = dish["restriction_flags"]
+        canonical = canonicalize_restriction(restriction)
+        conflicting_flags = _RESTRICTION_FLAG_MAP.get(canonical or "", [])
+        if conflicting_flags:
+            return any(flags.get(flag, False) for flag in conflicting_flags)
+        # No mapping found — fall through to text matching
+
     keywords = restriction_keywords(restriction)
     if not keywords:
         return False
