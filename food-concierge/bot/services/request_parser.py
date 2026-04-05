@@ -6,6 +6,7 @@ Level C: AI fallback (only when A+B signals are still weak)
 """
 from __future__ import annotations
 
+import datetime
 import json
 import json as _json
 import logging
@@ -130,16 +131,16 @@ SOFT_EXCLUSION_RULES: list[tuple[str, str]] = [
 
 BUDGET_PATTERNS: list[tuple[str, object, bool]] = [
     # (pattern, extractor, strict)
-    (r"до\s*(\d{3,5})\s*(?:₽|руб|р)?", lambda m: int(m.group(1)), True),
+    (r"до\s*(\d{3,5})\s*(?:₽|рублей|рубл[её]й|рублях|рубл|руб|р\.?)?", lambda m: int(m.group(1)), True),
     (r"не\s+более\s*(\d{3,5})", lambda m: int(m.group(1)), True),
     (r"не\s+дороже\s*(\d{3,5})", lambda m: int(m.group(1)), True),
     (r"максимум\s*(\d{3,5})", lambda m: int(m.group(1)), True),
     (r"в\s+пределах\s*(\d{3,5})", lambda m: int(m.group(1)), True),
     (r"бюджет\s+до\s*(\d{3,5})", lambda m: int(m.group(1)), True),
     (r"бюджет\s*(\d{3,5})", lambda m: int(m.group(1)), False),
-    (r"за\s*(\d{3,5})\s*(?:₽|руб|р)\b", lambda m: int(m.group(1)), False),
-    (r"в\s*(\d{3,5})\s*(?:₽|руб|р)\b", lambda m: int(m.group(1)), False),
-    (r"(\d{3,5})\s*(?:₽|руб|р)\b", lambda m: int(m.group(1)), False),
+    (r"за\s*(\d{3,5})\s*(?:₽|рублей|рубл[её]й|рублях|рубл|руб|р\.?)", lambda m: int(m.group(1)), False),
+    (r"в\s*(\d{3,5})\s*(?:₽|рублей|рубл[её]й|рублях|рубл|руб|р\.?)", lambda m: int(m.group(1)), False),
+    (r"(\d{3,5})\s*(?:₽|рублей|рубл[её]й|рублях|рубл|руб|р\.?)", lambda m: int(m.group(1)), False),
     (r"д[её]шево|недорого|бюджетно|подешевле", lambda m: 700, False),
     (r"средн", lambda m: 1200, False),
     (r"без\s+ограничений|без\s+лимита|деньги\s+не\s+важн|любой\s+бюджет", None, False),
@@ -805,6 +806,37 @@ def _detect_request_family(req: RecommendationRequest) -> str | None:
     return None
 
 
+def _detect_time_context(query: str) -> tuple[str | None, str | None]:
+    """Return (intent_consumption, request_family) from time keywords or current time.
+
+    T17: Time-of-day detection — explicit keywords take priority over clock inference.
+    """
+    q = query.lower()
+
+    # Explicit keywords take priority
+    if any(k in q for k in ["завтрак", "утром", "с утра", "бранч", "brunch"]):
+        return "breakfast", "T17"
+    if any(k in q for k in ["обед", "ланч", "бизнес-ланч", "lunch"]):
+        return "lunch", "T17"
+    if any(k in q for k in ["поздний ужин", "поздно вечером", "ночью"]):
+        return "late_dinner", "T17"
+    if any(k in q for k in ["ужин", "вечером", "dinner"]):
+        return "dinner", "T17"
+    if any(k in q for k in ["кофе с", "кофе и", "кофе плюс"]):
+        return "coffee_and_food", None
+
+    # If no explicit keyword — infer from current time (no request_family override)
+    hour = datetime.datetime.now().hour
+    if 6 <= hour < 11:
+        return "breakfast", None   # Morning — suggest breakfast context
+    if 11 <= hour < 15:
+        return "lunch", None       # Noon — lunch context
+    if 18 <= hour < 22:
+        return "dinner", None      # Evening — dinner context
+
+    return None, None
+
+
 def _parse_text(text: str, req: RecommendationRequest) -> int:
     signals = 0
     t = text.lower()
@@ -896,6 +928,19 @@ def _parse_text(text: str, req: RecommendationRequest) -> int:
             if re.search(pattern, t):
                 req.intent_consumption = intent
                 break
+
+    # T17: Time-of-day detection — fills intent_consumption and request_family if not yet set
+    if req.intent_consumption is None:
+        _tc_intent, _tc_family = _detect_time_context(text)
+        if _tc_intent is not None:
+            req.intent_consumption = _tc_intent
+        # Only set request_family from time context if it's not already determined
+        if _tc_family is not None and req.request_family is None:
+            req.request_family = _tc_family
+    elif req.intent_consumption in ("breakfast", "lunch", "dinner", "late_dinner"):
+        # intent already set — promote to T17 if request_family is still empty
+        if req.request_family is None:
+            req.request_family = "T17"
 
     # Enrich goal_tags for T10/T11/T12/T13 based on explicit keywords
     if re.search(r"встреч\w*|деловой|коллег\w*|переговор|бизнес|инвестор|обсудить\s+проект|с\s+клиент", t):

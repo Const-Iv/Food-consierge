@@ -524,6 +524,21 @@ async def run_decision_engine(
         except Exception:
             dishes = []
 
+        # T04 safe mode: filter to high-confidence dishes only
+        if normalized.hard_restrictions and (
+            normalized.request_family == "T04"
+            or any(r in normalized.hard_restrictions for r in ["no_nuts", "no_gluten", "no_sesame"])
+        ):
+            from bot.services.confidence import dishes_safe_for_restrictions
+            safe_dishes_for_options = dishes_safe_for_restrictions(
+                dishes,
+                normalized.hard_restrictions,
+                min_confidence=0.65,
+            )
+            # Only use filtered list if it has enough dishes for at least one option
+            if len(safe_dishes_for_options) >= 2:
+                dishes = safe_dishes_for_options
+
         options = generate_menu_options(
             dishes=dishes,
             user_restrictions=hard_restrictions,

@@ -268,6 +268,24 @@ def dish_conflicts_with_restriction(dish: dict, restriction: str) -> bool:
             return any(flags.get(flag, False) for flag in conflicting_flags)
         # No mapping found — fall through to text matching
 
+    # Check hidden_derivatives for animal-origin conflicts
+    hidden = dish.get("hidden_derivatives") or []
+    if hidden:
+        canonical = canonicalize_restriction(restriction)
+        if canonical in ("no_meat", "vegetarian", "vegetarian_lacto_ovo", "vegan"):
+            if "meat_broth" in hidden:
+                return True  # Dish contains meat broth — conflicts with no_meat/vegan
+            if "broth_base_uncertain" in hidden:
+                # Soft signal: uncertain broth — return True only in safe mode
+                if dish.get("confidence_score", 1.0) < 0.6:
+                    return True
+        if canonical in ("no_fish", "vegan"):
+            if "fish_broth" in hidden:
+                return True
+        if canonical in ("no_dairy", "vegan"):
+            if "sauce_uncertain" in hidden and dish.get("confidence_score", 1.0) < 0.5:
+                return True
+
     keywords = restriction_keywords(restriction)
     if not keywords:
         return False
