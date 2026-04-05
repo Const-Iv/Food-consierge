@@ -231,18 +231,22 @@ GOAL_RULES: list[tuple[str, str]] = [
 
 
 CUISINE_RULES: list[tuple[str, str]] = [
-    (r"итальян", "italian"),
-    (r"японск\w*\s+кухн|япон", "japanese"),
-    (r"грузин", "georgian"),
+    (r"итальян|пицц|паст", "italian"),
+    (r"японск\w*\s+кухн|япон|суши|ролл\w*|рамен", "japanese"),
+    (r"грузин|хачапур|хинкал", "georgian"),
     (r"азиат", "asian"),
-    (r"китай", "chinese"),
+    (r"китай|вок|дим[-\s]?сам", "chinese"),
     (r"корей", "korean"),
-    (r"тайск", "thai"),
+    (r"тайск|том[-\s]?ям", "thai"),
     (r"вьет", "vietnamese"),
     (r"кавказ", "caucasian"),
-    (r"узбек", "uzbek"),
-    (r"мексикан", "mexican"),
+    (r"узбек|плов", "uzbek"),
+    (r"мексикан|бурит|тако", "mexican"),
     (r"ближневосточ|хумус|пита", "middle_eastern"),
+    (r"французск|круассан", "french"),
+    (r"американск|бургер", "american"),
+    (r"индийск|карри", "indian"),
+    (r"русск|борщ|пельмен", "russian"),
     (r"европейск|домашн\w*\s+европ", "european"),
     (r"боулы?\s+или\s+что[-\s]?то\s+в\s+этом\s+духе", "healthy_bowls"),
 ]
@@ -418,6 +422,34 @@ RECOVERY_PATTERNS: tuple[str, ...] = (
     r"comfort",
     r"щадящ",
 )
+
+
+_BODY_STATE_KEYWORDS: dict[str, list[str]] = {
+    "recovery": [
+        "поправляюсь", "болею", "после болезни", "плохо себя чувствую",
+        "не здоров", "желудок", "расстройство", "похмелье", "тяжело",
+        "слабость", "нет сил", "не могу есть тяжёлое",
+    ],
+    "post_workout": [
+        "после тренировки", "после спортзала", "после зала", "после пробежки",
+        "после workout", "нужен белок", "восстановление после",
+    ],
+    "tired": [
+        "устал", "устала", "нет энергии", "нужно взбодриться",
+        "хочу сил", "комфортная еда", "comfort food",
+    ],
+}
+
+
+_SOFT_EXCLUSION_PATTERNS: list[tuple[str, bool]] = [
+    (r"не\s+люблю\s+(\w+)", True),
+    (r"не\s+хочу\s+(\w+)", True),
+    (r"стараюсь\s+без\s+(\w+)", True),
+    (r"по\s+возможности\s+без\s+(\w+)", True),
+    (r"желательно\s+без\s+(\w+)", True),
+    (r"сегодня\s+не\s+хочу\s+(\w+)", True),
+    (r"не\s+очень\s+люблю\s+(\w+)", True),
+]
 
 
 AMBIGUOUS_CLARIFY_FLAGS: set[str] = {
@@ -908,6 +940,33 @@ def _parse_text(text: str, req: RecommendationRequest) -> int:
 
     signals += _parse_cuisine(t, req)
     signals += _parse_exact_dish(t, req)
+
+    # T18: Body state detection
+    for state, keywords in _BODY_STATE_KEYWORDS.items():
+        if any(k in t for k in keywords):
+            if state == "recovery":
+                if _append_unique(req.goal_tags, "lighter"):
+                    signals += 1
+                _merge_soft(req, "low_spice")
+            elif state == "post_workout":
+                if _append_unique(req.goal_tags, "protein_first"):
+                    signals += 1
+                _append_unique(req.goal_tags, "post_workout")
+            elif state == "tired":
+                if _append_unique(req.goal_tags, "comfort_food"):
+                    signals += 1
+            break
+
+    # T03: Generic soft exclusion patterns ("не хочу X", "не люблю X", etc.)
+    for pattern, _ in _SOFT_EXCLUSION_PATTERNS:
+        for m in re.finditer(pattern, t):
+            ingredient = m.group(1)
+            # Skip short stop-words and already-handled restriction nouns
+            if len(ingredient) > 2 and not re.search(
+                r"^(?:и|в|на|с|у|к|о|а|но|это|все|там|так|мне|ему|ей|нас|вас)$",
+                ingredient,
+            ):
+                _merge_soft(req, ingredient)
 
     if req.party_size is None:
         party_size = _parse_party_size(t)
