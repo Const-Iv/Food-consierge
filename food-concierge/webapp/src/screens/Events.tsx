@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getEvents, getEventsToday, getEventsWeek, getEventsByInterest, getInterests, type VenueEvent, type InterestMeta } from '../api/client'
+import { getEvents, getEventsToday, getEventsWeek, getEventsByInterest, getInterests, getCityEvents, type VenueEvent, type InterestMeta } from '../api/client'
 
 const TYPE_TABS = [
   { key: 'all', label: 'Все', icon: 'calendar_month' },
@@ -53,11 +53,12 @@ export default function Events({ onOpenVenue }: Props) {
   const [events, setEvents] = useState<VenueEvent[]>([])
   const [weekData, setWeekData] = useState<Record<string, VenueEvent[]>>({})
   const [todayData, setTodayData] = useState<VenueEvent[]>([])
+  const [cityData, setCityData] = useState<VenueEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [activeType, setActiveType] = useState<string>('event')
   const [activeInterest, setActiveInterest] = useState<string | null>(null)
   const [interests, setInterests] = useState<InterestMeta[]>([])
-  const [view, setView] = useState<'feed' | 'today' | 'week'>('feed')
+  const [view, setView] = useState<'feed' | 'today' | 'week' | 'city'>('feed')
   const [expandedId, setExpandedId] = useState<number | null>(null)
 
   useEffect(() => {
@@ -75,39 +76,28 @@ export default function Events({ onOpenVenue }: Props) {
       getEventsToday().then(data => { setTodayData(data); setLoading(false) }).catch(() => setLoading(false))
     } else if (view === 'week') {
       getEventsWeek().then(data => { setWeekData(data); setLoading(false) }).catch(() => setLoading(false))
+    } else if (view === 'city') {
+      getCityEvents(100).then(data => { setCityData(data); setLoading(false) }).catch(() => setLoading(false))
     }
   }, [view, activeType, activeInterest])
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e] px-4 pt-6 pb-4">
+    <div className="min-h-screen bg-[#180F0B] px-4 pt-6 pb-4">
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-4xl font-['Manrope'] font-extrabold text-white tracking-tight">АФИША</h2>
         <div className="flex p-1 bg-[#131313] rounded-full w-fit">
-          <button
-            onClick={() => setView('feed')}
-            className={`px-4 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
-              view === 'feed' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
-            }`}
-          >
-            Лента
-          </button>
-          <button
-            onClick={() => setView('today')}
-            className={`px-4 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
-              view === 'today' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
-            }`}
-          >
-            Сегодня
-          </button>
-          <button
-            onClick={() => setView('week')}
-            className={`px-4 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
-              view === 'week' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
-            }`}
-          >
-            Неделя
-          </button>
+          {(['feed', 'today', 'week', 'city'] as const).map(v => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              className={`px-3 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
+                view === v ? 'bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white' : 'text-[#ababab]'
+              }`}
+            >
+              {v === 'feed' ? 'Лента' : v === 'today' ? 'Сегодня' : v === 'week' ? 'Неделя' : 'Город'}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -121,8 +111,8 @@ export default function Events({ onOpenVenue }: Props) {
                 onClick={() => { setActiveType(t.key); setActiveInterest(null) }}
                 className={`flex items-center gap-1.5 whitespace-nowrap px-5 py-2 rounded-full font-['Inter'] text-xs uppercase tracking-wider font-bold transition-all shrink-0 ${
                   activeType === t.key && !activeInterest
-                    ? 'bg-[#cefc20] text-[#506500] shadow-[0_0_15px_rgba(206,252,32,0.3)]'
-                    : 'bg-[#262626] text-[#ababab]'
+                    ? 'bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white shadow-[0_0_15px_rgba(192,57,43,0.3)]'
+                    : 'bg-[#251e1b] text-[#ababab]'
                 }`}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{t.icon}</span>
@@ -138,7 +128,7 @@ export default function Events({ onOpenVenue }: Props) {
                   onClick={() => setActiveInterest(activeInterest === int.key ? null : int.key)}
                   className={`flex items-center gap-1.5 whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border ${
                     activeInterest === int.key
-                      ? 'border-[#cefc20]/60 text-[#cefc20] bg-[#cefc20]/10'
+                      ? 'border-[#C0392B]/60 text-[#C0392B] bg-[#C0392B]/10'
                       : 'border-[#262626] text-[#ababab] bg-transparent'
                   }`}
                 >
@@ -153,7 +143,7 @@ export default function Events({ onOpenVenue }: Props) {
 
       {loading ? (
         <div className="flex justify-center py-12">
-          <div className="animate-spin w-8 h-8 border-2 border-[#cefc20] border-t-transparent rounded-full" />
+          <div className="animate-spin w-8 h-8 border-2 border-[#C0392B] border-t-transparent rounded-full" />
         </div>
       ) : view === 'feed' ? (
         /* Feed view */
@@ -188,6 +178,24 @@ export default function Events({ onOpenVenue }: Props) {
             ))
           )}
         </div>
+      ) : view === 'city' ? (
+        /* City view — all Kirov events */
+        <div className="space-y-3">
+          {cityData.length === 0 ? (
+            <p className="text-center text-[#ababab] py-8">Нет городских событий</p>
+          ) : (
+            cityData.map(ev => (
+              <EventCard
+                key={ev.id}
+                event={ev}
+                expanded={expandedId === ev.id}
+                onToggle={() => setExpandedId(expandedId === ev.id ? null : ev.id)}
+                onOpenVenue={onOpenVenue}
+                cityMode
+              />
+            ))
+          )}
+        </div>
       ) : (
         /* Week view */
         <div className="space-y-4">
@@ -197,9 +205,9 @@ export default function Events({ onOpenVenue }: Props) {
             return (
               <div key={dow}>
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[#cefc20] font-semibold text-sm">{DOW_SHORT[dow]}</span>
+                  <span className="text-[#C0392B] font-semibold text-sm">{DOW_SHORT[dow]}</span>
                   <span className="text-[#ababab] text-xs">{dayEvents.length} событий</span>
-                  <div className="flex-1 h-px bg-[#262626]" />
+                  <div className="flex-1 h-px bg-[#251e1b]" />
                 </div>
                 <div className="space-y-2">
                   {dayEvents.map(ev => (
@@ -229,12 +237,14 @@ function EventCard({
   expanded,
   onToggle,
   onOpenVenue,
+  cityMode,
 }: {
   event: VenueEvent
   compact?: boolean
   expanded?: boolean
   onToggle?: () => void
   onOpenVenue?: (venueId: number) => void
+  cityMode?: boolean
 }) {
   const catIcon = CAT_ICONS[ev.category] || CAT_ICONS[ev.type] || 'event'
   const catColor = CAT_COLORS[ev.category] || CAT_COLORS[ev.type] || '#ababab'
@@ -286,12 +296,16 @@ function EventCard({
             {/* Venue + meta */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
               {ev.venue_name && (
-                <button
-                  onClick={() => ev.venue_id && onOpenVenue?.(ev.venue_id)}
-                  className="text-[#cefc20] text-xs font-medium hover:underline"
-                >
-                  {ev.venue_name}
-                </button>
+                ev.venue_id && !cityMode ? (
+                  <button
+                    onClick={() => onOpenVenue?.(ev.venue_id!)}
+                    className="text-[#C0392B] text-xs font-medium hover:underline"
+                  >
+                    {ev.venue_name}
+                  </button>
+                ) : (
+                  <span className="text-[#C0392B] text-xs font-medium">{ev.venue_name}</span>
+                )
               )}
               {ev.event_time && (
                 <span className="text-[#ababab] text-xs flex items-center gap-0.5">
@@ -336,7 +350,7 @@ function EventCard({
                 href={ev.source_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 mt-2 text-[#cefc20] text-xs opacity-70 hover:opacity-100"
+                className="inline-flex items-center gap-1 mt-2 text-[#C0392B] text-xs opacity-70 hover:opacity-100"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: 12 }}>open_in_new</span>
                 Источник

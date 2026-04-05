@@ -38,16 +38,16 @@ export default function History({ onRepeat }: HistoryProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#0e0e0e]">
-        <div className="animate-spin w-8 h-8 border-2 border-[#cefc20] border-t-transparent rounded-full" />
+      <div className="flex items-center justify-center min-h-screen bg-[#180F0B]">
+        <div className="animate-spin w-8 h-8 border-2 border-white border-t-transparent rounded-full" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e]">
-      <header className="sticky top-0 z-40 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5 px-5 pt-6 pb-4">
-        <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-1">Консьерж</p>
+    <div className="min-h-screen bg-[#180F0B]">
+      <header className="sticky top-0 z-40 bg-[#201612]/80 backdrop-blur-xl border-b border-white/5 px-5 pt-6 pb-4">
+        <p className="text-[10px] uppercase tracking-widest text-[#C0392B] mb-1">Консьерж</p>
         <h1 className="font-['Manrope'] text-3xl font-bold text-white">История</h1>
       </header>
 
@@ -73,7 +73,7 @@ export default function History({ onRepeat }: HistoryProps) {
                       <p className="font-semibold text-white truncate">{item.query_text || 'Запрос'}</p>
                       <p className="text-xs text-[#ababab] mt-0.5">{formatDate(item.created_at)}</p>
                       {item.venue_names && (
-                        <p className="text-xs text-[#cefc20] mt-1 truncate">{item.venue_names}</p>
+                        <p className="text-xs text-[#C0392B] mt-1 truncate">{item.venue_names}</p>
                       )}
                     </div>
                     <span className="material-symbols-outlined text-[#ababab] shrink-0">
@@ -90,11 +90,11 @@ export default function History({ onRepeat }: HistoryProps) {
                       </p>
                     )}
                     {item.choice && (
-                      <p className="text-xs text-[#cefc20] mb-3">Выбор: {item.choice}</p>
+                      <p className="text-xs text-[#C0392B] mb-3">Выбор: {item.choice}</p>
                     )}
                     <button
                       onClick={() => onRepeat(item.query_text)}
-                      className="px-6 py-2.5 bg-[#cefc20] text-[#506500] rounded-full text-sm font-semibold active:scale-95 transition-transform"
+                      className="px-6 py-2.5 bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white rounded-full text-sm font-semibold active:scale-95 transition-transform"
                     >
                       Повторить
                     </button>

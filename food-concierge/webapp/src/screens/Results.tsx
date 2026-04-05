@@ -56,7 +56,7 @@ interface ResultsProps {
 
 function confidenceBadge(level: string | null): { label: string; cls: string } {
   switch (level) {
-    case 'high': return { label: 'Отличный выбор', cls: 'bg-[#cefc20]/15 text-[#cefc20] border-[#cefc20]/20' }
+    case 'high': return { label: 'Отличный выбор', cls: 'bg-[#C0392B]/15 text-[#C0392B] border-[#C0392B]/20' }
     case 'medium': return { label: 'Хороший вариант', cls: 'bg-[#262626]/80 text-[#ababab] border-[#ababab]/20' }
     default: return { label: 'Новинка', cls: 'bg-[#131313]/80 text-[#ababab] border-[#ababab]/20' }
   }
@@ -102,7 +102,7 @@ function CardComponent({
     : null
 
   const badge = confidenceBadge(card.confidence_level)
-  const hasPhoto = !!card.photo
+  const hasPhoto = false
 
   const [menuExpanded, setMenuExpanded] = useState(false)
 
@@ -192,14 +192,14 @@ function CardComponent({
                 )}
               </div>
               {distanceLabel && (
-                <div className="flex items-center gap-1 text-[#cefc20] shrink-0 ml-2">
+                <div className="flex items-center gap-1 text-[#C0392B] shrink-0 ml-2">
                   <span className="material-symbols-outlined text-sm">schedule</span>
                   <span className="font-['Inter'] text-sm font-bold">{distanceLabel}</span>
                 </div>
               )}
             </div>
             {card.fit_explanation && (
-              <p className="text-[#ababab] text-sm leading-relaxed italic border-l-2 border-[#cefc20] pl-3 line-clamp-2">
+              <p className="text-[#ababab] text-sm leading-relaxed italic border-l-2 border-[#C0392B] pl-3 line-clamp-2">
                 "{card.fit_explanation}"
               </p>
             )}
@@ -224,7 +224,7 @@ function CardComponent({
             <div className="flex items-start justify-between">
               <h3 className="font-['Manrope'] text-2xl font-bold text-white">{card.name}</h3>
               {distanceLabel && (
-                <span className="text-[#cefc20] text-sm font-bold shrink-0 ml-2">{distanceLabel}</span>
+                <span className="text-[#C0392B] text-sm font-bold shrink-0 ml-2">{distanceLabel}</span>
               )}
             </div>
             <p className="text-[#ababab] text-sm mt-0.5">
@@ -244,7 +244,7 @@ function CardComponent({
               </p>
             )}
             {card.fit_explanation && (
-              <p className="text-[#ababab] text-sm mt-2 italic border-l-2 border-[#cefc20] pl-3">
+              <p className="text-[#ababab] text-sm mt-2 italic border-l-2 border-[#C0392B] pl-3">
                 "{card.fit_explanation}"
               </p>
             )}
@@ -277,8 +277,8 @@ function CardComponent({
           <div>
             <div className="grid grid-cols-2 gap-2">
               {priceItems.map((item, j) => (
-                <div key={j} className="bg-[#262626] p-3 rounded-lg border-l-2 border-[#cefc20]">
-                  <p className="font-['Inter'] text-[10px] text-[#cefc20] uppercase tracking-wider mb-1 truncate">{item.name}</p>
+                <div key={j} className="bg-[#262626] p-3 rounded-lg border-l-2 border-[#C0392B]">
+                  <p className="font-['Inter'] text-[10px] text-[#C0392B] uppercase tracking-wider mb-1 truncate">{item.name}</p>
                   <p className="text-lg font-bold text-white">{item.price} ₽</p>
                 </div>
               ))}
@@ -295,7 +295,7 @@ function CardComponent({
                     expanded: next,
                   })
                 }}
-                className="mt-2 w-full text-[#ababab] text-xs flex items-center justify-center gap-1 hover:text-[#cefc20] transition-colors"
+                className="mt-2 w-full text-[#ababab] text-xs flex items-center justify-center gap-1 hover:text-[#C0392B] transition-colors"
               >
                 <span className="material-symbols-outlined text-sm">
                   {menuExpanded ? 'expand_less' : 'expand_more'}
@@ -315,63 +315,53 @@ function CardComponent({
         )}
 
         {/* Action buttons */}
-        <div className="flex gap-2">
-          {card.url_2gis && (
-            <a
-              href={card.url_2gis}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: '2gis', rank })}
-              className="flex-1 h-11 bg-[#201f1f] flex items-center justify-center border border-[#262626] hover:bg-[#cefc20] hover:text-[#506500] hover:border-[#cefc20] transition-colors rounded-lg"
-            >
-              <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-white">2GIS</span>
-            </a>
-          )}
-          {card.url_yandex && (
-            <a
-              href={card.url_yandex}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: 'yandex', rank })}
-              className="flex-1 h-11 bg-[#201f1f] flex items-center justify-center border border-[#262626] hover:bg-[#cefc20] hover:text-[#506500] hover:border-[#cefc20] transition-colors rounded-lg"
-            >
-              <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-white">Яндекс</span>
-            </a>
-          )}
-          {!card.url_2gis && !card.url_yandex && onOpenVenue && (
-            <button
-              onClick={() => {
-                trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: 'detail', rank })
-                onOpenVenue(card.venue_id, card)
-              }}
-              className="flex-1 h-11 bg-[#cefc20] text-[#506500] font-bold text-sm rounded-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
-            >
-              Подробнее
-              <span className="material-symbols-outlined text-lg">arrow_forward</span>
-            </button>
-          )}
-          {card.phone && (
-            <a
-              href={`tel:${card.phone.replace(/[^\d+]/g, '')}`}
-              onClick={(e) => {
-                e.preventDefault()
-                trackEvent('phone_clicked', { venue_id: card.venue_id, venue_name: card.name, rank })
-                window.open(`tel:${card.phone!.replace(/[^\d+]/g, '')}`, '_self')
-              }}
-              className="w-11 h-11 bg-red-900/60 text-red-400 flex items-center justify-center rounded-lg hover:bg-red-400 hover:text-red-950 transition-colors"
-            >
-              <span className="material-symbols-outlined text-lg">call</span>
-            </a>
-          )}
-          {(card.url_2gis || card.url_yandex) && onOpenVenue && (
-            <button
-              onClick={() => onOpenVenue(card.venue_id, card)}
-              className="w-11 h-11 bg-[#201f1f] border border-[#262626] text-[#ababab] flex items-center justify-center rounded-lg hover:bg-[#cefc20] hover:text-[#506500] hover:border-[#cefc20] transition-colors"
-            >
-              <span className="material-symbols-outlined text-lg">info</span>
-            </button>
-          )}
-        </div>
+        {(() => {
+          const url2gis = card.url_2gis || `https://2gis.ru/search/${encodeURIComponent(card.name)}`
+          const urlYandex = card.url_yandex || `https://yandex.ru/maps/?text=${encodeURIComponent(card.name + (card.address ? ' ' + card.address : ''))}`
+          return (
+            <div className="flex gap-2">
+              <a
+                href={url2gis}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: '2gis', rank })}
+                className="flex-1 h-11 bg-[#1e1714] flex items-center justify-center border border-[#2e2420] hover:bg-[#C0392B]/20 hover:border-[#C0392B]/50 transition-colors rounded-lg"
+              >
+                <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-white">2GIS</span>
+              </a>
+              <a
+                href={urlYandex}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent('primary_cta_clicked', { venue_id: card.venue_id, venue_name: card.name, cta: 'yandex', rank })}
+                className="flex-1 h-11 bg-[#1e1714] flex items-center justify-center border border-[#2e2420] hover:bg-[#C0392B]/20 hover:border-[#C0392B]/50 transition-colors rounded-lg"
+              >
+                <span className="font-['Inter'] text-[11px] font-bold uppercase tracking-widest text-white">Яндекс</span>
+              </a>
+              {card.phone && (
+                <a
+                  href={`tel:${card.phone.replace(/[^\d+]/g, '')}`}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    trackEvent('phone_clicked', { venue_id: card.venue_id, venue_name: card.name, rank })
+                    window.open(`tel:${card.phone!.replace(/[^\d+]/g, '')}`, '_self')
+                  }}
+                  className="w-11 h-11 bg-red-900/40 text-red-400 flex items-center justify-center rounded-lg hover:bg-red-900/70 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-lg">call</span>
+                </a>
+              )}
+              {onOpenVenue && (
+                <button
+                  onClick={() => onOpenVenue(card.venue_id, card)}
+                  className="w-11 h-11 bg-[#1e1714] border border-[#2e2420] text-[#ababab] flex items-center justify-center rounded-lg hover:bg-[#C0392B]/20 hover:border-[#C0392B]/50 hover:text-white transition-colors"
+                >
+                  <span className="material-symbols-outlined text-lg">info</span>
+                </button>
+              )}
+            </div>
+          )
+        })()}
       </div>
     </article>
   )
@@ -405,12 +395,12 @@ export default function Results({
   }, [showBanner])
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e]">
+    <div className="min-h-screen bg-[#180F0B]">
       {/* Header */}
-      <header className="fixed top-0 w-full z-40 flex items-center justify-between px-5 h-16 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
+      <header className="fixed top-0 w-full z-40 flex items-center justify-between px-5 h-16 bg-[#201612]/80 backdrop-blur-xl border-b border-white/5">
         <button
           onClick={onBack}
-          className="p-2 text-[#ababab] hover:text-[#cefc20] transition-colors"
+          className="p-2 text-[#ababab] hover:text-[#C0392B] transition-colors"
         >
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
@@ -438,7 +428,7 @@ export default function Results({
             {hasMore && !showAll && (
               <button
                 onClick={() => { setShowAll(true); trackEvent('show_more_clicked') }}
-                className="w-full py-4 rounded-xl border border-[#cefc20]/30 bg-[#cefc20]/5 text-[#cefc20] font-['Manrope'] font-bold text-base active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                className="w-full py-4 rounded-xl border border-[#C0392B]/30 bg-[#C0392B]/5 text-[#C0392B] font-['Manrope'] font-bold text-base active:scale-[0.98] transition-all flex items-center justify-center gap-2"
               >
                 <span className="material-symbols-outlined text-xl">expand_more</span>
                 Покажи ещё {cards.length - primaryCount} вариант{cards.length - primaryCount === 1 ? '' : cards.length - primaryCount < 5 ? 'а' : 'ов'}
@@ -462,7 +452,7 @@ export default function Results({
                       {v.id && (
                         <button
                           onClick={() => onOpenVenue?.(v.id!)}
-                          className="text-[#cefc20] p-1"
+                          className="text-[#C0392B] p-1"
                         >
                           <span className="material-symbols-outlined">chevron_right</span>
                         </button>
@@ -478,7 +468,7 @@ export default function Results({
         {/* Soft-conversion banner for guest users */}
         {showBanner && (
           <div className="bg-[#262626] rounded-xl p-5 flex flex-col items-center text-center space-y-3">
-            <span className="material-symbols-outlined text-[#cefc20] text-3xl">bookmark_add</span>
+            <span className="material-symbols-outlined text-[#C0392B] text-3xl">bookmark_add</span>
             <h3 className="font-['Manrope'] text-lg font-bold text-white">Сохранить предпочтения?</h3>
             <p className="text-[#ababab] text-sm leading-relaxed">
               Рекомендации станут точнее — сервис запомнит ваши ограничения
@@ -488,7 +478,7 @@ export default function Results({
                 trackEvent('soft_conversion_accepted')
                 onStartOnboarding?.()
               }}
-              className="w-full h-11 bg-[#cefc20] text-[#0e0e0e] font-['Inter'] font-bold text-sm rounded-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
+              className="w-full h-11 bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white font-['Inter'] font-bold text-sm rounded-lg flex items-center justify-center gap-2 active:scale-95 transition-transform"
             >
               Настроить профиль
               <span className="material-symbols-outlined text-lg">arrow_forward</span>

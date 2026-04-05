@@ -234,6 +234,7 @@ export interface VenueEvent {
   image_url: string | null
   venue_name: string | null
   venue_address: string | null
+  venue_name_raw: string | null
 }
 
 export async function getEvents(type?: string, limit = 50): Promise<VenueEvent[]> {
@@ -257,6 +258,13 @@ export async function getEventsWeek(): Promise<Record<string, VenueEvent[]>> {
   const res = await fetch(`${BASE}/events/week`, { headers: authHeaders() })
   if (!res.ok) return {}
   return res.json()
+}
+
+export async function getCityEvents(limit = 50): Promise<VenueEvent[]> {
+  const res = await fetch(`${BASE}/events/city?limit=${limit}`, { headers: authHeaders() })
+  if (!res.ok) return []
+  const data = await res.json()
+  return Array.isArray(data) ? data : data.events || []
 }
 
 export interface InterestMeta {

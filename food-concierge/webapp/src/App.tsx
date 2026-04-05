@@ -139,8 +139,8 @@ export default function App() {
   const renderContent = () => {
     if (!authChecked) {
       return (
-        <div className="flex items-center justify-center min-h-screen bg-[#0e0e0e]">
-          <div className="animate-spin w-8 h-8 border-2 border-[#cefc20] border-t-transparent rounded-full" />
+        <div className="flex items-center justify-center min-h-screen bg-[#180F0B]">
+          <div className="animate-spin w-8 h-8 border-2 border-[#C0392B] border-t-transparent rounded-full" />
         </div>
       )
     }
@@ -217,9 +217,9 @@ export default function App() {
 
     if (screen === 'loading') {
       return (
-        <div className="flex items-center justify-center min-h-screen bg-[#0e0e0e]">
+        <div className="flex items-center justify-center min-h-screen bg-[#180F0B]">
           <div className="text-center">
-            <div className="animate-spin w-10 h-10 border-2 border-[#cefc20] border-t-transparent rounded-full mx-auto mb-4" />
+            <div className="animate-spin w-10 h-10 border-2 border-[#C0392B] border-t-transparent rounded-full mx-auto mb-4" />
             <p className="font-['Manrope'] text-lg text-[#adaaaa] italic">Подбираю варианты...</p>
           </div>
         </div>
@@ -253,25 +253,20 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e]">
+    <div className="min-h-screen bg-[#180F0B]">
       <div className="pb-24">{renderContent()}</div>
 
       {surveyIntent && <SurveyModal intent={surveyIntent} onClose={handleSurveyClose} />}
 
       {showNav && (
-        <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] z-50 flex justify-around items-center h-18 px-4 bg-[#131313]/70 backdrop-blur-2xl rounded-full shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
+        <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] z-50 flex justify-around items-center h-18 px-4 bg-[#1a0e0b]/80 backdrop-blur-2xl rounded-full shadow-[0_20px_40px_rgba(0,0,0,0.5)]">
           <NavButton
             icon="explore"
             label="Поиск"
             active={tab === 'search'}
             onClick={() => switchTab('search')}
           />
-          <NavButton
-            icon="pin_drop"
-            label="Места"
-            active={tab === 'venues'}
-            onClick={() => switchTab('venues')}
-          />
+          {/* Места временно скрыты */}
           <NavButton
             icon="event"
             label="Афиша"
@@ -312,7 +307,7 @@ function NavButton({
       onClick={onClick}
       className={`flex flex-col items-center justify-center px-3 py-1 rounded-lg transition-all duration-200 active:scale-90 ${
         active
-          ? 'text-[#cefc20]'
+          ? 'text-[#C0392B]'
           : 'text-[#ababab] hover:text-[#d0cdcd]'
       }`}
     >
@@ -322,7 +317,7 @@ function NavButton({
       >
         {icon}
       </span>
-      <span className={`text-[10px] uppercase tracking-widest font-semibold mt-0.5 ${active ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>
+      <span className={`text-[10px] uppercase tracking-widest font-semibold mt-0.5 ${active ? 'text-[#C0392B]' : 'text-[#ababab]'}`}>
         {label}
       </span>
     </button>
