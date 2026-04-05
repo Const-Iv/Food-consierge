@@ -24,6 +24,7 @@ class RecommendationRequest:
     time_budget_min: Optional[int] = None
     budget_limit_rub: Optional[int] = None
     budget_scope: Optional[str] = None          # per_person/total/per_option/unknown
+    budget_strict: bool = False                  # True when budget is a hard ceiling
     occasion_type: Optional[str] = None         # meeting/family/date/solo/friends/lunch/...
     service_mode: Optional[str] = None          # backwards-compatible merged mode
     service_mode_required: Optional[str] = None
@@ -44,6 +45,7 @@ class RecommendationRequest:
     cuisine_bias: Optional[str] = None
     exact_dish: Optional[str] = None
     request_family: Optional[str] = None
+    intent_consumption: Optional[str] = None    # full_meal/light_meal/snack/breakfast/coffee_and_food/drink_only/dessert_only
 
 
 RESTRICTION_RULES: list[tuple[str, str, str]] = [
@@ -126,15 +128,21 @@ SOFT_EXCLUSION_RULES: list[tuple[str, str]] = [
 ]
 
 
-BUDGET_PATTERNS: list[tuple[str, object]] = [
-    (r"до\s*(\d{3,5})\s*(?:₽|руб|р)?", lambda m: int(m.group(1))),
-    (r"не\s+дороже\s*(\d{3,5})", lambda m: int(m.group(1))),
-    (r"в\s+пределах\s*(\d{3,5})", lambda m: int(m.group(1))),
-    (r"бюджет\s*(\d{3,5})", lambda m: int(m.group(1))),
-    (r"максимум\s*(\d{3,5})", lambda m: int(m.group(1))),
-    (r"(\d{3,5})\s*(?:₽|руб|р)\b", lambda m: int(m.group(1))),
-    (r"д[её]шево|недорого|бюджетно|подешевле", lambda m: 700),
-    (r"средн", lambda m: 1200),
+BUDGET_PATTERNS: list[tuple[str, object, bool]] = [
+    # (pattern, extractor, strict)
+    (r"до\s*(\d{3,5})\s*(?:₽|руб|р)?", lambda m: int(m.group(1)), True),
+    (r"не\s+более\s*(\d{3,5})", lambda m: int(m.group(1)), True),
+    (r"не\s+дороже\s*(\d{3,5})", lambda m: int(m.group(1)), True),
+    (r"максимум\s*(\d{3,5})", lambda m: int(m.group(1)), True),
+    (r"в\s+пределах\s*(\d{3,5})", lambda m: int(m.group(1)), True),
+    (r"бюджет\s+до\s*(\d{3,5})", lambda m: int(m.group(1)), True),
+    (r"бюджет\s*(\d{3,5})", lambda m: int(m.group(1)), False),
+    (r"за\s*(\d{3,5})\s*(?:₽|руб|р)\b", lambda m: int(m.group(1)), False),
+    (r"в\s*(\d{3,5})\s*(?:₽|руб|р)\b", lambda m: int(m.group(1)), False),
+    (r"(\d{3,5})\s*(?:₽|руб|р)\b", lambda m: int(m.group(1)), False),
+    (r"д[её]шево|недорого|бюджетно|подешевле", lambda m: 700, False),
+    (r"средн", lambda m: 1200, False),
+    (r"без\s+ограничений|без\s+лимита|деньги\s+не\s+важн|любой\s+бюджет", None, False),
 ]
 
 
@@ -268,6 +276,17 @@ FAMILIARITY_RULES: list[tuple[str, str]] = [
     (r"нов\w*\s+мест|открыть\s+что[-\s]?то\s+нов\w*|новый\s+вариант|хотя\s+бы\s+один\s+вариант\s+будет\s+нов", "prefer_new"),
     (r"как\s+обычно|проверенн\w*|привычн\w*|надежн\w*|проверенное\s+место|без\s+эксперимент", "prefer_familiar"),
     (r"доверяю|trust|самый\s+над[её]жн\w*\s+вариант", "trust"),
+]
+
+
+INTENT_CONSUMPTION_RULES: list[tuple[str, str]] = [
+    (r"только\s+(?:кофе|капучино|американо|латте|эспрессо)|просто\s+(?:напиток|кофе)|только\s+выпить", "drink_only"),
+    (r"только\s+десерт|тортик\b|пирожн\w*\s+только|сладкое\s+только|только\s+сладк", "dessert_only"),
+    (r"кофе\s+(?:с|и)\s+|(?:с|и)\s+кофе\b|попить\s+кофе", "coffee_and_food"),
+    (r"завтрак|с\s+утра\b|утром\s+поесть|после\s+сна|бранч|brunch", "breakfast"),
+    (r"перекусить|перекус\b|что[-\s]?то\s+небольшое|быстро\s+перекусить|снэк|snack", "snack"),
+    (r"что[-\s]?то\s+л[её]гк\w*|немного\s+поесть|не\s+голод\w*|чуть\s+поесть|немного\s+съесть|лёгкий\s+перекус|что[-\s]?нибудь\s+лёгк", "light_meal"),
+    (r"обед\b|ужин\b|обедать|ужинать|полноценн\w*\s+(?:обед|ужин|поесть|еду?)|нормальн\w*\s+поесть|хорошо\s+поесть|плотно\s+поесть|наесться|сытно\s+поесть", "full_meal"),
 ]
 
 
@@ -804,11 +823,16 @@ def _parse_text(text: str, req: RecommendationRequest) -> int:
             signals += int(_merge_soft(req, soft_value))
 
     if req.budget_limit_rub is None:
-        for pattern, extractor in BUDGET_PATTERNS:
+        for pattern, extractor, strict in BUDGET_PATTERNS:
             m = re.search(pattern, t)
             if m:
+                if extractor is None:
+                    # explicit "no limit" pattern — leave budget_limit_rub as None and stop
+                    break
                 req.budget_limit_rub = extractor(m)
                 req.budget_scope = req.budget_scope or _parse_budget_scope(t) or "per_person"
+                if strict or _has_any(t, BUDGET_STRICT_PATTERNS):
+                    req.budget_strict = True
                 signals += 1
                 break
     elif req.budget_scope is None:
@@ -865,6 +889,25 @@ def _parse_text(text: str, req: RecommendationRequest) -> int:
                 req.familiarity_bias = bias
                 signals += 1
             break
+
+    # intent_consumption — what kind of eating the user wants
+    if req.intent_consumption is None:
+        for pattern, intent in INTENT_CONSUMPTION_RULES:
+            if re.search(pattern, t):
+                req.intent_consumption = intent
+                break
+
+    # Enrich goal_tags for T10/T11/T12/T13 based on explicit keywords
+    if re.search(r"встреч\w*|деловой|коллег\w*|переговор|бизнес|инвестор|обсудить\s+проект|с\s+клиент", t):
+        _append_unique(req.goal_tags, "meeting_safe")
+        _append_unique(req.goal_tags, "quiet")
+    if re.search(r"свидани|романтич|вдво[её]м|с\s+девушк|с\s+парн", t):
+        _append_unique(req.goal_tags, "romantic")
+        _append_unique(req.goal_tags, "atmosphere")
+    if re.search(r"с\s+детьми|с\s+реб[её]нк|детск\w*\s+меню|детям|для\s+детей", t):
+        _append_unique(req.goal_tags, "kid_safe")
+    if re.search(r"компани\w*|нас\s+(?:несколько|много)|большая\s+компани|мы\s+группой|на\s+группу", t):
+        _append_unique(req.goal_tags, "group_friendly")
 
     for pattern, clarify_flag in CLARIFY_PATTERNS:
         if re.search(pattern, t):

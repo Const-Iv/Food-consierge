@@ -127,6 +127,43 @@ def _dish_violates_restrictions(dish: dict, restrictions: list[str]) -> bool:
     return any(dish_conflicts_with_restriction(dish, restriction) for restriction in restrictions)
 
 
+def _is_drink(dish: dict) -> bool:
+    """Return True if dish is a drink. Uses structured field when available, else text-matching."""
+    entity_type = dish.get("entity_type")
+    if entity_type is not None:
+        return entity_type == "drink"
+    return _matches_any(_safe_category(dish), _DRINK_CATEGORIES)
+
+
+def _is_alcoholic_drink(dish: dict) -> bool:
+    """Return True if dish is an alcoholic drink."""
+    if dish.get("entity_type") == "drink":
+        return bool(dish.get("is_alcoholic", False))
+    return (
+        _matches_any(_safe_category(dish), _DRINK_CATEGORIES)
+        and _matches_any(_safe_category(dish), _ALCOHOL_CATEGORIES)
+    )
+
+
+def _is_non_food(dish: dict) -> bool:
+    """Return True if dish is non-food (hookah, entertainment)."""
+    entity_type = dish.get("entity_type")
+    if entity_type is not None:
+        return entity_type == "hookah"
+    return _matches_any(_safe_category(dish), _NON_FOOD_CATEGORIES)
+
+
+def _can_be_primary(dish: dict) -> bool:
+    """Return True if dish can serve as primary meal."""
+    if dish.get("_classified"):
+        return bool(dish.get("can_be_primary_meal", False))
+    # Fallback: food items that aren't just drinks/desserts
+    if _is_drink(dish) or _is_non_food(dish):
+        return False
+    cat = _safe_category(dish)
+    return _matches_any(cat, _FILLING_CATEGORIES) or _matches_any(cat, _LIGHTER_CATEGORIES)
+
+
 # ---------------------------------------------------------------------------
 # Public helpers
 # ---------------------------------------------------------------------------
@@ -170,12 +207,11 @@ def _select_dishes_for_role(
     # Exclude drinks and non-food items from main dish pool
     food_only = [
         d for d in priced
-        if not _matches_any(_safe_category(d), _DRINK_CATEGORIES)
-        and not _matches_any(_safe_category(d), _NON_FOOD_CATEGORIES)
+        if not _is_drink(d) and not _is_non_food(d)
     ]
     if not food_only:
         # Fallback: venue has only drinks — use priced without non-food
-        food_only = [d for d in priced if not _matches_any(_safe_category(d), _NON_FOOD_CATEGORIES)]
+        food_only = [d for d in priced if not _is_non_food(d)]
     if not food_only:
         food_only = priced
 
@@ -261,6 +297,22 @@ def _select_dishes_for_role(
                 if len(selected) >= count:
                     break
 
+    # If we have classified data, ensure at least one primary-meal-capable dish
+    if selected and role not in ("query_match",):
+        has_classified = any(d.get("_classified") for d in selected)
+        if has_classified and not any(d.get("can_be_primary_meal") for d in selected):
+            # Try to swap the last dish for a primary-meal-capable one
+            primary_candidates = [
+                d for d in food_only
+                if d.get("can_be_primary_meal")
+                and d not in selected
+                and running_total - _safe_price(selected[-1]) + _safe_price(d) <= budget_max
+            ]
+            if primary_candidates:
+                primary_candidates.sort(key=lambda d: _safe_price(d))
+                replaced = selected[:-1] + [primary_candidates[0]]
+                selected = replaced
+
     return selected
 
 
@@ -311,8 +363,8 @@ def _try_add_drink(
     """If budget allows, append a non-alcoholic drink to the selection."""
     drinks = [
         d for d in all_dishes
-        if _matches_any(_safe_category(d), _DRINK_CATEGORIES)
-        and not _matches_any(_safe_category(d), _ALCOHOL_CATEGORIES)
+        if _is_drink(d)
+        and not _is_alcoholic_drink(d)
         and 0 < _safe_price(d) <= budget_remaining
         and d not in selected
     ]
