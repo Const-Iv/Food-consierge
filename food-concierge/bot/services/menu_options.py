@@ -464,6 +464,27 @@ def generate_menu_options(
     if not safe_dishes:
         safe_dishes = dishes
 
+    # Intent-based dish filtering
+    intent = (request_context or {}).get("intent_consumption")
+    if intent == "full_meal":
+        # Only dishes that can serve as primary meal
+        has_classified = any(d.get("_classified") for d in safe_dishes)
+        if has_classified:
+            primary_capable = [d for d in safe_dishes if d.get("can_be_primary_meal", False)]
+            if primary_capable:
+                safe_dishes = primary_capable
+    elif intent == "drink_only":
+        drinks = [d for d in safe_dishes if _is_drink(d)]
+        if drinks:
+            safe_dishes = drinks
+    elif intent == "dessert_only":
+        desserts = [d for d in safe_dishes if _matches_any(_safe_category(d), _DESSERT_CATEGORIES)]
+        if desserts:
+            safe_dishes = desserts
+    elif intent in ("snack", "light_meal", "coffee_and_food"):
+        # Prefer lighter dishes + starters, don't exclude anything
+        pass  # let role-based selection handle it
+
     effective_context = {
         **(request_context or {}),
         "soft_exclusions": soft_exclusions,

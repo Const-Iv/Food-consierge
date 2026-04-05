@@ -379,6 +379,7 @@ def _menu_request_context(normalized: NormalizedRequest) -> dict:
         "request_family": normalized.request_family,
         "exact_dish": normalized.exact_dish,
         "keywords": keywords,
+        "intent_consumption": getattr(normalized, "intent_consumption", None),
     }
 
 
@@ -456,6 +457,22 @@ async def run_decision_engine(
                 v["_has_events_today"] = bool(_events_map.get(vid))
     except Exception:
         pass
+
+    # Quick pre-filter: for full_meal intent, exclude venues with no food items at all
+    if getattr(normalized, "intent_consumption", None) == "full_meal":
+        def _has_any_food(venue: dict) -> bool:
+            raw = venue.get("dishes_json") or "[]"
+            try:
+                dishes = json.loads(raw)
+            except Exception:
+                return False
+            if not dishes:
+                return False
+            has_classified = any(d.get("_classified") for d in dishes)
+            if has_classified:
+                return any(d.get("can_be_primary_meal", False) or d.get("entity_type") == "food" for d in dishes)
+            return True  # can't tell without classification, let through
+        filtered_venues = [v for v in filtered_venues if _has_any_food(v)]
 
     user_for_ranking = _user_for_ranking(user, normalized)
     weights = REQUEST_FAMILY_WEIGHTS.get(normalized.request_family or "", None)
