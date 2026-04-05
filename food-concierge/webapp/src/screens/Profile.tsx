@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getProfile, updateProfile, getInterests, type InterestMeta } from '../api/client'
+import { getProfile, updateProfile } from '../api/client'
 
 const CUISINE_OPTIONS = [
   'Русская', 'Итальянская', 'Японская', 'Грузинская', 'Узбекская',
@@ -12,15 +12,6 @@ const RESTRICTION_OPTIONS = [
   'Без орехов', 'Халяль', 'Кошерное', 'Без сахара',
 ]
 
-const BUDGET_OPTIONS = [
-  { label: 'До 500₽', value: 500 },
-  { label: 'До 700₽', value: 700 },
-  { label: 'До 1000₽', value: 1000 },
-  { label: 'До 1500₽', value: 1500 },
-  { label: 'До 2500₽', value: 2500 },
-  { label: 'Без лимита', value: 0 },
-]
-
 export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -29,9 +20,6 @@ export default function Profile() {
 
   const [cuisines, setCuisines] = useState<string[]>([])
   const [restrictions, setRestrictions] = useState<string[]>([])
-  const [interests, setInterests] = useState<string[]>([])
-  const [availableInterests, setAvailableInterests] = useState<InterestMeta[]>([])
-  const [budget, setBudget] = useState<number>(0)
   const [homeAddress, setHomeAddress] = useState('')
   const [workAddress, setWorkAddress] = useState('')
   const [notes, setNotes] = useState('')
@@ -41,14 +29,12 @@ export default function Profile() {
       .then(data => {
         setCuisines(data.preferred_cuisines ?? [])
         setRestrictions(data.restrictions ?? [])
-        setBudget(data.budget_max ?? 0)
         setHomeAddress(data.home_address ?? '')
         setWorkAddress(data.work_address ?? '')
         setNotes(data.profile_notes ?? '')
       })
       .catch(() => {})
       .finally(() => setLoading(false))
-    getInterests().then(setAvailableInterests).catch(() => {})
   }, [])
 
   const toggleChip = (list: string[], item: string, setter: (v: string[]) => void) => {
@@ -63,7 +49,6 @@ export default function Profile() {
       await updateProfile({
         preferred_cuisines: cuisines,
         restrictions,
-        budget_max: budget !== null ? budget : undefined,
         home_address: homeAddress || undefined,
         work_address: workAddress || undefined,
         profile_notes: notes || undefined,
@@ -78,17 +63,17 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#0e0e0e]">
-        <div className="animate-spin w-8 h-8 border-2 border-[#cefc20] border-t-transparent rounded-full" />
+      <div className="flex items-center justify-center min-h-screen bg-[#180F0B]">
+        <div className="animate-spin w-8 h-8 border-2 border-[#C0392B] border-t-transparent rounded-full" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e]">
+    <div className="min-h-screen bg-[#180F0B]">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5 px-5 pt-6 pb-4">
-        <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-1">Персонализация</p>
+      <header className="sticky top-0 z-40 bg-[#201612]/80 backdrop-blur-xl border-b border-white/5 px-5 pt-6 pb-4">
+        <p className="text-[10px] uppercase tracking-widest text-[#C0392B] mb-1">Персонализация</p>
         <h1 className="font-['Manrope'] text-3xl font-bold text-white">Профиль</h1>
       </header>
 
@@ -103,8 +88,8 @@ export default function Profile() {
                 onClick={() => toggleChip(cuisines, c, setCuisines)}
                 className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
                   cuisines.includes(c)
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#201f1f] border-[#262626] text-[#ababab] hover:border-[#cefc20]/30'
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#201f1f] border-[#262626] text-[#ababab] hover:border-[#C0392B]/30'
                 }`}
               >
                 {c}
@@ -114,7 +99,7 @@ export default function Profile() {
         </section>
 
         {/* Restrictions */}
-        <section className="bg-[#131313] rounded-xl p-5">
+        <section className="bg-[#1a1210] rounded-xl p-5">
           <h2 className="font-['Manrope'] text-xl text-white mb-4">Ограничения</h2>
           <div className="flex flex-wrap gap-2">
             {RESTRICTION_OPTIONS.map(r => (
@@ -123,8 +108,8 @@ export default function Profile() {
                 onClick={() => toggleChip(restrictions, r, setRestrictions)}
                 className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
                   restrictions.includes(r)
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#201f1f] border-[#262626] text-[#ababab] hover:border-[#cefc20]/30'
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#201f1f] border-[#262626] text-[#ababab] hover:border-[#C0392B]/30'
                 }`}
               >
                 {r}
@@ -133,57 +118,13 @@ export default function Profile() {
           </div>
         </section>
 
-        {/* Interests */}
-        {availableInterests.length > 0 && (
-          <section>
-            <h2 className="font-['Manrope'] text-xl text-white mb-2">Интересы</h2>
-            <p className="text-[#ababab] text-sm mb-4">Выбери что интересно — будем рекомендовать подходящие события</p>
-            <div className="flex flex-wrap gap-2">
-              {availableInterests.map(i => (
-                <button
-                  key={i.key}
-                  onClick={() => toggleChip(interests, i.key, setInterests)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
-                    interests.includes(i.key)
-                      ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                      : 'bg-[#201f1f] border-[#262626] text-[#ababab] hover:border-[#cefc20]/30'
-                  }`}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{i.icon}</span>
-                  {i.label}
-                  <span className="text-xs opacity-50">{i.count}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Budget */}
-        <section>
-          <h2 className="font-['Manrope'] text-xl text-white mb-4">Бюджет</h2>
-          <div className="flex flex-wrap gap-2">
-            {BUDGET_OPTIONS.map(b => (
-              <button
-                key={b.value}
-                onClick={() => setBudget(b.value)}
-                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
-                  budget === b.value
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#201f1f] border-[#262626] text-[#ababab] hover:border-[#cefc20]/30'
-                }`}
-              >
-                {b.label}
-              </button>
-            ))}
-          </div>
-        </section>
 
         {/* Addresses */}
         <section className="space-y-4">
           <h2 className="font-['Manrope'] text-xl text-white">Адреса</h2>
           <div>
             <label className="flex items-center gap-2 text-sm font-medium text-[#ababab] mb-2">
-              <span className="material-symbols-outlined text-[#cefc20] text-base">home</span>
+              <span className="material-symbols-outlined text-[#C0392B] text-base">home</span>
               Дом
             </label>
             <input
@@ -191,12 +132,12 @@ export default function Profile() {
               value={homeAddress}
               onChange={e => setHomeAddress(e.target.value)}
               placeholder="ул. Ленина, 5"
-              className="w-full py-3 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors"
+              className="w-full py-3 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#C0392B]/30 transition-colors"
             />
           </div>
           <div>
             <label className="flex items-center gap-2 text-sm font-medium text-[#ababab] mb-2">
-              <span className="material-symbols-outlined text-[#cefc20] text-base">work</span>
+              <span className="material-symbols-outlined text-[#C0392B] text-base">work</span>
               Работа
             </label>
             <input
@@ -204,7 +145,7 @@ export default function Profile() {
               value={workAddress}
               onChange={e => setWorkAddress(e.target.value)}
               placeholder="Адмиралтейство, СПБ"
-              className="w-full py-3 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors"
+              className="w-full py-3 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#C0392B]/30 transition-colors"
             />
           </div>
         </section>
@@ -212,7 +153,7 @@ export default function Profile() {
         {/* Notes */}
         <section>
           <label className="flex items-center gap-2 text-sm font-medium text-[#ababab] mb-2">
-            <span className="material-symbols-outlined text-[#cefc20] text-base">edit_note</span>
+            <span className="material-symbols-outlined text-[#C0392B] text-base">edit_note</span>
             Заметки
           </label>
           <textarea
@@ -220,7 +161,7 @@ export default function Profile() {
             onChange={e => setNotes(e.target.value)}
             placeholder="Доверяю ресторанам Новикова, не ем острое..."
             rows={3}
-            className="w-full py-3 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors resize-none"
+            className="w-full py-3 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#C0392B]/30 transition-colors resize-none"
           />
         </section>
 
@@ -229,7 +170,7 @@ export default function Profile() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-50"
+            className="w-full py-5 bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.2)] active:scale-[0.98] transition-all disabled:opacity-50"
           >
             {saving ? 'Сохраняю...' : saved ? '✓ Сохранено' : 'Сохранить'}
           </button>

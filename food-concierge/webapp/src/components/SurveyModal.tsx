@@ -75,7 +75,7 @@ export default function SurveyModal({ intent, onClose }: Props) {
             <div className="space-y-3">
               <button
                 onClick={() => setStep('rate')}
-                className="w-full py-4 bg-[#cefc20] text-[#506500] font-bold rounded-full active:scale-95 transition-transform"
+                className="w-full py-4 bg-[#C0392B] text-white font-bold rounded-full active:scale-95 transition-transform"
               >
                 Да, был там!
               </button>
@@ -120,7 +120,7 @@ export default function SurveyModal({ intent, onClose }: Props) {
                   onClick={() => toggleTag(t)}
                   className={`px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
                     tags.has(t)
-                      ? 'bg-[#cefc20] text-[#506500] border-[#cefc20]'
+                      ? 'bg-[#C0392B] text-white border-[#C0392B]'
                       : 'bg-[#262626] text-[#ababab] border-[#262626]'
                   }`}
                 >
@@ -138,7 +138,7 @@ export default function SurveyModal({ intent, onClose }: Props) {
                   onClick={() => setWillReturn(v)}
                   className={`flex-1 py-2 rounded-full text-sm font-semibold border transition-colors ${
                     willReturn === v
-                      ? 'bg-[#cefc20]/20 text-[#cefc20] border-[#cefc20]/40'
+                      ? 'bg-[#C0392B]/20 text-[#C0392B] border-[#C0392B]/40'
                       : 'bg-[#262626] text-[#ababab] border-[#262626]'
                   }`}
                 >
@@ -154,13 +154,13 @@ export default function SurveyModal({ intent, onClose }: Props) {
               placeholder="Комментарий (необязательно)"
               maxLength={300}
               rows={2}
-              className="w-full bg-[#262626] rounded-xl px-4 py-3 text-sm text-white placeholder:text-[#ababab] resize-none mb-5 outline-none border border-[#262626] focus:border-[#cefc20]/30 transition-colors"
+              className="w-full bg-[#262626] rounded-xl px-4 py-3 text-sm text-white placeholder:text-[#ababab] resize-none mb-5 outline-none border border-[#262626] focus:border-[#C0392B]/30 transition-colors"
             />
 
             <button
               onClick={handleSubmit}
               disabled={!rating || submitting}
-              className="w-full py-4 bg-[#cefc20] text-[#506500] font-bold rounded-full disabled:opacity-40 active:scale-95 transition-transform"
+              className="w-full py-4 bg-[#C0392B] text-white font-bold rounded-full disabled:opacity-40 active:scale-95 transition-transform"
             >
               {submitting ? 'Отправляем...' : 'Готово'}
             </button>

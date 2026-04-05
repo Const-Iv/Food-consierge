@@ -3,13 +3,13 @@
 
 @theme {
   /* Primary — lime neon */
-  --color-primary: #cefc20;
-  --color-on-primary: #506500;
+  --color-primary: #C0392B;
+  --color-on-primary: #fff;
   --color-primary-container: #3a4a00;
-  --color-on-primary-container: #cefc20;
+  --color-on-primary-container: #C0392B;
   --color-primary-fixed: #e6ff6e;
-  --color-primary-fixed-dim: #cefc20;
-  --color-on-primary-fixed: #506500;
+  --color-primary-fixed-dim: #C0392B;
+  --color-on-primary-fixed: #fff;
 
   /* Secondary — neutral mid */
   --color-secondary: #adaaaa;
@@ -38,7 +38,7 @@
   --color-on-surface-variant: #adaaaa;
   --color-surface-dim: #0e0e0e;
   --color-surface-bright: #2a2a2a;
-  --color-surface-tint: #cefc20;
+  --color-surface-tint: #C0392B;
   --color-surface-container-lowest: #0a0a0a;
   --color-surface-container-low: #131313;
   --color-surface-container: #1a1a1a;
@@ -46,7 +46,7 @@
   --color-surface-container-highest: #262626;
   --color-inverse-surface: #ffffff;
   --color-inverse-on-surface: #1a1a1a;
-  --color-inverse-primary: #506500;
+  --color-inverse-primary: #fff;
 
   /* Outline */
   --color-outline: #adaaaa;

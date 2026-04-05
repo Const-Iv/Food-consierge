@@ -105,9 +105,9 @@ export default function Venues({ onOpenVenue }: Props) {
       const icon = L.divIcon({
         className: '',
         html: `<div style="
-          background: ${isHighlighted ? '#cefc20' : '#262626'};
+          background: ${isHighlighted ? '#C0392B' : '#262626'};
           color: ${isHighlighted ? '#0e0e0e' : '#ffffff'};
-          border: 2px solid ${isHighlighted ? '#cefc20' : '#3a3a3a'};
+          border: 2px solid ${isHighlighted ? '#C0392B' : '#3a3a3a'};
           border-radius: 20px;
           padding: 4px 10px;
           font-size: 11px;
@@ -121,7 +121,7 @@ export default function Venues({ onOpenVenue }: Props) {
           transform: translate(-50%, -100%);
           cursor: pointer;
           transition: all 0.2s;
-        ">${rating ? `<span style="color:${isHighlighted ? '#0e0e0e' : '#cefc20'};font-size:10px">★ ${rating}</span>` : ''}${v.name.length > 16 ? v.name.slice(0, 14) + '…' : v.name}</div>`,
+        ">${rating ? `<span style="color:${isHighlighted ? '#0e0e0e' : '#C0392B'};font-size:10px">★ ${rating}</span>` : ''}${v.name.length > 16 ? v.name.slice(0, 14) + '…' : v.name}</div>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       })
@@ -156,12 +156,12 @@ export default function Venues({ onOpenVenue }: Props) {
   }, [highlightedId, view])
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
+    <div className="min-h-screen bg-[#180F0B] flex flex-col">
       {/* Header */}
       <div className="px-4 pt-6 pb-3">
         <div className="flex items-center justify-between mb-4">
           <h1 className="font-['Manrope'] text-2xl font-bold text-white">
-            <span className="text-[#cefc20]">Заведения</span>
+            <span className="text-[#C0392B]">Заведения</span>
           </h1>
           <span className="text-[#ababab] text-sm font-['Inter']">{filtered.length} мест</span>
         </div>
@@ -172,7 +172,7 @@ export default function Venues({ onOpenVenue }: Props) {
             <button
               onClick={() => setView('list')}
               className={`flex items-center gap-1.5 px-5 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
-                view === 'list' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
+                view === 'list' ? 'bg-[#C0392B] text-white' : 'text-[#ababab]'
               }`}
             >
               <span className="material-symbols-outlined" style={{ fontSize: 16 }}>list</span>
@@ -181,7 +181,7 @@ export default function Venues({ onOpenVenue }: Props) {
             <button
               onClick={() => setView('map')}
               className={`flex items-center gap-1.5 px-5 py-2 rounded-full font-['Manrope'] text-xs font-bold transition-all ${
-                view === 'map' ? 'bg-[#cefc20] text-[#506500]' : 'text-[#ababab]'
+                view === 'map' ? 'bg-[#C0392B] text-white' : 'text-[#ababab]'
               }`}
             >
               <span className="material-symbols-outlined" style={{ fontSize: 16 }}>map</span>
@@ -197,7 +197,7 @@ export default function Venues({ onOpenVenue }: Props) {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Поиск по названию или адресу"
-            className="w-full bg-[#1a1a1a] border border-[#262626] rounded-xl py-2.5 pl-10 pr-4 text-white text-sm font-['Inter'] placeholder-[#666] focus:border-[#cefc20]/40 focus:outline-none transition-colors"
+            className="w-full bg-[#1a1a1a] border border-[#262626] rounded-xl py-2.5 pl-10 pr-4 text-white text-sm font-['Inter'] placeholder-[#666] focus:border-[#C0392B]/40 focus:outline-none transition-colors"
           />
           {search && (
             <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#666]">
@@ -212,7 +212,7 @@ export default function Venues({ onOpenVenue }: Props) {
             onClick={() => setSelectedCuisine(null)}
             className={`whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
               !selectedCuisine
-                ? 'bg-[#cefc20] text-[#506500]'
+                ? 'bg-[#C0392B] text-white'
                 : 'bg-[#262626] text-[#ababab]'
             }`}
           >
@@ -224,7 +224,7 @@ export default function Venues({ onOpenVenue }: Props) {
               onClick={() => setSelectedCuisine(selectedCuisine === c ? null : c)}
               className={`whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
                 selectedCuisine === c
-                  ? 'bg-[#cefc20] text-[#506500]'
+                  ? 'bg-[#C0392B] text-white'
                   : 'bg-[#262626] text-[#ababab]'
               }`}
             >
@@ -236,7 +236,7 @@ export default function Venues({ onOpenVenue }: Props) {
 
       {loading ? (
         <div className="flex justify-center py-12">
-          <div className="animate-spin w-8 h-8 border-2 border-[#cefc20] border-t-transparent rounded-full" />
+          <div className="animate-spin w-8 h-8 border-2 border-[#C0392B] border-t-transparent rounded-full" />
         </div>
       ) : view === 'list' ? (
         /* LIST VIEW */
@@ -281,7 +281,7 @@ export default function Venues({ onOpenVenue }: Props) {
                         )}
                         <div className="flex items-center gap-3 mt-2">
                           {bestRating(v) && (
-                            <span className="text-[#cefc20] text-xs font-bold">★ {bestRating(v)}</span>
+                            <span className="text-[#C0392B] text-xs font-bold">★ {bestRating(v)}</span>
                           )}
                           {v.avg_check && (
                             <span className="text-[#ababab] text-xs">~{v.avg_check} ₽</span>
@@ -293,7 +293,7 @@ export default function Venues({ onOpenVenue }: Props) {
                       </div>
                       <button
                         onClick={() => onOpenVenue(v.id)}
-                        className="shrink-0 bg-[#cefc20] text-[#506500] rounded-full w-10 h-10 flex items-center justify-center active:scale-90 transition-transform"
+                        className="shrink-0 bg-[#C0392B] text-white rounded-full w-10 h-10 flex items-center justify-center active:scale-90 transition-transform"
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: 20 }}>arrow_forward</span>
                       </button>
@@ -329,7 +329,7 @@ function VenueListCard({ venue, rating, onOpen }: { venue: CatalogVenue; rating:
       <div className="flex items-start gap-3">
         {/* Icon */}
         <div className="shrink-0 w-11 h-11 rounded-xl bg-[#1a1a1a] border border-[#262626] flex items-center justify-center">
-          <span className="material-symbols-outlined text-[#cefc20]" style={{ fontSize: 22 }}>
+          <span className="material-symbols-outlined text-[#C0392B]" style={{ fontSize: 22 }}>
             {venue.venue_type === 'bar' ? 'local_bar' : venue.venue_type === 'coffee' ? 'local_cafe' : 'restaurant'}
           </span>
         </div>
@@ -339,7 +339,7 @@ function VenueListCard({ venue, rating, onOpen }: { venue: CatalogVenue; rating:
           <div className="flex items-center gap-2">
             <h3 className="font-['Manrope'] font-bold text-white text-sm truncate">{venue.name}</h3>
             {rating && (
-              <span className="shrink-0 text-[#cefc20] text-xs font-bold flex items-center gap-0.5">
+              <span className="shrink-0 text-[#C0392B] text-xs font-bold flex items-center gap-0.5">
                 ★ {rating}
               </span>
             )}

@@ -16,7 +16,14 @@ const TIME_OPTIONS: { label: string; sub: string; icon: string; value: TimeOptio
   { label: 'Не спеша', sub: '1+ час', icon: 'wine_bar', value: '45+ мин' },
 ]
 
-const BUDGET_OPTIONS = ['до 700₽', 'до 1000₽', 'до 1500₽', 'без лимита'] as const
+const BUDGET_OPTIONS = [
+  { label: 'До 500₽', value: 'до 500₽' },
+  { label: 'До 700₽', value: 'до 700₽' },
+  { label: 'До 1000₽', value: 'до 1000₽' },
+  { label: 'До 1500₽', value: 'до 1500₽' },
+  { label: 'До 2500₽', value: 'до 2500₽' },
+  { label: 'Без лимита', value: 'без лимита' },
+]
 const FORMAT_OPTIONS: { label: string; icon: string; value: FormatOption }[] = [
   { label: 'На месте', icon: 'chair_alt', value: 'на месте' },
   { label: 'С собой', icon: 'takeout_dining', value: 'с собой' },
@@ -47,24 +54,24 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e]">
+    <div className="min-h-screen bg-[#180F0B]">
       {/* TopAppBar */}
-      <header className="sticky top-0 z-50 flex items-center px-5 py-4 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
+      <header className="sticky top-0 z-50 flex items-center px-5 py-4 bg-[#201612]/80 backdrop-blur-xl border-b border-white/5">
         <button
           onClick={onBack}
-          className="mr-4 p-2 -ml-2 text-[#ababab] hover:text-[#cefc20] transition-colors"
+          className="mr-4 p-2 -ml-2 text-[#ababab] hover:text-[#C0392B] transition-colors"
         >
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
-        <h1 className="font-['Manrope'] font-bold text-xl text-[#cefc20]">Уточним запрос</h1>
+        <h1 className="font-['Manrope'] font-bold text-xl text-[#C0392B]">Уточним запрос</h1>
       </header>
 
       <main className="px-5 pb-24 pt-6 space-y-8">
         {/* Hero */}
         <section>
-          <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Персонализация</p>
+          <p className="text-[10px] uppercase tracking-widest text-[#C0392B] mb-2">Персонализация</p>
           <h2 className="font-['Manrope'] text-3xl text-white leading-tight">
-            Лучший выбор<br /><span className="italic text-[#cefc20]">прямо сейчас.</span>
+            Лучший выбор<br /><span className="italic text-[#C0392B]">прямо сейчас.</span>
           </h2>
         </section>
 
@@ -78,8 +85,8 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
                 onClick={() => setTime(time === opt.value ? null : opt.value)}
                 className={`flex flex-col items-center justify-center p-4 rounded-full border transition-all duration-200 active:scale-95 ${
                   time === opt.value
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#262626] border-[#262626] text-white hover:border-[#cefc20]/20'
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#262626] border-[#262626] text-white hover:border-[#C0392B]/20'
                 }`}
               >
                 <span className="material-symbols-outlined text-2xl mb-1">{opt.icon}</span>
@@ -96,15 +103,15 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
           <div className="flex flex-wrap gap-2">
             {BUDGET_OPTIONS.map(opt => (
               <button
-                key={opt}
-                onClick={() => setBudget(budget === opt ? null : opt)}
-                className={`px-4 py-2.5 rounded-full border text-sm font-medium transition-all active:scale-95 ${
-                  budget === opt
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#262626] border-[#262626] text-white hover:border-[#cefc20]/20'
+                key={opt.value}
+                onClick={() => setBudget(budget === opt.value ? null : opt.value)}
+                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
+                  budget === opt.value
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#251e1b] border-[#2e2420] text-[#ababab] hover:border-[#C0392B]/30'
                 }`}
               >
-                {opt}
+                {opt.label}
               </button>
             ))}
           </div>
@@ -120,7 +127,7 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
                 onClick={() => setFormat(format === opt.value ? null : opt.value)}
                 className={`flex-1 py-2.5 px-2 rounded-full text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 ${
                   format === opt.value
-                    ? 'bg-[#cefc20] text-[#506500]'
+                    ? 'bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white'
                     : 'text-[#ababab] hover:text-white'
                 }`}
               >
@@ -141,8 +148,8 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
                 onClick={() => setScenario(scenario === opt.value ? null : opt.value)}
                 className={`px-4 py-2.5 rounded-full border text-sm font-medium transition-all active:scale-95 ${
                   scenario === opt.value
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#262626] border-[#262626] text-white hover:border-[#cefc20]/20'
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#262626] border-[#262626] text-white hover:border-[#C0392B]/20'
                 }`}
               >
                 {opt.label}
@@ -156,7 +163,7 @@ export default function Clarifier({ initialQuery = '', onComplete, onBack }: Cla
       <footer className="fixed bottom-0 left-0 right-0 px-5 pb-24 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent pointer-events-none">
         <button
           onClick={handleFind}
-          className="w-full pointer-events-auto py-5 rounded-full bg-[#cefc20] text-[#506500] font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.15)] active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-3"
+          className="w-full pointer-events-auto py-5 rounded-full bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.25)] active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-3"
         >
           <span>Найти варианты</span>
           <span className="material-symbols-outlined">arrow_forward</span>

@@ -139,19 +139,19 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
 
   if (loading && !card) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#0e0e0e]">
-        <div className="animate-spin w-10 h-10 border-2 border-[#cefc20] border-t-transparent rounded-full" />
+      <div className="flex items-center justify-center min-h-screen bg-[#180F0B]">
+        <div className="animate-spin w-10 h-10 border-2 border-[#C0392B] border-t-transparent rounded-full" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e] pb-24">
+    <div className="min-h-screen bg-[#180F0B] pb-24">
       {/* Fixed Top AppBar */}
-      <header className="fixed top-0 w-full z-50 flex justify-between items-center px-5 h-16 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
+      <header className="fixed top-0 w-full z-50 flex justify-between items-center px-5 h-16 bg-[#201612]/80 backdrop-blur-xl border-b border-white/5">
         <button
           onClick={onBack}
-          className="text-[#ababab] hover:text-[#cefc20] transition-colors active:scale-95"
+          className="text-[#ababab] hover:text-[#C0392B] transition-colors active:scale-95"
         >
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
@@ -159,7 +159,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
         <div className="flex items-center gap-2">
           <button
             onClick={handleSubscribe}
-            className={`transition-colors active:scale-95 ${subscribed ? 'text-[#cefc20]' : 'text-[#ababab] hover:text-[#cefc20]'}`}
+            className={`transition-colors active:scale-95 ${subscribed ? 'text-[#C0392B]' : 'text-[#ababab] hover:text-[#C0392B]'}`}
             title={subscribed ? 'Отписаться от уведомлений' : 'Подписаться на события'}
           >
             <span className="material-symbols-outlined ms-fill">{subscribed ? 'notifications' : 'notifications_none'}</span>
@@ -167,7 +167,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
           {onOpenFeedback && (
             <button
               onClick={() => onOpenFeedback(name)}
-              className="text-[#ababab] hover:text-[#cefc20] transition-colors active:scale-95"
+              className="text-[#ababab] hover:text-[#C0392B] transition-colors active:scale-95"
             >
               <span className="material-symbols-outlined">rate_review</span>
             </button>
@@ -182,7 +182,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             <img src={photo} alt={name} className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
             {score && (
-              <div className="absolute top-4 left-4 px-3 py-1.5 bg-[#cefc20]/15 backdrop-blur-md border border-[#cefc20]/20 text-[#cefc20] rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <div className="absolute top-4 left-4 px-3 py-1.5 bg-[#C0392B]/15 backdrop-blur-md border border-[#C0392B]/20 text-[#C0392B] rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-sm ms-fill">stars</span>
                 Совпадение {score}%
               </div>
@@ -205,19 +205,19 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
               <div className="flex justify-around items-center mb-4 pb-4 border-b border-[#262626]">
                 {etaMinutes && (
                   <div className="flex flex-col items-center gap-1">
-                    <span className="material-symbols-outlined text-[#cefc20]">timer</span>
+                    <span className="material-symbols-outlined text-[#C0392B]">timer</span>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">{etaMinutes} мин</span>
                   </div>
                 )}
                 {avgCheck && (
                   <div className="flex flex-col items-center gap-1">
-                    <span className="material-symbols-outlined text-[#cefc20]">account_balance_wallet</span>
+                    <span className="material-symbols-outlined text-[#C0392B]">account_balance_wallet</span>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">~{avgCheck}₽</span>
                   </div>
                 )}
                 {(rating2gis || ratingYandex) && (
                   <div className="flex flex-col items-center gap-1">
-                    <span className="material-symbols-outlined text-[#cefc20] ms-fill">star</span>
+                    <span className="material-symbols-outlined text-[#C0392B] ms-fill">star</span>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">
                       {[rating2gis && `2ГИС ${rating2gis}`, ratingYandex && `Яндекс ${ratingYandex}`].filter(Boolean).join(' · ')}
                     </span>
@@ -225,7 +225,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                 )}
                 {score && (
                   <div className="flex flex-col items-center gap-1">
-                    <span className="material-symbols-outlined text-[#cefc20] ms-fill">verified</span>
+                    <span className="material-symbols-outlined text-[#C0392B] ms-fill">verified</span>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#ababab]">{score}%</span>
                   </div>
                 )}
@@ -236,13 +236,13 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             <div className="space-y-2">
               {address && (
                 <div className="flex items-start gap-2">
-                  <span className="material-symbols-outlined text-[#cefc20] text-base mt-0.5 shrink-0">location_on</span>
+                  <span className="material-symbols-outlined text-[#C0392B] text-base mt-0.5 shrink-0">location_on</span>
                   <p className="text-sm text-[#ababab] leading-snug">{address}</p>
                 </div>
               )}
               {phone && (
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#cefc20] text-base shrink-0">call</span>
+                  <span className="material-symbols-outlined text-[#C0392B] text-base shrink-0">call</span>
                   <p className="text-sm text-[#ababab]">{phone}</p>
                 </div>
               )}
@@ -286,19 +286,19 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             <h2 className="font-['Manrope'] text-xs font-bold uppercase tracking-widest text-[#ababab] mb-3">Способы получения</h2>
             <div className="flex gap-2 mb-3">
               {serviceFormats.includes('dine_in') && (
-                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#cefc20]/10 border-[#cefc20]/40 text-[#cefc20]">
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#C0392B]/10 border-[#C0392B]/40 text-[#C0392B]">
                   <span className="material-symbols-outlined" style={{ fontSize: 18 }}>restaurant</span>
                   <span className="font-['Inter'] text-xs font-medium">В зале</span>
                 </div>
               )}
               {serviceFormats.includes('takeaway') && (
-                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#cefc20]/10 border-[#cefc20]/40 text-[#cefc20]">
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#C0392B]/10 border-[#C0392B]/40 text-[#C0392B]">
                   <span className="material-symbols-outlined" style={{ fontSize: 18 }}>takeout_dining</span>
                   <span className="font-['Inter'] text-xs font-medium">С собой</span>
                 </div>
               )}
               {serviceFormats.includes('delivery') && (
-                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#cefc20]/10 border-[#cefc20]/40 text-[#cefc20]">
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-[#C0392B]/10 border-[#C0392B]/40 text-[#C0392B]">
                   <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delivery_dining</span>
                   <span className="font-['Inter'] text-xs font-medium">Доставка</span>
                 </div>
@@ -319,9 +319,9 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                         if (!src.url) e.preventDefault()
                         trackEvent('delivery_source_clicked', { venue_id: venueId, source_type: src.type })
                       }}
-                      className="flex items-center gap-3 bg-[#1a1a1a] rounded-lg p-3 border border-transparent hover:border-[#cefc20]/20 transition-colors"
+                      className="flex items-center gap-3 bg-[#1a1a1a] rounded-lg p-3 border border-transparent hover:border-[#C0392B]/20 transition-colors"
                     >
-                      <span className="material-symbols-outlined text-[#cefc20] shrink-0" style={{ fontSize: 20 }}>
+                      <span className="material-symbols-outlined text-[#C0392B] shrink-0" style={{ fontSize: 20 }}>
                         {iconMap[src.type] || 'local_shipping'}
                       </span>
                       <div className="flex-1 min-w-0">
@@ -346,8 +346,8 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             <ul className="space-y-3">
               {fitBullets.map((bullet, i) => (
                 <li key={i} className="flex items-start gap-3">
-                  <div className="bg-[#cefc20]/10 border border-[#cefc20]/30 rounded p-1 mt-0.5 shrink-0">
-                    <span className="material-symbols-outlined text-[#cefc20] text-base ms-fill">check</span>
+                  <div className="bg-[#C0392B]/10 border border-[#C0392B]/30 rounded p-1 mt-0.5 shrink-0">
+                    <span className="material-symbols-outlined text-[#C0392B] text-base ms-fill">check</span>
                   </div>
                   <p className="text-[15px] leading-relaxed text-[#ababab]">{bullet}</p>
                 </li>
@@ -368,17 +368,17 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                   key={i}
                   className={`relative rounded-xl p-4 flex flex-col justify-between ${
                     i === 1
-                      ? 'bg-[#cefc20]/5 border border-[#cefc20]/30'
+                      ? 'bg-[#C0392B]/5 border border-[#C0392B]/30'
                       : 'bg-[#201f1f]'
                   }`}
                 >
                   {i === 1 && (
-                    <div className="absolute -top-2.5 left-3 bg-[#cefc20] text-[#506500] px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+                    <div className="absolute -top-2.5 left-3 bg-[#C0392B] text-white px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
                       Рекомендуется
                     </div>
                   )}
                   <div>
-                    <h3 className="font-['Manrope'] font-bold text-[#cefc20] text-sm mb-3">
+                    <h3 className="font-['Manrope'] font-bold text-[#C0392B] text-sm mb-3">
                       {opt.role_label} — {opt.total_price}₽
                     </h3>
                     <div className="space-y-2">
@@ -391,7 +391,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                     </div>
                   </div>
                   <button
-                    className="mt-3 w-full py-2 bg-[#cefc20] text-[#506500] rounded-lg text-xs font-bold uppercase tracking-widest active:scale-95 transition-transform"
+                    className="mt-3 w-full py-2 bg-[#C0392B] text-white rounded-lg text-xs font-bold uppercase tracking-widest active:scale-95 transition-transform"
                     onClick={() => {
                       trackEvent('menu_option_selected', { venue_id: venueId, role: opt.role, total_price: opt.total_price })
                       const url = ctaUrl || mapsUrl
@@ -420,12 +420,12 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
         {venueEvents.length > 0 && (
           <section className="px-5 mt-8">
             <h2 className="font-['Manrope'] text-2xl font-bold text-white mb-4">
-              <span className="material-symbols-outlined align-middle mr-2 text-[#cefc20]" style={{ fontSize: 24 }}>event</span>
+              <span className="material-symbols-outlined align-middle mr-2 text-[#C0392B]" style={{ fontSize: 24 }}>event</span>
               События и акции
             </h2>
             <div className="space-y-2">
               {venueEvents.slice(0, 5).map(ev => {
-                const typeColors: Record<string, string> = { event: '#cefc20', promo: '#fbbf24', discount: '#34d399', lunch: '#38bdf8', regular: '#a78bfa' }
+                const typeColors: Record<string, string> = { event: '#C0392B', promo: '#fbbf24', discount: '#34d399', lunch: '#38bdf8', regular: '#a78bfa' }
                 const typeLabels: Record<string, string> = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч', regular: 'Постоянно' }
                 const color = typeColors[ev.type] || '#ababab'
                 return (
@@ -462,7 +462,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
         <div className="px-5 mt-8 mb-2 flex justify-center">
           <button
             onClick={() => { setSurveyDone(false); setSurveyRating(null); setShowSurvey(true) }}
-            className="flex items-center gap-1.5 text-xs text-[#ababab] hover:text-[#cefc20] transition-colors"
+            className="flex items-center gap-1.5 text-xs text-[#ababab] hover:text-[#C0392B] transition-colors"
           >
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>check_circle</span>
             Я здесь побывал
@@ -479,7 +479,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
           >
             {surveyDone ? (
               <div className="flex flex-col items-center gap-3 py-4">
-                <span className="material-symbols-outlined text-[#cefc20] ms-fill" style={{ fontSize: 48 }}>check_circle</span>
+                <span className="material-symbols-outlined text-[#C0392B] ms-fill" style={{ fontSize: 48 }}>check_circle</span>
                 <p className="text-white font-semibold">Спасибо!</p>
               </div>
             ) : (
@@ -500,7 +500,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
                 <div className="flex gap-3">
                   <button
                     onClick={() => handleSurveySubmit(true)}
-                    className="flex-1 bg-[#cefc20] text-[#506500] py-3.5 rounded-full font-bold text-sm active:scale-95 transition-transform"
+                    className="flex-1 bg-[#C0392B] text-white py-3.5 rounded-full font-bold text-sm active:scale-95 transition-transform"
                   >
                     Да, был
                   </button>
@@ -519,14 +519,14 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
 
       {/* Fixed bottom actions */}
       <div className="fixed bottom-0 left-0 w-full z-40">
-        <div className="bg-neutral-900/70 backdrop-blur-xl border-t border-white/5 px-5 py-4 flex gap-3">
+        <div className="bg-[#201612]/80 backdrop-blur-xl border-t border-white/5 px-5 py-4 flex gap-3">
           {mapsUrl ? (
             <a
               href={mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('primary_cta_clicked', { venue_id: venueId, cta_type: 'maps' })}
-              className="flex-1 bg-[#cefc20] text-[#506500] py-4 rounded-full flex items-center justify-center gap-2 font-bold tracking-wide active:scale-95 transition-transform"
+              className="flex-1 bg-[#C0392B] text-white py-4 rounded-full flex items-center justify-center gap-2 font-bold tracking-wide active:scale-95 transition-transform"
             >
               <span className="material-symbols-outlined">directions</span>
               Маршрут
@@ -537,7 +537,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('primary_cta_clicked', { venue_id: venueId, cta_type: ctaType === 'booking' ? 'booking' : 'open' })}
-              className="flex-1 bg-[#cefc20] text-[#506500] py-4 rounded-full flex items-center justify-center gap-2 font-bold tracking-wide active:scale-95 transition-transform"
+              className="flex-1 bg-[#C0392B] text-white py-4 rounded-full flex items-center justify-center gap-2 font-bold tracking-wide active:scale-95 transition-transform"
             >
               <span className="material-symbols-outlined">open_in_new</span>
               {ctaType === 'booking' ? 'Забронировать' : 'Открыть'}
@@ -574,7 +574,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
             </button>
           )}
         </div>
-        <div className="h-8 bg-[#0e0e0e]" />
+        <div className="h-8 bg-[#180F0B]" />
       </div>
     </div>
   )
@@ -619,7 +619,7 @@ function DishList({ dishes }: { dishes: Dish[] }) {
                   <div className="flex justify-between items-start">
                     <span className="font-medium text-sm text-[#ababab]">{dish.name}</span>
                     {dish.price != null && (
-                      <span className="text-sm text-[#cefc20] font-semibold ml-2 shrink-0">{dish.price}₽</span>
+                      <span className="text-sm text-[#C0392B] font-semibold ml-2 shrink-0">{dish.price}₽</span>
                     )}
                   </div>
                   {dish.description && (

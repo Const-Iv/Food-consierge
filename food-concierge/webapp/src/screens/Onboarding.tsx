@@ -48,7 +48,7 @@ function StepIndicator({ step, flow }: { step: Step; flow: 'quick' | 'full' }) {
         <div
           key={i}
           className={`h-1 rounded-full transition-all ${
-            i === idx ? 'w-8 bg-[#cefc20]' : i < idx ? 'w-5 bg-[#cefc20]/40' : 'w-5 bg-[#262626]'
+            i === idx ? 'w-8 bg-[#C0392B]' : i < idx ? 'w-5 bg-[#C0392B]/40' : 'w-5 bg-[#262626]'
           }`}
         />
       ))}
@@ -266,13 +266,13 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Welcome step ──
   if (step === 'welcome') {
     return (
-      <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
+      <div className="relative min-h-screen bg-[#180F0B] flex flex-col justify-center overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(192,57,43,0.04)_0%,transparent_70%)] pointer-events-none" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_60%,rgba(121,89,0,0.08),transparent_50%)] pointer-events-none" />
 
         <header className="absolute top-0 w-full flex justify-center items-center px-6 h-20">
           <div className="flex items-center gap-3 px-5 py-2 rounded-full border border-white/10 bg-[#131313]/60 backdrop-blur-md">
-            <span className="material-symbols-outlined text-[#cefc20] text-xl">restaurant_menu</span>
+            <span className="material-symbols-outlined text-[#C0392B] text-xl">restaurant_menu</span>
             <span className="font-['Manrope'] text-lg font-bold text-white">Food Concierge</span>
           </div>
         </header>
@@ -295,7 +295,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                   key={prop.icon}
                   className={`rounded-xl bg-white/5 border border-white/5 p-3 ${i === 2 ? 'col-span-2' : ''}`}
                 >
-                  <span className="material-symbols-outlined text-[#cefc20] text-xl mb-1 block">{prop.icon}</span>
+                  <span className="material-symbols-outlined text-[#C0392B] text-xl mb-1 block">{prop.icon}</span>
                   <p className="text-white text-xs font-semibold">{prop.title}</p>
                   <p className="text-[#ababab] text-[10px] mt-0.5">{prop.desc}</p>
                 </div>
@@ -305,11 +305,11 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             <div className="flex flex-col gap-4">
               <button
                 onClick={handleStartFull}
-                className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#cefc20]/30 text-[#cefc20] font-bold text-lg shadow-lg active:scale-[0.98] transition-all"
+                className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#C0392B]/30 text-[#C0392B] font-bold text-lg shadow-lg active:scale-[0.98] transition-all"
               >
                 <div className="flex flex-col items-start text-left">
                   <span className="text-lg font-bold">Настроить точнее</span>
-                  <span className="text-xs font-normal text-[#cefc20]/60">Сохранить профиль для точных рекомендаций</span>
+                  <span className="text-xs font-normal text-[#C0392B]/60">Сохранить профиль для точных рекомендаций</span>
                 </div>
                 <span className="material-symbols-outlined text-3xl">settings_heart</span>
               </button>
@@ -334,9 +334,9 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Geo Permission step (quick flow) ──
   if (step === 'geo') {
     return (
-      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
-        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+      <div className="min-h-screen bg-[#180F0B] flex flex-col">
+        <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
           <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
@@ -347,8 +347,8 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           <StepIndicator step="geo" flow={flow} />
 
           <div className="w-full max-w-sm text-center space-y-6">
-            <div className="w-20 h-20 rounded-full bg-[#cefc20]/10 flex items-center justify-center mx-auto">
-              <span className="material-symbols-outlined text-[#cefc20] text-4xl">my_location</span>
+            <div className="w-20 h-20 rounded-full bg-[#C0392B]/10 flex items-center justify-center mx-auto">
+              <span className="material-symbols-outlined text-[#C0392B] text-4xl">my_location</span>
             </div>
 
             <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">
@@ -367,10 +367,10 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             <button
               onClick={requestGeo}
               disabled={geoState === 'loading'}
-              className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.15)] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2 uppercase tracking-widest text-sm"
+              className="w-full py-5 bg-[#C0392B] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.15)] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2 uppercase tracking-widest text-sm"
             >
               {geoState === 'loading' ? (
-                <><div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" /> Определяю...</>
+                <><div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" /> Определяю...</>
               ) : geoState === 'granted' ? (
                 <><span className="material-symbols-outlined text-lg">check_circle</span> Геолокация определена</>
               ) : 'Разрешить геолокацию'}
@@ -378,7 +378,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
             <button
               onClick={handleGeoNext}
-              className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#cefc20] transition-colors"
+              className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#C0392B] transition-colors"
             >
               {geoState === 'granted' ? 'Продолжить' : 'Указать адрес вручную'}
             </button>
@@ -391,9 +391,9 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Time Selection step (quick flow) ──
   if (step === 'time') {
     return (
-      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
-        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-          <button onClick={() => setStep('geo')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+      <div className="min-h-screen bg-[#180F0B] flex flex-col">
+        <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep('geo')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
           <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
@@ -417,12 +417,12 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               onClick={() => setTimeChoice('45')}
               className={`w-full p-6 rounded-xl text-left transition-all active:scale-[0.98] ${
                 timeChoice === '45'
-                  ? 'bg-[#262626] border-2 border-[#cefc20]/60'
-                  : 'bg-[#262626] border-2 border-transparent hover:border-[#cefc20]/20'
+                  ? 'bg-[#262626] border-2 border-[#C0392B]/60'
+                  : 'bg-[#262626] border-2 border-transparent hover:border-[#C0392B]/20'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '45' ? 'text-[#cefc20]' : 'text-white'}`}>45 мин</span>
+                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '45' ? 'text-[#C0392B]' : 'text-white'}`}>45 мин</span>
                 <span className="material-symbols-outlined text-[#ababab] text-3xl">schedule</span>
               </div>
               <span className="font-semibold text-lg text-white block">Быстрый перекус</span>
@@ -433,12 +433,12 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               onClick={() => setTimeChoice('60+')}
               className={`w-full p-6 rounded-xl text-left transition-all active:scale-[0.98] ${
                 timeChoice === '60+'
-                  ? 'bg-[#262626] border-2 border-[#cefc20]/60'
-                  : 'bg-[#262626] border-2 border-transparent hover:border-[#cefc20]/20'
+                  ? 'bg-[#262626] border-2 border-[#C0392B]/60'
+                  : 'bg-[#262626] border-2 border-transparent hover:border-[#C0392B]/20'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '60+' ? 'text-[#cefc20]' : 'text-white'}`}>60+ мин</span>
+                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '60+' ? 'text-[#C0392B]' : 'text-white'}`}>60+ мин</span>
                 <span className="material-symbols-outlined text-[#ababab] text-3xl">restaurant</span>
               </div>
               <span className="font-semibold text-lg text-white block">Спокойный обед</span>
@@ -451,7 +451,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           <button
             onClick={handleTimeNext}
             disabled={!timeChoice}
-            className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.15)] active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+            className="w-full py-5 bg-[#C0392B] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.15)] active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
           >
             Показать варианты
             <span className="material-symbols-outlined">chevron_right</span>
@@ -464,11 +464,11 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // ── Phone step ──
   if (step === 'phone') {
     return (
-      <div className="relative min-h-screen bg-[#0e0e0e] flex flex-col justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(206,252,32,0.04)_0%,transparent_70%)] pointer-events-none" />
+      <div className="relative min-h-screen bg-[#180F0B] flex flex-col justify-center overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(192,57,43,0.04)_0%,transparent_70%)] pointer-events-none" />
 
-        <header className="absolute top-0 w-full z-50 flex justify-between items-center px-6 h-16 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
-          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+        <header className="absolute top-0 w-full z-50 flex justify-between items-center px-6 h-16 bg-[#201612]/80 backdrop-blur-xl border-b border-white/5">
+          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
           <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
@@ -493,13 +493,13 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                 <button
                   onClick={handleRequestPhone}
                   disabled={phoneLoading}
-                  className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#cefc20]/30 text-[#cefc20] font-bold text-lg shadow-lg active:scale-[0.98] transition-all disabled:opacity-50"
+                  className="flex items-center justify-between p-5 rounded-xl bg-gradient-to-b from-[#1a1a1a] to-[#131313] border border-[#C0392B]/30 text-[#C0392B] font-bold text-lg shadow-lg active:scale-[0.98] transition-all disabled:opacity-50"
                 >
                   <div className="flex flex-col items-start text-left">
                     <span className="text-lg font-bold">
                       {phoneLoading ? 'Ожидание...' : 'Поделиться номером'}
                     </span>
-                    <span className="text-xs font-normal text-[#cefc20]/60">Через Telegram</span>
+                    <span className="text-xs font-normal text-[#C0392B]/60">Через Telegram</span>
                   </div>
                   <span className="material-symbols-outlined text-3xl">smartphone</span>
                 </button>
@@ -511,12 +511,12 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                     value={manualPhone}
                     onChange={e => setManualPhone(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleManualPhone()}
-                    className="w-full py-4 px-5 rounded-xl bg-[#262626] border border-[#262626] outline-none text-white text-lg placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors"
+                    className="w-full py-4 px-5 rounded-xl bg-[#262626] border border-[#262626] outline-none text-white text-lg placeholder:text-[#ababab] focus:border-[#C0392B]/30 transition-colors"
                   />
                   <button
                     onClick={handleManualPhone}
                     disabled={phoneLoading}
-                    className="w-full py-4 bg-[#cefc20] text-[#506500] rounded-full font-bold disabled:opacity-50"
+                    className="w-full py-4 bg-[#C0392B] text-white rounded-full font-bold disabled:opacity-50"
                   >
                     {phoneLoading ? 'Сохраняю...' : 'Продолжить'}
                   </button>
@@ -548,9 +548,9 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   if (step === 'consents') {
     const requiredMet = CONSENT_ITEMS.filter(c => c.required).every(c => consents[c.id])
     return (
-      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
-        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-          <button onClick={() => setStep(skipPhone ? 'welcome' : 'phone')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+      <div className="min-h-screen bg-[#180F0B] flex flex-col">
+        <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep(skipPhone ? 'welcome' : 'phone')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
           <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
@@ -571,15 +571,15 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               key={item.id}
               onClick={() => toggleConsent(item.id)}
               className={`flex items-start gap-4 p-4 rounded-xl cursor-pointer transition-colors ${
-                consents[item.id] ? 'bg-[#cefc20]/10 border border-[#cefc20]/20' : 'bg-[#262626] border border-transparent'
+                consents[item.id] ? 'bg-[#C0392B]/10 border border-[#C0392B]/20' : 'bg-[#262626] border border-transparent'
               }`}
             >
               <div
                 className={`mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                  consents[item.id] ? 'bg-[#cefc20] border-[#cefc20]' : 'border-[#ababab]/30'
+                  consents[item.id] ? 'bg-[#C0392B] border-[#C0392B]' : 'border-[#ababab]/30'
                 }`}
               >
-                {consents[item.id] && <span className="material-symbols-outlined text-[#506500] text-sm">check</span>}
+                {consents[item.id] && <span className="material-symbols-outlined text-white text-sm">check</span>}
               </div>
               <div className="flex-1 min-w-0">
                 <span className="text-sm text-white leading-snug block">{item.label}</span>
@@ -595,7 +595,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         <button
           onClick={handleConsents}
           disabled={!requiredMet || consentSaving}
-          className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-40"
+          className="w-full py-5 bg-[#C0392B] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.1)] active:scale-[0.98] transition-all disabled:opacity-40"
         >
           {consentSaving ? 'Сохраняю...' : 'Продолжить'}
         </button>
@@ -611,9 +611,9 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     }
 
     return (
-      <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
-        <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-          <button onClick={() => setStep('consents')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+      <div className="min-h-screen bg-[#180F0B] flex flex-col">
+        <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+          <button onClick={() => setStep('consents')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
           <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
@@ -623,7 +623,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         <StepIndicator step="ai-input" flow={flow} />
 
         <section className="mb-8">
-          <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Ваши предпочтения</p>
+          <p className="text-[10px] uppercase tracking-widest text-[#C0392B] mb-2">Ваши предпочтения</p>
           <h1 className="font-['Manrope'] text-3xl text-white font-bold leading-tight mb-3">
             Что вы хотите,<br />чтобы я запомнил?
           </h1>
@@ -638,7 +638,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             onChange={e => setAiInput(e.target.value)}
             placeholder="Я вегетарианец, люблю японскую кухню. Не ем острое. Работаю в центре города..."
             rows={5}
-            className="w-full py-4 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#cefc20]/30 transition-colors resize-none leading-relaxed"
+            className="w-full py-4 px-4 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] focus:border-[#C0392B]/30 transition-colors resize-none leading-relaxed"
           />
 
           <div>
@@ -648,7 +648,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
                 <button
                   key={tag}
                   onClick={() => addTag(tag)}
-                  className="px-3 py-1.5 rounded-lg bg-[#262626] border border-transparent text-[#ababab] text-sm hover:border-[#cefc20]/30 hover:text-[#cefc20] active:scale-95 transition-all"
+                  className="px-3 py-1.5 rounded-lg bg-[#262626] border border-transparent text-[#ababab] text-sm hover:border-[#C0392B]/30 hover:text-[#C0392B] active:scale-95 transition-all"
                 >
                   + {tag}
                 </button>
@@ -661,11 +661,11 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
           <button
             onClick={() => handleAiInputSubmit(false)}
             disabled={parsing}
-            className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full py-5 bg-[#C0392B] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.1)] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {parsing ? (
               <>
-                <div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" />
+                <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
                 Запоминаю...
               </>
             ) : 'Продолжить'}
@@ -684,9 +684,9 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
   // ── Profile Review step ──
   return (
-    <div className="min-h-screen bg-[#0e0e0e] flex flex-col">
-      <header className="sticky top-0 z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-        <button onClick={() => setStep('ai-input')} className="p-1 text-[#ababab] hover:text-[#cefc20] transition-colors">
+    <div className="min-h-screen bg-[#180F0B] flex flex-col">
+      <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+        <button onClick={() => setStep('ai-input')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
         <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
@@ -696,7 +696,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
       <StepIndicator step="profile-review" flow={flow} />
 
       <section className="mb-8">
-        <p className="text-[10px] uppercase tracking-widest text-[#cefc20] mb-2">Готово</p>
+        <p className="text-[10px] uppercase tracking-widest text-[#C0392B] mb-2">Готово</p>
         <h1 className="font-['Manrope'] text-3xl text-white font-bold leading-tight mb-3">
           Вот что я<br />запомнил о вас
         </h1>
@@ -724,7 +724,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               <p className="text-[10px] uppercase tracking-widest text-[#ababab] font-semibold mb-3">Предпочтения кухни</p>
               <div className="flex flex-wrap gap-2">
                 {parsedProfile.cuisines.map(c => (
-                  <span key={c} className="px-3 py-1.5 rounded-lg bg-[#cefc20]/10 border border-[#cefc20]/30 text-[#cefc20] text-sm">{c}</span>
+                  <span key={c} className="px-3 py-1.5 rounded-lg bg-[#C0392B]/10 border border-[#C0392B]/30 text-[#C0392B] text-sm">{c}</span>
                 ))}
               </div>
             </div>
@@ -735,13 +735,13 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
               <div className="space-y-2">
                 {parsedProfile.home_address && (
                   <div className="flex items-center gap-2 text-sm text-[#ababab]">
-                    <span className="material-symbols-outlined text-[#cefc20] text-base">home</span>
+                    <span className="material-symbols-outlined text-[#C0392B] text-base">home</span>
                     {parsedProfile.home_address}
                   </div>
                 )}
                 {parsedProfile.work_address && (
                   <div className="flex items-center gap-2 text-sm text-[#ababab]">
-                    <span className="material-symbols-outlined text-[#cefc20] text-base">work</span>
+                    <span className="material-symbols-outlined text-[#C0392B] text-base">work</span>
                     {parsedProfile.work_address}
                   </div>
                 )}
@@ -765,7 +765,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         <button
           onClick={handleProfileComplete}
           disabled={profileSaving}
-          className="w-full py-5 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.1)] active:scale-[0.98] transition-all disabled:opacity-50"
+          className="w-full py-5 bg-[#C0392B] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.1)] active:scale-[0.98] transition-all disabled:opacity-50"
         >
           {profileSaving ? 'Сохраняю...' : 'Отлично!'}
         </button>

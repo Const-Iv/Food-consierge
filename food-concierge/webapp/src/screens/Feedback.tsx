@@ -24,7 +24,7 @@ const RATING_OPTIONS: {
     sub: 'Именно то, что хотел',
     value: 'excellent',
     icon: 'recommend',
-    activeClass: 'border-[#cefc20]/60 bg-[#cefc20]/10',
+    activeClass: 'border-[#C0392B]/60 bg-[#C0392B]/10',
     iconClass: 'text-[#795900]',
   },
   {
@@ -32,7 +32,7 @@ const RATING_OPTIONS: {
     sub: 'Хорошо, но не моё',
     value: 'ok',
     icon: 'sentiment_neutral',
-    activeClass: 'border-[#cefc20]/30 bg-[#262626]',
+    activeClass: 'border-[#C0392B]/30 bg-[#251e1b]',
     iconClass: 'text-[#56423e]',
   },
   {
@@ -89,24 +89,24 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e]">
+    <div className="min-h-screen bg-[#180F0B]">
       {/* TopAppBar */}
-      <header className="sticky top-0 z-50 flex justify-between items-center px-5 py-4 bg-neutral-900/70 backdrop-blur-xl border-b border-white/5">
+      <header className="sticky top-0 z-50 flex justify-between items-center px-5 py-4 bg-[#201612]/80 backdrop-blur-xl border-b border-white/5">
         <button
           onClick={onBack}
-          className="text-[#ababab] hover:text-[#cefc20] transition-colors p-2 active:scale-95"
+          className="text-[#ababab] hover:text-[#C0392B] transition-colors p-2 active:scale-95"
         >
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
-        <h1 className="font-['Manrope'] font-bold text-xl text-[#cefc20]">Ваш отзыв</h1>
+        <h1 className="font-['Manrope'] font-bold text-xl text-[#C0392B]">Ваш отзыв</h1>
         <div className="w-10" />
       </header>
 
       <main className="px-5 pb-24 pt-6 space-y-7">
         {/* Venue card */}
-        <section className="bg-[#262626] rounded-xl p-4 flex items-center gap-4">
+        <section className="bg-[#251e1b] rounded-xl p-4 flex items-center gap-4">
           <div className="w-10 h-10 rounded-lg bg-[#131313] flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-[#cefc20] text-xl">restaurant</span>
+            <span className="material-symbols-outlined text-[#C0392B] text-xl">restaurant</span>
           </div>
           <div>
             <span className="font-['Manrope'] text-base font-bold text-white">{venueName}</span>
@@ -125,18 +125,18 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
                 className={`flex items-center justify-between px-5 py-4 rounded-full border transition-all active:scale-[0.98] ${
                   overall === opt.value
                     ? opt.activeClass
-                    : 'bg-[#262626] border-[#262626] hover:border-[#cefc20]/20'
+                    : 'bg-[#251e1b] border-[#262626] hover:border-[#C0392B]/20'
                 }`}
               >
                 <div className="text-left">
-                  <span className={`font-semibold text-base ${overall === opt.value ? 'text-[#cefc20]' : 'text-white'}`}>
+                  <span className={`font-semibold text-base ${overall === opt.value ? 'text-[#C0392B]' : 'text-white'}`}>
                     {opt.label}
                   </span>
                   <p className="text-xs text-[#ababab] mt-0.5">{opt.sub}</p>
                 </div>
                 <span
                   className={`material-symbols-outlined text-2xl ${
-                    overall === opt.value ? 'text-[#cefc20]' : 'text-[#262626]'
+                    overall === opt.value ? 'text-[#C0392B]' : 'text-[#262626]'
                   }`}
                   style={overall === opt.value ? { fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24" } : undefined}
                 >
@@ -157,8 +157,8 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
                 onClick={() => setFit(opt.value)}
                 className={`px-4 py-2 rounded-full border text-sm font-medium transition-all active:scale-95 ${
                   fit === opt.value
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#262626] border-[#262626] text-white hover:border-[#cefc20]/20'
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#251e1b] border-[#262626] text-white hover:border-[#C0392B]/20'
                 }`}
               >
                 {opt.label}
@@ -177,8 +177,8 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
                 onClick={() => setChoice(opt.value)}
                 className={`px-4 py-2 rounded-full border text-sm font-medium transition-all active:scale-95 flex items-center gap-1.5 ${
                   choice === opt.value
-                    ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                    : 'bg-[#262626] border-[#262626] text-white hover:border-[#cefc20]/20'
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#251e1b] border-[#262626] text-white hover:border-[#C0392B]/20'
                 }`}
               >
                 {choice === opt.value && (
@@ -201,7 +201,7 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
             onChange={e => setNote(e.target.value)}
             placeholder="Расскажите об атмосфере, вкусе или сервисе..."
             rows={4}
-            className="w-full bg-[#262626] rounded-xl p-4 border border-[#262626] outline-none text-white placeholder:text-[#ababab] focus:border-[#cefc20]/40 transition-colors resize-none"
+            className="w-full bg-[#251e1b] rounded-xl p-4 border border-[#262626] outline-none text-white placeholder:text-[#ababab] focus:border-[#C0392B]/40 transition-colors resize-none"
           />
         </section>
       </main>
@@ -211,7 +211,7 @@ export default function Feedback({ venueName, onComplete, onBack }: FeedbackProp
         <button
           onClick={handleSubmit}
           disabled={!overall || sending}
-          className="w-full py-4 bg-[#cefc20] text-[#506500] rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(206,252,32,0.15)] active:scale-[0.97] transition-all disabled:opacity-50"
+          className="w-full py-4 bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.15)] active:scale-[0.97] transition-all disabled:opacity-50"
         >
           {sending ? 'Отправляю...' : 'Отправить'}
         </button>

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getProfile, geocodeAddress, getWeather } from '../api/client'
 import type { UserProfile, WeatherData } from '../api/client'
-import { quickScenarios } from '../data/scenarios'
 
 function getWeatherEmoji(condition: string, temp: number): string {
   if (condition === 'snowy') return '❄️'
@@ -43,6 +42,15 @@ const TIME_CHIPS = [
   { label: 'Не спеша', sub: '1+ час', icon: 'wine_bar', value: '60 мин' },
 ]
 
+const BUDGET_OPTIONS = [
+  { label: 'До 500₽', value: '500' },
+  { label: 'До 700₽', value: '700' },
+  { label: 'До 1000₽', value: '1000' },
+  { label: 'До 1500₽', value: '1500' },
+  { label: 'До 2500₽', value: '2500' },
+  { label: 'Без лимита', value: '0' },
+]
+
 interface HomeProps {
   onSearch: (query: string, lat: number, lon: number) => void
   initialQuery?: string
@@ -58,6 +66,7 @@ function getTgLocationManager(): any {
 export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: HomeProps) {
   const [query, setQuery] = useState(initialQuery)
   const [timeChip, setTimeChip] = useState<string | null>(() => localStorage.getItem('fc_time_preference'))
+  const [budget, setBudget] = useState<string | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [locationMode, setLocationMode] = useState<LocationMode>('auto')
   const [manualAddress, setManualAddress] = useState('')
@@ -136,6 +145,7 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
     const parts: string[] = []
     if (query.trim()) parts.push(query.trim())
     if (timeChip) parts.push(timeChip)
+    if (budget && budget !== '0') parts.push(`бюджет до ${budget}₽`)
     return parts.join(', ') || 'посоветуй что поесть'
   }
 
@@ -193,11 +203,16 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
   const hasWork = !!profile?.work_address
 
   return (
-    <div className="min-h-screen bg-[#0e0e0e] pb-24">
+    <div className="min-h-screen bg-[#180F0B] pb-24">
       {/* Header */}
-      <header className="fixed top-0 w-full z-50 bg-neutral-900/70 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-        <span className="material-symbols-outlined text-[#cefc20]">restaurant_menu</span>
-        <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
+      <header className="fixed top-0 w-full z-50 bg-[#201612]/85 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
+        <span className="w-6" />
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-b from-[#9B2335] to-[#6B1015] flex items-center justify-center shadow-[0_0_12px_rgba(192,57,43,0.4)]">
+            <span className="material-symbols-outlined text-white text-lg">wine_bar</span>
+          </div>
+          <h1 className="font-['Manrope'] font-bold text-lg text-white tracking-tight">Тур-де-Кафе</h1>
+        </div>
         <span className="w-6" />
       </header>
 
@@ -231,8 +246,8 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
 
         {/* Hero */}
         <section>
-          <div className="inline-block px-3 py-1 bg-[#cefc20]/10 rounded-full mb-2">
-            <p className="font-['Manrope'] text-[10px] font-bold uppercase tracking-widest text-[#cefc20]">Персональный консьерж</p>
+          <div className="inline-block px-3 py-1 bg-[#C0392B]/10 rounded-full mb-2">
+            <p className="font-['Manrope'] text-[10px] font-bold uppercase tracking-widest text-[#C0392B]">Персональный консьерж</p>
           </div>
           <h2 className="font-['Manrope'] text-4xl font-extrabold text-white leading-tight tracking-tight">
             Что нужно<br />сейчас?
@@ -251,13 +266,13 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
             }}
             className={`w-full flex items-center gap-4 p-4 rounded-xl transition-all active:scale-[0.98] ${
               locationMode === 'auto' && geoState === 'granted'
-                ? 'bg-[#cefc20]/10 border border-[#cefc20]/60'
-                : 'bg-[#262626] border border-transparent hover:border-[#cefc20]/20'
+                ? 'bg-[#C0392B]/10 border border-[#C0392B]/60'
+                : 'bg-[#251e1b] border border-transparent hover:border-[#C0392B]/30'
             }`}
           >
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
               locationMode === 'auto' && geoState === 'granted'
-                ? 'bg-[#cefc20] text-[#506500]'
+                ? 'bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white'
                 : 'bg-[#131313] text-[#ababab]'
             }`}>
               {geoState === 'loading' && locationMode === 'auto'
@@ -266,13 +281,13 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
               }
             </div>
             <div className="flex-1 text-left">
-              <p className={`font-semibold text-sm ${locationMode === 'auto' && geoState === 'granted' ? 'text-[#cefc20]' : 'text-white'}`}>
+              <p className={`font-semibold text-sm ${locationMode === 'auto' && geoState === 'granted' ? 'text-[#C0392B]' : 'text-white'}`}>
                 {geoState === 'loading' && locationMode === 'auto' ? 'Определяю положение...' : 'Рядом со мной'}
               </p>
               <p className="text-xs text-[#ababab]">По GPS</p>
             </div>
             {locationMode === 'auto' && geoState === 'granted' && (
-              <span className="material-symbols-outlined text-[#cefc20] ms-fill">check_circle</span>
+              <span className="material-symbols-outlined text-[#C0392B] ms-fill">check_circle</span>
             )}
           </button>
 
@@ -284,11 +299,11 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
                   onClick={() => setLocationMode(locationMode === 'home' ? 'auto' : 'home')}
                   className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl border transition-all active:scale-95 ${
                     locationMode === 'home'
-                      ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                      : 'bg-[#262626] border-transparent text-[#ababab] hover:border-[#cefc20]/20'
+                      ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                      : 'bg-[#251e1b] border-transparent text-[#ababab] hover:border-[#C0392B]/30'
                   }`}
                 >
-                  <span className={`material-symbols-outlined text-base ${locationMode === 'home' ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>home</span>
+                  <span className={`material-symbols-outlined text-base ${locationMode === 'home' ? 'text-[#C0392B]' : 'text-[#ababab]'}`}>home</span>
                   <span className="text-sm font-medium">Дом</span>
                 </button>
               )}
@@ -297,11 +312,11 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
                   onClick={() => setLocationMode(locationMode === 'work' ? 'auto' : 'work')}
                   className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl border transition-all active:scale-95 ${
                     locationMode === 'work'
-                      ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                      : 'bg-[#262626] border-transparent text-[#ababab] hover:border-[#cefc20]/20'
+                      ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                      : 'bg-[#251e1b] border-transparent text-[#ababab] hover:border-[#C0392B]/30'
                   }`}
                 >
-                  <span className={`material-symbols-outlined text-base ${locationMode === 'work' ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>work</span>
+                  <span className={`material-symbols-outlined text-base ${locationMode === 'work' ? 'text-[#C0392B]' : 'text-[#ababab]'}`}>work</span>
                   <span className="text-sm font-medium">Работа</span>
                 </button>
               )}
@@ -313,8 +328,8 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
             onClick={() => setLocationMode(locationMode === 'manual' ? 'auto' : 'manual')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-sm transition-all ${
               locationMode === 'manual'
-                ? 'bg-[#cefc20]/10 border-[#cefc20]/60 text-[#cefc20]'
-                : 'bg-[#262626] border-transparent text-[#ababab] hover:border-[#cefc20]/20'
+                ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                : 'bg-[#251e1b] border-transparent text-[#ababab] hover:border-[#C0392B]/30'
             }`}
           >
             <span className="material-symbols-outlined text-base">edit_location</span>
@@ -328,7 +343,7 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
               value={manualAddress}
               onChange={e => setManualAddress(e.target.value)}
               autoFocus
-              className="w-full px-4 py-3 rounded-xl bg-[#262626] border border-transparent outline-none text-white placeholder:text-[#ababab] text-sm focus:border-[#cefc20]/40 transition-colors"
+              className="w-full px-4 py-3 rounded-xl bg-[#251e1b] border border-transparent outline-none text-white placeholder:text-[#ababab] text-sm focus:border-[#C0392B]/40 transition-colors"
             />
           )}
 
@@ -348,7 +363,7 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
             onChange={e => setQuery(e.target.value)}
             placeholder="Суши, паста, бургер... или кухня, настроение, ситуация"
             rows={3}
-            className="w-full px-5 py-4 rounded-xl bg-[#262626] border-none outline-none text-white placeholder:text-[#ababab] focus:ring-1 focus:ring-[#cefc20]/40 transition-all resize-none leading-relaxed text-base"
+            className="w-full px-5 py-4 rounded-xl bg-[#251e1b] border-none outline-none text-white placeholder:text-[#ababab] focus:ring-1 focus:ring-[#C0392B]/30 transition-all resize-none leading-relaxed text-base"
           />
         </section>
 
@@ -362,11 +377,11 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
                 onClick={() => setTimeChip(timeChip === chip.value ? null : chip.value)}
                 className={`flex flex-col items-center justify-center p-4 rounded-xl transition-all active:scale-95 ${
                   timeChip === chip.value
-                    ? 'bg-[#262626] border border-[#cefc20]/60'
-                    : 'bg-[#262626] border border-transparent hover:border-[#cefc20]/20'
+                    ? 'bg-[#251e1b] border border-[#C0392B]/60'
+                    : 'bg-[#251e1b] border border-transparent hover:border-[#C0392B]/30'
                 }`}
               >
-                <span className={`material-symbols-outlined text-xl mb-1 ${timeChip === chip.value ? 'text-[#cefc20]' : 'text-[#ababab]'}`}>
+                <span className={`material-symbols-outlined text-xl mb-1 ${timeChip === chip.value ? 'text-[#C0392B]' : 'text-[#ababab]'}`}>
                   {chip.icon}
                 </span>
                 <span className={`font-medium text-sm ${timeChip === chip.value ? 'text-white' : 'text-white'}`}>{chip.label}</span>
@@ -380,11 +395,11 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
         <button
           onClick={handleSubmit}
           disabled={geocoding}
-          className="w-full h-14 rounded-full bg-[#cefc20] text-[#506500] font-['Manrope'] font-extrabold text-lg shadow-[0_20px_50px_rgba(206,252,32,0.15)] active:scale-95 transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-50"
+          className="w-full h-14 rounded-full bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white font-['Manrope'] font-extrabold text-lg shadow-[0_20px_50px_rgba(192,57,43,0.25)] active:scale-95 transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-50"
         >
           {geocoding ? (
             <>
-              <div className="animate-spin w-5 h-5 border-2 border-[#506500] border-t-transparent rounded-full" />
+              <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
               Поиск адреса...
             </>
           ) : (
@@ -395,88 +410,23 @@ export default function Home({ onSearch, initialQuery = '', onQueryConsumed }: H
           )}
         </button>
 
-        {/* Quick scenario chips */}
+        {/* Budget */}
         <section>
-          <p className="text-[11px] font-bold uppercase tracking-[0.1rem] text-[#ababab] mb-3">Быстрый выбор</p>
+          <label className="block text-[11px] font-bold uppercase tracking-[0.1rem] text-[#9e8e88] mb-3">Бюджет</label>
           <div className="flex flex-wrap gap-2">
-            {quickScenarios.map(label => (
+            {BUDGET_OPTIONS.map(b => (
               <button
-                key={label}
-                onClick={() => setQuery(label)}
-                className="px-4 py-2 rounded-full text-sm font-medium bg-[#262626] text-[#ababab] border border-transparent hover:border-[#cefc20]/20 hover:text-[#cefc20] active:scale-95 transition-all"
+                key={b.value}
+                onClick={() => setBudget(budget === b.value ? null : b.value)}
+                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all active:scale-95 ${
+                  budget === b.value
+                    ? 'bg-[#C0392B]/10 border-[#C0392B]/60 text-[#C0392B]'
+                    : 'bg-[#251e1b] border-[#2e2420] text-[#9e8e88] hover:border-[#C0392B]/30'
+                }`}
               >
-                {label}
+                {b.label}
               </button>
             ))}
-          </div>
-        </section>
-
-        {/* Discovery bento grid */}
-        <section>
-          <p style={{ fontFamily: 'Manrope', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '2px', color: '#ababab', marginBottom: 12 }}>
-            Идеи
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <button
-              onClick={() => setQuery('бизнес-ланч до 700р')}
-              style={{
-                background: 'linear-gradient(135deg, #1a2a3a 0%, #162a2f 100%)',
-                border: 'none',
-                borderRadius: '1rem',
-                padding: 16,
-                textAlign: 'left' as const,
-                cursor: 'pointer',
-                transition: 'transform 0.2s',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.02)')}
-              onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: 32, color: '#5bc0de', display: 'block', marginBottom: 8 }}>lunch_dining</span>
-              <span style={{ fontFamily: 'Manrope', fontWeight: 700, fontSize: 15, color: '#fff', display: 'block' }}>Бизнес-ланч</span>
-              <span style={{ fontFamily: 'Inter', fontSize: 12, color: '#ababab', display: 'block', marginTop: 2 }}>Быстро и недорого</span>
-            </button>
-            <button
-              onClick={() => setQuery('романтический ужин')}
-              style={{
-                background: 'linear-gradient(135deg, #2a1a2e 0%, #301a2a 100%)',
-                border: 'none',
-                borderRadius: '1rem',
-                padding: 16,
-                textAlign: 'left' as const,
-                cursor: 'pointer',
-                transition: 'transform 0.2s',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.02)')}
-              onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: 32, color: '#e07aae', display: 'block', marginBottom: 8 }}>favorite</span>
-              <span style={{ fontFamily: 'Manrope', fontWeight: 700, fontSize: 15, color: '#fff', display: 'block' }}>Романтический ужин</span>
-              <span style={{ fontFamily: 'Inter', fontSize: 12, color: '#ababab', display: 'block', marginTop: 2 }}>Особенная атмосфера</span>
-            </button>
-            <button
-              onClick={() => setQuery('новые интересные места рядом')}
-              style={{
-                gridColumn: '1 / -1',
-                background: 'linear-gradient(135deg, #1a2a1a 0%, #1f2e15 100%)',
-                border: 'none',
-                borderRadius: '1rem',
-                padding: 16,
-                textAlign: 'left' as const,
-                cursor: 'pointer',
-                transition: 'transform 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-              }}
-              onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.02)')}
-              onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: 32, color: '#cefc20', flexShrink: 0 }}>explore</span>
-              <div>
-                <span style={{ fontFamily: 'Manrope', fontWeight: 700, fontSize: 15, color: '#fff', display: 'block' }}>Новые места</span>
-                <span style={{ fontFamily: 'Inter', fontSize: 12, color: '#ababab', display: 'block', marginTop: 2 }}>Открыть для себя</span>
-              </div>
-            </button>
           </div>
         </section>
 
