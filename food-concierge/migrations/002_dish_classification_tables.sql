@@ -78,3 +78,19 @@ CREATE INDEX IF NOT EXISTS idx_dish_flags_meat ON dish_flags(contains_meat, cont
 CREATE INDEX IF NOT EXISTS idx_confidence_entity ON data_confidence_snapshots(entity_type, entity_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_catalog_events_type ON catalog_events(event_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_hidden_derivatives_dish ON dish_hidden_derivatives(dish_id);
+
+CREATE TABLE IF NOT EXISTS dish_components (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dish_id INTEGER NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
+  component_role TEXT NOT NULL DEFAULT 'ingredient',
+  ingredient_name_normalized TEXT NOT NULL,
+  ingredient_group TEXT,
+  animal_origin_class TEXT NOT NULL DEFAULT 'none',
+  is_primary_component INTEGER NOT NULL DEFAULT 0,
+  is_hidden_component INTEGER NOT NULL DEFAULT 0,
+  confidence_score REAL NOT NULL DEFAULT 0.5,
+  created_at DATETIME NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_dish_components_dish ON dish_components(dish_id);
+CREATE INDEX IF NOT EXISTS idx_dish_components_ingredient ON dish_components(ingredient_name_normalized);
