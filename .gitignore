@@ -6,3 +6,5 @@ node_modules/
 .claude-task-*.md
 api_test.json
 stitch/
+__pycache__/
+food-concierge/.venv/

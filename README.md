@@ -13,6 +13,12 @@ Root `webapp/` — secondary legacy prototype и не считается осн�
 
 ## Быстрый старт
 
+Из корня репозитория можно один раз подготовить стабильный Python runtime для task tooling и QA:
+
+```bash
+npm run python:bootstrap
+```
+
 ### Python surfaces
 
 Из `food-concierge/`:
@@ -31,6 +37,9 @@ python -m uvicorn dashboard.app:app --host 0.0.0.0 --port 8080 --reload
 python bot/main.py
 pytest
 ```
+
+`task:*` scripts из корня репозитория автоматически выбирают Python 3.11+ через `scripts/repo_python.sh`.
+Если `food-concierge/.venv` ещё не создан, publish helper подготовит его сам при первом Python QA; вручную это можно сделать через `npm run python:bootstrap`.
 
 ### Main WebApp
 
@@ -89,6 +98,7 @@ cd webapp && npm run lint && npm run build
 - Работайте в новом чате внутри этого `worktree`, а не в `main`.
 - Для публикации и cleanup используйте `npm run task:finish` из task-worktree.
 - Для обзора активных задач используйте `npm run task:list`.
+- Если publish упал после открытия PR, `task-state` сохранит ссылку на PR, а повторный `npm run task:finish` сможет дочистить worktree после ручного merge в `main`.
 
 ## Ключевые заметки
 

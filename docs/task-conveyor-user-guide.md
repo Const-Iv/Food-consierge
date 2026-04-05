@@ -17,6 +17,8 @@
 5. При необходимости запустите только publish helper вручную:
    - `npm run task:commit`
    - `npm run task:commit:dry-run`
+6. При необходимости заранее подготовьте repo-local Python runtime:
+   - `npm run python:bootstrap`
 
 ## Что делает `task:start`
 
@@ -36,8 +38,10 @@
    - делает commit;
    - пушит рабочую ветку;
    - создаёт или обновляет PR в `main`;
+   - сохраняет ссылку на PR даже если более поздний publish step падает;
    - rebases ветку на актуальный `origin/main`;
    - повторно запускает impact-based QA;
+   - использует Python 3.11+ через `scripts/repo_python.sh` и bootstrap'ит `food-concierge/.venv` при первом Python QA, если venv ещё не готов;
    - ждёт branch checks;
    - вливает задачу в удалённый `main`;
    - дожидается post-merge checks или auto-deploy на `main`, если scope затронул runtime-пути;
@@ -45,6 +49,7 @@
    - для PR automation берёт GitHub auth из `--github-token`, `GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_PAT` или из настроенного `git credential helper` для `github.com`.
 4. После успешного publish `task:finish` удаляет локальный worktree и локальную ветку.
 5. Если publish или QA падают, cleanup не выполняется: worktree, ветка и task-state сохраняются для продолжения работы.
+6. Если publish был завершён вручную и HEAD ветки уже вошёл в `origin/main`, повторный `npm run task:finish` выполняет recovery-cleanup без повторного publish.
 
 ## Chat-команды
 
@@ -63,4 +68,5 @@
 
 - Если task-worktree нужно временно сохранить после publish, используйте `npm run task:finish -- --keep-worktree`.
 - Если нужен только список текущих task-state, достаточно `npm run task:list`; он читает machine-readable state из `.git/codex-task-pipeline/tasks/`.
+- Если нужен явный bootstrap Python окружения до первого publish, используйте `npm run python:bootstrap`.
 - Conveyor не должен копировать сложные preview/deploy-автомации из `gantt-bb`; единственный publish engine здесь — `scripts/commit_publish.py`.

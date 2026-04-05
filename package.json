@@ -7,11 +7,12 @@
     "doc": "docs"
   },
   "scripts": {
-    "task:start": "python3 scripts/task_worktree.py start",
-    "task:finish": "python3 scripts/task_worktree.py finish",
-    "task:list": "python3 scripts/task_worktree.py list",
-    "task:commit": "python3 scripts/commit_publish.py",
-    "task:commit:dry-run": "python3 scripts/commit_publish.py --dry-run",
+    "python:bootstrap": "./scripts/repo_python.sh scripts/bootstrap_python.py",
+    "task:start": "./scripts/repo_python.sh scripts/task_worktree.py start",
+    "task:finish": "./scripts/repo_python.sh scripts/task_worktree.py finish",
+    "task:list": "./scripts/repo_python.sh scripts/task_worktree.py list",
+    "task:commit": "./scripts/repo_python.sh scripts/commit_publish.py",
+    "task:commit:dry-run": "./scripts/repo_python.sh scripts/commit_publish.py --dry-run",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
