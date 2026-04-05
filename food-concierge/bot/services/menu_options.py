@@ -54,7 +54,27 @@ _FILLING_CATEGORIES = [
     "основн", "горяч", "бургер", "пицца", "паста", "стейк", "гриль",
     "мясн", "блюд", "вок", "ролл",
 ]
-_DRINK_CATEGORIES = ["напиток", "чай", "кофе", "сок", "лимонад", "вод", "морс", "смузи"]
+# All drink-type categories (non-alcoholic + alcoholic) — excluded from food pool
+_DRINK_CATEGORIES = [
+    # Non-alcoholic
+    "напиток", "чай", "кофе", "сок", "лимонад", "вод", "морс", "смузи",
+    "бабл", "какао", "компот", "милкшейк", "фреш", "айс",
+    # Alcoholic
+    "вино", "пиво", "коктейл", "алкоголь", "настойк", "вермут", "шампан",
+    "игрист", "джин", "водк", "виски", "текил", "коньяк", "кальвадос",
+    "скотч", "бренди", "ликёр", "ликер", "сидр", "эль", "портер",
+    "медовух", "ром", "аперит", "аперол", "амаретто", "глинтвейн",
+    "безалкогол",
+]
+# Alcoholic drinks: should NOT be auto-added as meal complement
+_ALCOHOL_CATEGORIES = [
+    "вино", "пиво", "коктейл", "алкоголь", "настойк", "вермут", "шампан",
+    "игрист", "джин", "водк", "виски", "текил", "коньяк", "кальвадос",
+    "скотч", "бренди", "ликёр", "ликер", "сидр", "эль", "портер",
+    "медовух", "ром", "аперит", "аперол", "амаретто", "глинтвейн",
+]
+# Non-food items (hookah, entertainment) — always excluded from meal combos
+_NON_FOOD_CATEGORIES = ["кальян"]
 _DESSERT_CATEGORIES = ["десерт", "выпечк", "торт", "пирож", "мороженое"]
 
 
@@ -147,10 +167,17 @@ def _select_dishes_for_role(
     if not priced:
         return dishes[:count]
 
-    # Exclude drinks from main dish pool — they are added separately via _try_add_drink
-    food_only = [d for d in priced if not _matches_any(_safe_category(d), _DRINK_CATEGORIES)]
+    # Exclude drinks and non-food items from main dish pool
+    food_only = [
+        d for d in priced
+        if not _matches_any(_safe_category(d), _DRINK_CATEGORIES)
+        and not _matches_any(_safe_category(d), _NON_FOOD_CATEGORIES)
+    ]
     if not food_only:
-        food_only = priced  # fallback: venue has only drinks in menu
+        # Fallback: venue has only drinks — use priced without non-food
+        food_only = [d for d in priced if not _matches_any(_safe_category(d), _NON_FOOD_CATEGORIES)]
+    if not food_only:
+        food_only = priced
 
     if role == "query_match":
         context = request_context or {}
@@ -208,16 +235,31 @@ def _select_dishes_for_role(
     else:
         pool = sorted(food_only, key=lambda d: _safe_price(d))
 
-    # Greedily pick dishes within budget
+    # Greedily pick dishes within budget, avoiding duplicate categories
     selected: list[dict] = []
     running_total = 0.0
+    used_categories: set[str] = set()
     for d in pool:
         p = _safe_price(d)
-        if running_total + p <= budget_max:
+        cat = _safe_category(d)
+        if running_total + p <= budget_max and cat not in used_categories:
             selected.append(d)
             running_total += p
+            used_categories.add(cat)
             if len(selected) >= count:
                 break
+
+    # Fallback: allow same category if count not reached
+    if len(selected) < count:
+        for d in pool:
+            if d in selected:
+                continue
+            p = _safe_price(d)
+            if running_total + p <= budget_max:
+                selected.append(d)
+                running_total += p
+                if len(selected) >= count:
+                    break
 
     return selected
 
@@ -266,10 +308,11 @@ def _try_add_drink(
     all_dishes: list[dict],
     budget_remaining: float,
 ) -> list[dict]:
-    """If budget allows, append a drink to the selection."""
+    """If budget allows, append a non-alcoholic drink to the selection."""
     drinks = [
         d for d in all_dishes
         if _matches_any(_safe_category(d), _DRINK_CATEGORIES)
+        and not _matches_any(_safe_category(d), _ALCOHOL_CATEGORIES)
         and 0 < _safe_price(d) <= budget_remaining
         and d not in selected
     ]
