@@ -125,10 +125,16 @@ def populate(db_path: str, dry_run: bool) -> None:
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
 
-    # Fetch all dishes with their dishes_json
-    cur.execute("SELECT id, name, dishes_json FROM dishes WHERE dishes_json IS NOT NULL")
+    # Fetch all dishes joined with their dish_flags
+    cur.execute("""
+        SELECT d.id, d.name, d.category,
+               df.contains_meat, df.contains_fish, df.contains_dairy,
+               df.contains_egg, df.contains_seafood
+        FROM dishes d
+        LEFT JOIN dish_flags df ON df.dish_id = d.id
+    """)
     rows = cur.fetchall()
-    log.info("Fetched %d dishes with dishes_json", len(rows))
+    log.info("Fetched %d dishes", len(rows))
 
     total_inserted = 0
     dishes_with_components = 0
@@ -139,14 +145,19 @@ def populate(db_path: str, dry_run: bool) -> None:
     for row in rows:
         dish_id = row["id"]
         dish_name = row["name"] or ""
-        raw_json = row["dishes_json"]
-
-        try:
-            dishes_json = json.loads(raw_json) if isinstance(raw_json, str) else (raw_json or {})
-        except (json.JSONDecodeError, TypeError):
-            dishes_json = {}
-
-        comps = build_components_for_dish(dish_id, dish_name, dishes_json)
+        # Build restriction_flags dict from join columns
+        dishes_json = {
+            "restriction_flags": {
+                "contains_meat": bool(row["contains_meat"]),
+                "contains_fish": bool(row["contains_fish"]),
+                "contains_dairy": bool(row["contains_dairy"]),
+                "contains_egg": bool(row["contains_egg"]),
+                "contains_seafood": bool(row["contains_seafood"]),
+            }
+        }
+        # Also try category for matching
+        category = row["category"] or ""
+        comps = build_components_for_dish(dish_id, dish_name + " " + category, dishes_json)
         if comps:
             dishes_with_components += 1
             all_components.extend(comps)
