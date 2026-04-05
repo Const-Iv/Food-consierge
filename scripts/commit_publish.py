@@ -17,6 +17,16 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+sys.dont_write_bytecode = True
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import python_runtime
+
+python_runtime.require_supported_python()
+
 ALLOWED_TYPES = ("feat", "fix", "docs", "refactor", "test", "chore", "build", "ci", "perf")
 BLOCKED_BRANCHES = {"main", "master"}
 BLOCKED_PATH_PATTERNS = (
@@ -150,7 +160,7 @@ def run_command(
     completed = subprocess.run(
         command,
         cwd=str(cwd),
-        env=env,
+        env=python_runtime.subprocess_env(env),
         text=True,
         capture_output=capture_output,
         check=False,
@@ -169,6 +179,7 @@ def run_shell(command: str, cwd: Path) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         shell=True,
         executable="/bin/zsh",
+        env=python_runtime.subprocess_env(),
         check=False,
     )
     return completed
@@ -435,8 +446,10 @@ def next_version_cents(highest: int | None) -> int:
     return highest + 1
 
 
-def infer_qa_commands(paths: Sequence[str]) -> list[QaCommand]:
+def infer_qa_commands(paths: Sequence[str], *, repo_root: Path, dry_run: bool) -> list[QaCommand]:
     commands: list[QaCommand] = []
+    tool_python = python_runtime.quoted_current_python()
+    qa_python = python_runtime.quoted_qa_python(repo_root, ensure=not dry_run)
     root_script_paths = [path for path in paths if path.startswith("scripts/") and path.endswith(".py")]
     changed_test_modules = sorted(
         {
@@ -448,7 +461,7 @@ def infer_qa_commands(paths: Sequence[str]) -> list[QaCommand]:
     if root_script_paths:
         commands.append(
             QaCommand(
-                command="python3 -m py_compile " + " ".join(shlex.quote(path) for path in root_script_paths),
+                command=f"{tool_python} -m py_compile " + " ".join(shlex.quote(path) for path in root_script_paths),
                 label="Compile repo-local Python scripts",
             )
         )
@@ -459,7 +472,7 @@ def infer_qa_commands(paths: Sequence[str]) -> list[QaCommand]:
         for module_name in changed_test_modules:
             commands.append(
                 QaCommand(
-                    command=f"python3 -m unittest discover -s food-concierge/tests -p {shlex.quote(module_name)}",
+                    command=f"{qa_python} -m unittest discover -s food-concierge/tests -p {shlex.quote(module_name)}",
                     label=f"Targeted {module_name} tests",
                 )
             )
@@ -469,7 +482,7 @@ def infer_qa_commands(paths: Sequence[str]) -> list[QaCommand]:
         and not path.startswith("food-concierge/tests/")
         for path in paths
     ):
-        commands.append(QaCommand(command="cd food-concierge && pytest", label="Python closing gate"))
+        commands.append(QaCommand(command=f"{qa_python} -m pytest food-concierge", label="Python closing gate"))
     if any(path.startswith("food-concierge/webapp/") for path in paths):
         commands.append(QaCommand(command="cd food-concierge/webapp && npm run lint", label="Main WebApp lint"))
         commands.append(QaCommand(command="cd food-concierge/webapp && npm run build", label="Main WebApp build"))
@@ -540,8 +553,7 @@ def parse_git_credential_output(raw: str) -> dict[str, str]:
 
 
 def load_github_token_from_git_credentials(repo_root: Path) -> str | None:
-    env = os.environ.copy()
-    env["GIT_TERMINAL_PROMPT"] = "0"
+    env = python_runtime.subprocess_env({"GIT_TERMINAL_PROMPT": "0"})
     try:
         completed = subprocess.run(
             ["git", "credential", "fill"],
@@ -816,12 +828,13 @@ def renumber_branch_commits(repo_root: Path, remote: str, base_branch: str) -> N
     env = os.environ.copy()
     env["GIT_SEQUENCE_EDITOR"] = ":"
     env["GIT_EDITOR"] = "true"
+    python_entrypoint = python_runtime.quoted_current_python()
     command = [
         "git",
         "rebase",
         "-i",
         "--exec",
-        f"python3 {shlex.quote(str(script_path))} --renumber-step {shlex.quote(str(state_path))}",
+        f"{python_entrypoint} {shlex.quote(str(script_path))} --renumber-step {shlex.quote(str(state_path))}",
         f"{remote}/{base_branch}",
     ]
     try:
@@ -958,7 +971,7 @@ def prepare_publish(
     remote_url = git_output(repo_root, "remote", "get-url", remote)
     repo_full_name = detect_repo_full_name(remote_url)
     token = None if dry_run else find_github_token(github_token, repo_root)
-    qa_commands = infer_qa_commands(scope_paths)
+    qa_commands = infer_qa_commands(scope_paths, repo_root=repo_root, dry_run=dry_run)
     provisional_subject = build_provisional_subject(repo_root, branch, scope_paths, change_type, summary)
     return repo_root, branch, scope_paths, qa_commands, provisional_subject, repo_full_name, token
 
@@ -985,6 +998,7 @@ def publish_committed_branch(
 
     push_branch(repo_root, remote, branch, force=False, dry_run=False)
     pr = ensure_pull_request(client, repo_full_name, branch, base_branch, provisional_subject, provisional_body)
+    print(f"PR: {pr.url}")
 
     fetch_remote(repo_root, remote, base_branch)
     rebase_onto_remote_main(repo_root, remote, base_branch)

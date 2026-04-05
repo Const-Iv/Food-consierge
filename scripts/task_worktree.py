@@ -13,11 +13,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+sys.dont_write_bytecode = True
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import commit_publish
+import python_runtime
+
+python_runtime.require_supported_python()
 
 
 CYRILLIC_TO_LATIN = {
@@ -178,7 +183,14 @@ def resolve_owner(repo_root: Path, explicit_owner: str | None) -> tuple[str, str
     )
 
     for command, source in config_candidates:
-        completed = subprocess.run(command, cwd=str(repo_root), text=True, capture_output=True, check=False)
+        completed = subprocess.run(
+            command,
+            cwd=str(repo_root),
+            text=True,
+            capture_output=True,
+            check=False,
+            env=python_runtime.subprocess_env(),
+        )
         raw = completed.stdout.strip()
         if completed.returncode != 0 or not raw:
             continue
@@ -197,6 +209,7 @@ def open_codex_app(worktree_path: Path) -> dict[str, Any]:
             text=True,
             capture_output=True,
             check=False,
+            env=python_runtime.subprocess_env(),
         )
     except OSError as exc:
         return {
@@ -253,6 +266,17 @@ def resolve_control_root(repo_root: Path, state: dict[str, Any]) -> Path:
     raise TaskWorktreeError("Cannot find a control checkout to remove the current worktree.")
 
 
+def branch_head_is_published(repo_root: Path, remote: str, base_branch: str) -> bool:
+    commit_publish.fetch_remote(repo_root, remote, base_branch)
+    head_sha = commit_publish.git_output(repo_root, "rev-parse", "HEAD")
+    published = commit_publish.run_command(
+        ["git", "merge-base", "--is-ancestor", head_sha, f"{remote}/{base_branch}"],
+        repo_root,
+        check=False,
+    )
+    return published.returncode == 0
+
+
 def perform_cleanup(control_root: Path, state: dict[str, Any], *, keep_branch: bool, keep_worktree: bool) -> dict[str, Any]:
     result = {
         "worktreeRemoved": False,
@@ -290,6 +314,65 @@ def perform_cleanup(control_root: Path, state: dict[str, Any], *, keep_branch: b
         result["branchForce"] = True
     result["branchRemoved"] = True
     return result
+
+
+def finalize_task_cleanup(
+    repo_root: Path,
+    common_dir: Path,
+    state_path: Path,
+    state: dict[str, Any],
+    *,
+    keep_worktree: bool,
+    keep_branch: bool,
+) -> int:
+    try:
+        control_root = resolve_control_root(repo_root, state)
+        os.chdir(control_root)
+        cleanup_result = perform_cleanup(
+            control_root,
+            state,
+            keep_branch=keep_branch,
+            keep_worktree=keep_worktree,
+        )
+    except Exception as exc:
+        state["status"] = "finished"
+        state["cleanupStatus"] = "failed"
+        state["finishedAt"] = to_iso_datetime()
+        state["lastError"] = f"Publish succeeded, but cleanup failed: {exc}"
+        update_task_state(common_dir, state_path, state)
+        print(state["lastError"], file=sys.stderr)
+        return 1
+
+    if keep_worktree:
+        cleanup_status = "worktree_kept"
+    elif keep_branch:
+        cleanup_status = "branch_kept"
+    else:
+        cleanup_status = "done"
+
+    state["status"] = "finished"
+    state["cleanupStatus"] = cleanup_status
+    state["finishedAt"] = to_iso_datetime()
+    state["lastError"] = None
+    update_task_state(common_dir, state_path, state)
+
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "taskId": state.get("taskId"),
+                "branch": state.get("branch"),
+                "pullRequestUrl": state.get("pullRequestUrl"),
+                "publishedSubject": state.get("publishedSubject"),
+                "publishStatus": state["publishStatus"],
+                "cleanupStatus": cleanup_status,
+                "cleanup": cleanup_result,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
 
 
 def start_task(args: argparse.Namespace) -> int:
@@ -456,6 +539,26 @@ def finish_task(args: argparse.Namespace) -> int:
     if args.keep_branch and "--keep-branch" not in commit_args:
         commit_args.insert(0, "--keep-branch")
 
+    keep_worktree = args.keep_worktree
+    keep_branch = args.keep_branch or keep_worktree
+
+    remote = state.get("remote") or DEFAULT_REMOTE
+    base_branch = state.get("baseBranch") or DEFAULT_BASE_BRANCH
+    if branch_head_is_published(repo_root, remote, base_branch):
+        state["publishStatus"] = "published"
+        state["publishedAt"] = state.get("publishedAt") or to_iso_datetime()
+        state["publishedSubject"] = state.get("publishedSubject") or commit_publish.git_output(
+            repo_root, "log", "-1", "--format=%s"
+        )
+        return finalize_task_cleanup(
+            repo_root,
+            common_dir,
+            state_path,
+            state,
+            keep_worktree=keep_worktree,
+            keep_branch=keep_branch,
+        )
+
     state["status"] = "publishing"
     state["publishStatus"] = "running"
     state["lastError"] = None
@@ -468,6 +571,7 @@ def finish_task(args: argparse.Namespace) -> int:
         text=True,
         capture_output=True,
         check=False,
+        env=python_runtime.subprocess_env(),
     )
 
     if completed.stdout:
@@ -476,10 +580,15 @@ def finish_task(args: argparse.Namespace) -> int:
         print(completed.stderr, end="", file=sys.stderr)
 
     if completed.returncode != 0:
+        partial_subject, pr_url = parse_publish_output("\n".join(part for part in (completed.stdout, completed.stderr) if part))
         state["status"] = "failed"
-        state["publishStatus"] = "failed"
+        state["publishStatus"] = "pr_open" if pr_url else "failed"
         state["lastError"] = (completed.stderr or completed.stdout or "Unknown publish error").strip()
         state["resumeCommand"] = "npm run task:finish"
+        if pr_url:
+            state["pullRequestUrl"] = pr_url
+        if partial_subject:
+            state["publishedSubject"] = partial_subject
         update_task_state(common_dir, state_path, state)
         return completed.returncode
 
@@ -488,58 +597,14 @@ def finish_task(args: argparse.Namespace) -> int:
     state["publishedAt"] = to_iso_datetime()
     state["pullRequestUrl"] = pr_url
     state["publishedSubject"] = published_subject
-
-    keep_worktree = args.keep_worktree
-    keep_branch = args.keep_branch or keep_worktree
-
-    try:
-        control_root = resolve_control_root(repo_root, state)
-        os.chdir(control_root)
-        cleanup_result = perform_cleanup(
-            control_root,
-            state,
-            keep_branch=keep_branch,
-            keep_worktree=keep_worktree,
-        )
-    except Exception as exc:
-        state["status"] = "finished"
-        state["cleanupStatus"] = "failed"
-        state["finishedAt"] = to_iso_datetime()
-        state["lastError"] = f"Publish succeeded, but cleanup failed: {exc}"
-        update_task_state(common_dir, state_path, state)
-        print(state["lastError"], file=sys.stderr)
-        return 1
-
-    if keep_worktree:
-        cleanup_status = "worktree_kept"
-    elif keep_branch:
-        cleanup_status = "branch_kept"
-    else:
-        cleanup_status = "done"
-
-    state["status"] = "finished"
-    state["cleanupStatus"] = cleanup_status
-    state["finishedAt"] = to_iso_datetime()
-    state["lastError"] = None
-    update_task_state(common_dir, state_path, state)
-
-    print(
-        json.dumps(
-            {
-                "status": "ok",
-                "taskId": state.get("taskId"),
-                "branch": branch,
-                "pullRequestUrl": pr_url,
-                "publishedSubject": published_subject,
-                "publishStatus": state["publishStatus"],
-                "cleanupStatus": cleanup_status,
-                "cleanup": cleanup_result,
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
+    return finalize_task_cleanup(
+        repo_root,
+        common_dir,
+        state_path,
+        state,
+        keep_worktree=keep_worktree,
+        keep_branch=keep_branch,
     )
-    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:

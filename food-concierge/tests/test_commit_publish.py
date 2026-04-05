@@ -95,19 +95,32 @@ class CommitPublishTests(unittest.TestCase):
         )
 
     def test_infer_qa_commands_adds_targeted_publish_checks(self):
-        commands = commit_publish.infer_qa_commands(
-            [
-                "scripts/commit_publish.py",
-                "food-concierge/tests/test_commit_publish.py",
-            ]
-        )
+        with (
+            mock.patch.object(commit_publish.python_runtime, "quoted_current_python", return_value="/tool/python"),
+            mock.patch.object(commit_publish.python_runtime, "quoted_qa_python", return_value="/qa/python"),
+        ):
+            commands = commit_publish.infer_qa_commands(
+                [
+                    "scripts/commit_publish.py",
+                    "food-concierge/tests/test_commit_publish.py",
+                ],
+                repo_root=Path("/tmp/repo"),
+                dry_run=False,
+            )
         rendered = [item.command for item in commands]
 
-        self.assertIn("python3 -m py_compile scripts/commit_publish.py", rendered)
-        self.assertIn(
-            "python3 -m unittest discover -s food-concierge/tests -p test_commit_publish.py",
-            rendered,
-        )
+        self.assertIn("/tool/python -m py_compile scripts/commit_publish.py", rendered)
+        self.assertIn("/qa/python -m unittest discover -s food-concierge/tests -p test_commit_publish.py", rendered)
+
+    def test_infer_qa_commands_uses_repo_venv_for_python_closing_gate(self):
+        with mock.patch.object(commit_publish.python_runtime, "quoted_qa_python", return_value="/qa/python"):
+            commands = commit_publish.infer_qa_commands(
+                ["food-concierge/bot/services/ranking.py"],
+                repo_root=Path("/tmp/repo"),
+                dry_run=False,
+            )
+
+        self.assertEqual(commands[-1].command, "/qa/python -m pytest food-concierge")
 
     def test_expects_post_merge_checks_for_runtime_surfaces(self):
         self.assertTrue(commit_publish.expects_post_merge_checks(["food-concierge/api/app.py"]))

@@ -150,6 +150,7 @@ class TaskWorktreeTests(unittest.TestCase):
                 mock.patch.object(task_worktree.commit_publish, "repo_root_from_cwd", return_value=repo_root),
                 mock.patch.object(task_worktree.commit_publish, "ensure_branch_allowed", return_value=branch),
                 mock.patch.object(task_worktree.commit_publish, "git_output", return_value=str(common_dir)),
+                mock.patch.object(task_worktree, "branch_head_is_published", return_value=False),
                 mock.patch(
                     "subprocess.run",
                     return_value=mock.Mock(returncode=1, stdout="publish stdout", stderr="publish failed"),
@@ -164,6 +165,57 @@ class TaskWorktreeTests(unittest.TestCase):
             self.assertEqual(saved["status"], "failed")
             self.assertEqual(saved["publishStatus"], "failed")
             self.assertEqual(saved["lastError"], "publish failed")
+
+    def test_finish_task_persists_open_pr_state_when_publish_fails_after_pr_creation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_root = Path(tmp) / "task"
+            repo_root.mkdir()
+            common_dir = Path(tmp) / "common"
+            state_dir = common_dir / "codex-task-pipeline" / "tasks"
+            state_dir.mkdir(parents=True)
+            branch = "const-iv/20260403-120000-abcd-task"
+            state_path = state_dir / "const-iv%2F20260403-120000-abcd-task.json"
+            state_path.write_text(
+                json.dumps(
+                    {
+                        "taskId": "20260403-120000-abcd",
+                        "title": "Task",
+                        "branch": branch,
+                        "worktreePath": str(repo_root),
+                        "originRepoRoot": str(Path(tmp) / "root"),
+                        "status": "active",
+                        "publishStatus": "pending",
+                        "cleanupStatus": "pending",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            args = argparse.Namespace(keep_worktree=False, keep_branch=False, commit_args=[])
+
+            with (
+                mock.patch.object(task_worktree.commit_publish, "repo_root_from_cwd", return_value=repo_root),
+                mock.patch.object(task_worktree.commit_publish, "ensure_branch_allowed", return_value=branch),
+                mock.patch.object(task_worktree.commit_publish, "git_output", return_value=str(common_dir)),
+                mock.patch.object(task_worktree, "branch_head_is_published", return_value=False),
+                mock.patch(
+                    "subprocess.run",
+                    return_value=mock.Mock(
+                        returncode=1,
+                        stdout="PR: https://example.invalid/pr/11\n",
+                        stderr="publish failed",
+                    ),
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                result = task_worktree.finish_task(args)
+
+            self.assertEqual(result, 1)
+            saved = json.loads(state_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["status"], "failed")
+            self.assertEqual(saved["publishStatus"], "pr_open")
+            self.assertEqual(saved["pullRequestUrl"], "https://example.invalid/pr/11")
 
     def test_finish_task_cleans_up_after_successful_publish(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -204,6 +256,7 @@ class TaskWorktreeTests(unittest.TestCase):
                 mock.patch.object(task_worktree.commit_publish, "ensure_branch_allowed", return_value=branch),
                 mock.patch.object(task_worktree.commit_publish, "git_output", return_value=str(common_dir)),
                 mock.patch.object(task_worktree.commit_publish, "run_command", side_effect=fake_run_command),
+                mock.patch.object(task_worktree, "branch_head_is_published", return_value=False),
                 mock.patch(
                     "subprocess.run",
                     return_value=mock.Mock(
@@ -222,6 +275,68 @@ class TaskWorktreeTests(unittest.TestCase):
             self.assertEqual(saved["status"], "finished")
             self.assertEqual(saved["cleanupStatus"], "done")
             self.assertEqual(saved["pullRequestUrl"], "https://example.invalid/pr/10")
+            self.assertIn(["git", "worktree", "remove", str(repo_root)], run_calls)
+            self.assertIn(["git", "branch", "-d", branch], run_calls)
+
+    def test_finish_task_recovers_cleanup_after_branch_is_already_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_root = Path(tmp) / "task"
+            repo_root.mkdir()
+            control_root = Path(tmp) / "root"
+            control_root.mkdir()
+            common_dir = Path(tmp) / "common"
+            state_dir = common_dir / "codex-task-pipeline" / "tasks"
+            state_dir.mkdir(parents=True)
+            branch = "const-iv/20260403-120000-abcd-task"
+            state_path = state_dir / "const-iv%2F20260403-120000-abcd-task.json"
+            state_path.write_text(
+                json.dumps(
+                    {
+                        "taskId": "20260403-120000-abcd",
+                        "title": "Task",
+                        "branch": branch,
+                        "worktreePath": str(repo_root),
+                        "originRepoRoot": str(control_root),
+                        "status": "failed",
+                        "publishStatus": "pr_open",
+                        "cleanupStatus": "pending",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            args = argparse.Namespace(keep_worktree=False, keep_branch=False, commit_args=[])
+            run_calls: list[list[str]] = []
+
+            def fake_git_output(cwd, *git_args):
+                mapping = {
+                    ("rev-parse", "--git-common-dir"): str(common_dir),
+                    ("log", "-1", "--format=%s"): "Ver 0.11 fix: recover cleanup",
+                }
+                return mapping[git_args]
+
+            def fake_run_command(command, cwd, **kwargs):
+                run_calls.append(list(command))
+                return mock.Mock(returncode=0, stdout="", stderr="")
+
+            with (
+                mock.patch.object(task_worktree.commit_publish, "repo_root_from_cwd", return_value=repo_root),
+                mock.patch.object(task_worktree.commit_publish, "ensure_branch_allowed", return_value=branch),
+                mock.patch.object(task_worktree.commit_publish, "git_output", side_effect=fake_git_output),
+                mock.patch.object(task_worktree.commit_publish, "run_command", side_effect=fake_run_command),
+                mock.patch.object(task_worktree, "branch_head_is_published", return_value=True),
+                mock.patch("subprocess.run") as subprocess_mock,
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                result = task_worktree.finish_task(args)
+
+            self.assertEqual(result, 0)
+            subprocess_mock.assert_not_called()
+            saved = json.loads(state_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["status"], "finished")
+            self.assertEqual(saved["publishStatus"], "published")
+            self.assertEqual(saved["cleanupStatus"], "done")
             self.assertIn(["git", "worktree", "remove", str(repo_root)], run_calls)
             self.assertIn(["git", "branch", "-d", branch], run_calls)
 
