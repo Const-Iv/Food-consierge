@@ -294,6 +294,20 @@ def apply_diversity_filter(
 
 
 # ---------------------------------------------------------------------------
+# Composition scoring (FR-10.4)
+# ---------------------------------------------------------------------------
+
+def _composition_score(card: RecommendationCard, sv: ScoredVenue) -> float:
+    """Composite score for card ordering per FR-10.4."""
+    if card.relationship_type == "familiar":
+        affinity = getattr(sv, "personal_affinity", None) or 0.0
+        return 0.75 * card.total_score + 0.25 * affinity
+    else:
+        exploration = getattr(sv, "exploration_score", None) or 0.0
+        return 0.70 * card.total_score + 0.30 * exploration
+
+
+# ---------------------------------------------------------------------------
 # Main composition
 # ---------------------------------------------------------------------------
 
@@ -402,6 +416,18 @@ def compose_recommendations(
                 used_ids.add(sv.venue.get("id"))
 
     # --- Step 5: build cards and order ---
+    # Pre-compute composition scores per FR-10.4 before building cards
+    _comp_scores: dict[int, float] = {}
+    for sv in diverse:
+        venue_id = sv.venue.get("id")
+        if venue_id:
+            affinity = getattr(sv, "personal_affinity", None) or 0.0
+            exploration = getattr(sv, "exploration_score", None) or 0.0
+            if sv.is_familiar:
+                _comp_scores[venue_id] = 0.75 * sv.total_score + 0.25 * affinity
+            else:
+                _comp_scores[venue_id] = 0.70 * sv.total_score + 0.30 * exploration
+
     familiar_cards: list[RecommendationCard] = []
     new_cards: list[RecommendationCard] = []
 
@@ -416,9 +442,9 @@ def compose_recommendations(
         else:
             new_cards.append(card)
 
-    # Each group sorted by score DESC
-    familiar_cards.sort(key=lambda c: -c.total_score)
-    new_cards.sort(key=lambda c: -c.total_score)
+    # Each group sorted by composition score DESC (FR-10.4)
+    familiar_cards.sort(key=lambda c: -_comp_scores.get(c.venue.get("id", -1), c.total_score))
+    new_cards.sort(key=lambda c: -_comp_scores.get(c.venue.get("id", -1), c.total_score))
 
     if discovery_pref == "more_familiar" and not familiar_cards and familiar:
         preferred = familiar[0]

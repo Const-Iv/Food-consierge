@@ -76,6 +76,9 @@ RESTRICTION_RULES: list[tuple[str, str, str]] = [
     (r"\bno\s+dairy\b", "soft", "no_dairy"),
     (r"не\s+люблю\s+молочк", "soft", "no_dairy"),
     (r"не\s+ем\s+мяс", "soft", "no_meat"),
+    (r"\bово[-\s]?лакто\s+вегетариан\w*|лакто[-\s]?ово\s+вегетариан\w*", "soft", "vegetarian_lacto_ovo"),
+    (r"без\s+(?:курицы|индейки|птицы|курятины)", "soft", "no_poultry"),
+    (r"не\s+ем\s+(?:курицу|птицу|курятину|индейку)", "soft", "no_poultry"),
     (r"\bвегетариан\w*", "soft", "vegetarian"),
     (r"не\s+ем\s+рыб", "soft", "no_fish"),
 ]
@@ -285,13 +288,23 @@ FAMILIARITY_RULES: list[tuple[str, str]] = [
 
 
 INTENT_CONSUMPTION_RULES: list[tuple[str, str]] = [
+    # More specific patterns first — drink/dessert-only before coffee_and_food
     (r"только\s+(?:кофе|капучино|американо|латте|эспрессо)|просто\s+(?:напиток|кофе)|только\s+выпить", "drink_only"),
     (r"только\s+десерт|тортик\b|пирожн\w*\s+только|сладкое\s+только|только\s+сладк", "dessert_only"),
-    (r"кофе\s+(?:с|и)\s+|(?:с|и)\s+кофе\b|попить\s+кофе", "coffee_and_food"),
+    # coffee_and_food: кофе + еда вместе, за кофе, попить кофе и поесть
+    (r"кофе\s+(?:с|и)\s+|(?:с|и)\s+кофе\b|попить\s+кофе|за\s+кофе|кофе\s+и\s+поесть|кофе\s+с\s+чем[-\s]?нибудь", "coffee_and_food"),
+    # breakfast before lunch/dinner/snack (more specific time keywords)
     (r"завтрак|с\s+утра\b|утром\s+поесть|после\s+сна|бранч|brunch", "breakfast"),
-    (r"перекусить|перекус\b|что[-\s]?то\s+небольшое|быстро\s+перекусить|снэк|snack", "snack"),
-    (r"что[-\s]?то\s+л[её]гк\w*|немного\s+поесть|не\s+голод\w*|чуть\s+поесть|немного\s+съесть|лёгкий\s+перекус|что[-\s]?нибудь\s+лёгк", "light_meal"),
-    (r"обед\b|ужин\b|обедать|ужинать|полноценн\w*\s+(?:обед|ужин|поесть|еду?)|нормальн\w*\s+поесть|хорошо\s+поесть|плотно\s+поесть|наесться|сытно\s+поесть", "full_meal"),
+    # lunch: пообедать, на обед, бизнес-ланч, ланч, в обед, днём поесть
+    (r"пообедать|на\s+обед\b|бизнес[-\s]?ланч|ланч\b|в\s+обед\b|дн[её]м\s+поесть", "lunch"),
+    # dinner: поужинать, на ужин, вечером поесть
+    (r"поужинать|на\s+ужин\b|вечером\s+поесть", "dinner"),
+    # light_meal before snack (overlapping — "лёгкий" is more specific than "перекус")
+    (r"что[-\s]?то\s+л[её]гк\w*|л[её]гк\w*\s+(?:еда|перекус|блюд)|немного\s+поесть|не\s+голод\w*|чуть\s+поесть|немного\s+съесть|что[-\s]?нибудь\s+лёгк", "light_meal"),
+    # snack: снэк, перекус, что-то небольшое, быстро перекусить
+    (r"снэк|snack|перекусить|перекус\b|что[-\s]?то\s+небольшое|быстро\s+перекусить", "snack"),
+    # full_meal: обедать/ужинать (verb forms), полноценный обед/ужин
+    (r"обедать|ужинать|полноценн\w*\s+(?:обед|ужин|поесть|еду?)|нормальн\w*\s+поесть|хорошо\s+поесть|плотно\s+поесть|наесться|сытно\s+поесть", "full_meal"),
 ]
 
 
@@ -987,6 +1000,13 @@ def _parse_text(text: str, req: RecommendationRequest) -> int:
             if re.search(pattern, t):
                 req.intent_consumption = intent
                 break
+
+    # Propagate occasion_type → intent_consumption when explicit mealtime occasion is detected
+    # but INTENT_CONSUMPTION_RULES did not fire (e.g. bare "обед" / "ужин" keyword)
+    if req.intent_consumption is None and req.occasion_type in ("lunch",):
+        req.intent_consumption = "lunch"
+    if req.intent_consumption is None and req.occasion_type in ("dinner",):
+        req.intent_consumption = "dinner"
 
     # T17: Time-of-day detection — fills intent_consumption and request_family if not yet set
     if req.intent_consumption is None:
