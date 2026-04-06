@@ -36,7 +36,7 @@ jobs:
           host: 141.105.69.250
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "food-concierge/api/,food-concierge/bot/,food-concierge/dashboard/,food-concierge/config.py,food-concierge/requirements.txt"
+          source: "food-concierge/api/,food-concierge/bot/,food-concierge/dashboard/,food-concierge/config.py,food-concierge/requirements.txt,food-concierge/scripts/"
           target: /tmp/food-deploy
           overwrite: true
           strip_components: 1
@@ -52,11 +52,21 @@ jobs:
           overwrite: true
           strip_components: 2
 
-      - name: Deploy and restart
+      - name: Apply DB patches and restart
         uses: appleboy/ssh-action@v1
         with:
           host: 141.105.69.250
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           command_timeout: 5m
-          script: bash /root/food-concierge/deploy.sh
+          script: |
+            # Copy scripts to food-concierge
+            rsync -a /tmp/food-deploy/scripts/ /root/food-concierge/scripts/
+            # Apply behavioral tags SQL patch (idempotent)
+            DB=/root/food-concierge/data/food_concierge.db
+            PATCH=/root/food-concierge/scripts/patch_behavioral_tags.sql
+            if [ -f "$DB" ] && [ -f "$PATCH" ]; then
+              sqlite3 "$DB" < "$PATCH" && echo "Behavioral tags patch applied"
+            fi
+            # Run main deploy
+            bash /root/food-concierge/deploy.sh
