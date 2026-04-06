@@ -293,12 +293,12 @@ _RESTRICTION_FLAG_MAP: dict[str, list[str]] = {
 }
 
 
-def dish_conflicts_with_restriction(dish: dict, restriction: str) -> bool:
+def dish_conflicts_with_restriction(dish: dict, canonical: str, safe_mode: bool = False) -> bool:
     # Fast path: use structured flags if available
     if dish.get("_classified") and "restriction_flags" in dish:
         flags = dish["restriction_flags"]
-        canonical = canonicalize_restriction(restriction)
-        conflicting_flags = _RESTRICTION_FLAG_MAP.get(canonical or "", [])
+        canonical_key = canonicalize_restriction(canonical)
+        conflicting_flags = _RESTRICTION_FLAG_MAP.get(canonical_key or "", [])
         if conflicting_flags:
             return any(flags.get(flag, False) for flag in conflicting_flags)
         # No mapping found — fall through to text matching
@@ -306,22 +306,27 @@ def dish_conflicts_with_restriction(dish: dict, restriction: str) -> bool:
     # Check hidden_derivatives for animal-origin conflicts
     hidden = dish.get("hidden_derivatives") or []
     if hidden:
-        canonical = canonicalize_restriction(restriction)
-        if canonical in ("no_meat", "vegetarian", "vegetarian_lacto_ovo", "vegan"):
+        canonical_key = canonicalize_restriction(canonical)
+        if canonical_key in ("no_meat", "vegetarian", "vegetarian_lacto_ovo", "vegan"):
             if "meat_broth" in hidden:
                 return True  # Dish contains meat broth — conflicts with no_meat/vegan
             if "broth_base_uncertain" in hidden:
                 # Soft signal: uncertain broth — return True only in safe mode
                 if dish.get("confidence_score", 1.0) < 0.6:
                     return True
-        if canonical in ("no_fish", "vegan"):
+        if canonical_key in ("no_fish", "vegan"):
             if "fish_broth" in hidden:
                 return True
-        if canonical in ("no_dairy", "vegan"):
+        if canonical_key in ("no_dairy", "vegan"):
             if "sauce_uncertain" in hidden and dish.get("confidence_score", 1.0) < 0.5:
                 return True
 
-    keywords = restriction_keywords(restriction)
+    # AC-4: in safe mode, skip text fallback for classified dishes
+    # If we have structured data and it says "safe" — trust it
+    if safe_mode and dish.get("_classified"):
+        return False  # structured data said safe; don't second-guess with text
+
+    keywords = restriction_keywords(canonical)
     if not keywords:
         return False
 
