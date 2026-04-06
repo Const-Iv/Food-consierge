@@ -22,6 +22,16 @@ class MenuItem:
 
 
 @dataclass
+class MenuOptionScore:
+    """Per-option composite score for ranking menu options (FR-9.1)."""
+    price_fit: float = 0.0       # 0-1: how well total_price fits budget
+    calorie_fit: float = 0.0     # 0-1: matches kcal goal (lighter/filling/protein)
+    completeness: float = 0.0    # 0-1: covers query keywords / matched_dishes
+    safety: float = 0.0          # 0-1: restriction safety confidence
+    total: float = 0.0           # weighted composite
+
+
+@dataclass
 class MenuOption:
     role: str                    # "lighter", "filling", "safest", "budget", "premium"
     role_label: str              # Russian label
@@ -29,6 +39,7 @@ class MenuOption:
     total_price: float = 0.0
     total_kcal: float | None = None
     description: str = ""        # short note about the option
+    score: MenuOptionScore = field(default_factory=MenuOptionScore)
 
 
 # ---------------------------------------------------------------------------
@@ -424,6 +435,78 @@ def _build_option(dishes: list[dict], role: str) -> MenuOption:
 
 
 # ---------------------------------------------------------------------------
+# Option scoring (FR-9.1)
+# ---------------------------------------------------------------------------
+
+def compute_menu_option_score(
+    option: MenuOption,
+    budget_max: float,
+    goal_tags: list[str] | None = None,
+    hard_restrictions: list[str] | None = None,
+    matched_dishes: list[dict] | None = None,
+) -> MenuOptionScore:
+    """Compute composite score for a menu option (FR-9.1)."""
+    goal_tags = goal_tags or []
+    hard_restrictions = hard_restrictions or []
+    matched_dishes = matched_dishes or []
+
+    # --- price_fit: 1.0 if well within budget, 0.0 if over ---
+    if budget_max > 0 and option.total_price > 0:
+        ratio = option.total_price / budget_max
+        if ratio <= 0.7:
+            price_fit = 1.0
+        elif ratio <= 1.0:
+            price_fit = 1.0 - (ratio - 0.7) / 0.3  # linear decay 0.7→1.0 maps to 1.0→0.0
+        else:
+            price_fit = 0.0
+    else:
+        price_fit = 0.5  # unknown budget
+
+    # --- calorie_fit: matches goal ---
+    kcal = option.total_kcal or 0
+    calorie_fit = 0.5  # default neutral
+    if kcal > 0:
+        if "lighter" in goal_tags or option.role == "lighter":
+            calorie_fit = 1.0 if kcal <= 600 else max(0.0, 1.0 - (kcal - 600) / 600)
+        elif "filling" in goal_tags or "high_protein" in goal_tags or option.role in ("filling", "protein_first"):
+            calorie_fit = 1.0 if kcal >= 800 else kcal / 800
+        else:
+            calorie_fit = 1.0 if 400 <= kcal <= 900 else 0.6
+
+    # --- completeness: fraction of matched_dishes names found in option items ---
+    if matched_dishes:
+        matched_names = {(d.get("name") or "").lower() for d in matched_dishes}
+        item_names = {item.dish_name.lower() for item in option.items}
+        hits = sum(1 for n in matched_names if any(n in iname or iname in n for iname in item_names))
+        completeness = min(1.0, hits / max(1, len(matched_names)))
+    else:
+        completeness = 0.5
+
+    # --- safety: based on allergens in items vs restrictions ---
+    if not hard_restrictions:
+        safety = 1.0
+    else:
+        unsafe = sum(1 for item in option.items if item.allergens)
+        safety = 1.0 if unsafe == 0 else max(0.0, 1.0 - unsafe / len(option.items))
+
+    # --- total weighted score ---
+    total = (
+        0.30 * price_fit +
+        0.20 * calorie_fit +
+        0.20 * completeness +
+        0.30 * safety
+    )
+
+    return MenuOptionScore(
+        price_fit=round(price_fit, 3),
+        calorie_fit=round(calorie_fit, 3),
+        completeness=round(completeness, 3),
+        safety=round(safety, 3),
+        total=round(total, 3),
+    )
+
+
+# ---------------------------------------------------------------------------
 # Main function
 # ---------------------------------------------------------------------------
 
@@ -536,6 +619,20 @@ def generate_menu_options(
         options.append(option1)
     if option2 and (option1 is None or option2.items != option1.items):
         options.append(option2)
+
+    # Score each option (FR-9.1 MenuOptionScore)
+    _goal_tags = (request_context or {}).get("goal_tags", [])
+    for opt in options:
+        opt.score = compute_menu_option_score(
+            opt,
+            budget_max=budget_max,
+            goal_tags=_goal_tags,
+            hard_restrictions=list(user_restrictions or []),
+            matched_dishes=matched_dishes or [],
+        )
+
+    # Re-sort options by score so best 2 bubble up
+    options.sort(key=lambda o: -o.score.total)
 
     return options
 

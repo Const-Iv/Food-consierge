@@ -191,9 +191,10 @@ async def get_venue(venue_id: int):
 # ---------- Feedback ----------
 
 @app.post("/api/feedback")
-async def submit_feedback(req: FeedbackRequest):
+async def submit_feedback(req: FeedbackRequest, request: Request):
     """Save user feedback for a recommendation."""
     from bot.db.queries import save_rich_feedback, get_db_path
+    from bot.services.profile_manager import FeedbackSignal, record_feedback
     import aiosqlite
 
     # Resolve venue name from venue_id
@@ -216,6 +217,21 @@ async def submit_feedback(req: FeedbackRequest):
         feedback_type=req.accuracy,
         detail=req.choice,
     )
+
+    # Propagate feedback to affinity layers
+    user = await _get_user_by_tg_header(request)
+    user_id = user["id"] if user else 0
+    affinity_rating = 1 if rating >= 4 else (-1 if rating <= 2 else 0)
+    signal = FeedbackSignal(
+        user_id=user_id,
+        venue_id=req.venue_id if hasattr(req, "venue_id") else None,
+        venue_name=venue_name,
+        rating=affinity_rating,
+        dish_names=getattr(req, "dish_names", []) or [],
+        cuisine=getattr(req, "cuisine", "") or "",
+        visit_confirmed=getattr(req, "visit_confirmed", False) or False,
+    )
+    await record_feedback(signal)
 
     logger.info(f"Feedback: venue={req.venue_id} overall={req.overall} accuracy={req.accuracy}")
     return {"status": "ok"}
