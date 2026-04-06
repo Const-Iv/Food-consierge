@@ -43,6 +43,7 @@ class ScoredVenue:
     matched_dishes: list = field(default_factory=list)
     is_familiar: bool = False                       # user has visited before
     rejection_reason: str | None = None             # why filtered out
+    exploration_score: float = 0.0   # 0-1, novelty signal for non-familiar venues
 
 
 # ---------------------------------------------------------------------------
@@ -224,10 +225,26 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
                 detected_occasion = occ_type
                 break
 
+    description_lower = (venue.get("description") or "").lower()
+
     # ---- Occasion bonus via venue_occasion module ----
     occasion_bonus = 0.0
     if detected_occasion:
         occasion_bonus = get_occasion_score(venue, detected_occasion) * 0.6
+
+    # Fallback: direct tag matching for corporate/meeting occasions
+    if occasion_bonus == 0.0 and detected_occasion:
+        _occasion_tags: dict[str, list[str]] = {
+            "meeting": ["переговорн", "деловой", "конференц", "тихо", "wifi", "wi-fi"],
+            "corporate": ["банкет", "корпоратив", "большой стол", "зал"],
+            "date": ["романтик", "интим", "свечи", "уютн"],
+            "family": ["детск", "семейн", "детское меню"],
+        }
+        fallback_keywords = _occasion_tags.get(detected_occasion, [])
+        if any(kw in description_lower for kw in fallback_keywords):
+            occasion_bonus = 0.10
+        elif any(kw in tags_lower for kw in fallback_keywords):
+            occasion_bonus = 0.08
 
     # ---- Direct tag bonuses for non-occasion query hints ----
     tag_bonus = 0.0
@@ -243,7 +260,20 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
             if tags_json.get("wine_list") or features.get("wine_list"):
                 tag_bonus += 0.2
 
-    return _clamp(base + occasion_bonus + tag_bonus)
+    # Goal tag bonus — boost for venues that match user's stated goal
+    goal_tags = (context or {}).get("goal_tags", [])
+    goal_bonus = 0.0
+    if "high_protein" in goal_tags or "post_workout" in goal_tags:
+        if any(kw in description_lower for kw in ["спорт", "protein", "фитнес", "ЗОЖ", "здоровое", "зож"]):
+            goal_bonus += 0.08
+    if "lighter" in goal_tags or "low_calorie" in goal_tags:
+        if any(kw in description_lower for kw in ["лёгк", "легк", "диет", "light", "здоровое", "свежее"]):
+            goal_bonus += 0.08
+    if "comfort_food" in goal_tags:
+        if any(kw in description_lower for kw in ["домашн", "уютн", "тепл", "традицион"]):
+            goal_bonus += 0.05
+
+    return _clamp(base + occasion_bonus + tag_bonus + goal_bonus)
 
 
 def menu_coverage_score(
@@ -402,7 +432,9 @@ def reliability_score(venue: dict) -> float:
             if updated_dt.tzinfo is None:
                 updated_dt = updated_dt.replace(tzinfo=timezone.utc)
             age_days = (datetime.now(timezone.utc) - updated_dt).days
-            if age_days > 180:
+            if age_days > 365:
+                score = min(score, 0.20)  # very stale menu — hard cap
+            elif age_days > 180:
                 score -= 0.15
         except (ValueError, TypeError):
             pass  # unparseable date — skip penalty
@@ -761,6 +793,8 @@ def rank_venues(
             matched_dishes=matched,
             is_familiar=is_familiar,
         )
+        if not is_familiar:
+            sv.exploration_score = exp_score
 
         # Hard allergen filter
         if scores.restriction_safety < 0.3:

@@ -469,6 +469,11 @@ def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor
         # Data completeness gate: skip venues with no coordinates if anchor known
         if anchor_location and venue.get("lat") is None:
             continue
+        # Early strict budget gate: skip venues where avg_check is way over budget
+        if normalized.budget_constraint.strict and normalized.budget_constraint.max_rub is not None:
+            avg_check = venue.get("avg_check") or 0
+            if avg_check > 0 and avg_check > normalized.budget_constraint.max_rub * 1.5:
+                continue
         # For full_meal intent: require at least 5 dishes
         if getattr(normalized, "intent_consumption", None) == "full_meal":
             _raw_dishes = venue.get("dishes_json") or "[]"
@@ -734,7 +739,7 @@ async def run_decision_engine(
 
         if normalized.budget_constraint.strict and normalized.budget_constraint.max_rub is not None:
             if any(option.total_price > normalized.budget_constraint.max_rub for option in options):
-                sv.rejection_reason = sv.rejection_reason or "budget_miss"
+                sv.rejection_reason = sv.rejection_reason or "budget_exceeded_strict"
                 continue
 
         options_by_venue[venue_id] = [

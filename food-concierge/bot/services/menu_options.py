@@ -138,6 +138,20 @@ def _dish_violates_restrictions(dish: dict, restrictions: list[str]) -> bool:
     return any(dish_conflicts_with_restriction(dish, restriction) for restriction in restrictions)
 
 
+def _soft_exclusion_penalty(dish: dict, soft_exclusions: list[str]) -> float:
+    """Return 0.7 multiplier if dish matches a soft exclusion, else 1.0."""
+    if not soft_exclusions:
+        return 1.0
+    name = (dish.get("name") or "").lower()
+    cat = (dish.get("category") or "").lower()
+    desc = (dish.get("description") or "").lower()
+    text = f"{name} {cat} {desc}"
+    for excl in soft_exclusions:
+        if excl.lower() in text:
+            return 0.7
+    return 1.0
+
+
 def _is_drink(dish: dict) -> bool:
     """Return True if dish is a drink. Uses structured field when available, else text-matching."""
     entity_type = dish.get("entity_type")
@@ -234,14 +248,14 @@ def _select_dishes_for_role(
         exact_dish = context.get("exact_dish")
         pool = sorted(
             food_only,
-            key=lambda d: -score_dish_for_request(
+            key=lambda d: -(score_dish_for_request(
                 d,
                 keywords,
                 budget_max=budget_max,
                 goal_tags=goal_tags,
                 soft_exclusions=soft_exclusions,
                 exact_dish=exact_dish,
-            ),
+            ) * _soft_exclusion_penalty(d, (request_context or {}).get("soft_exclusions", []))),
         )
     elif role in ("lighter", "budget"):
         # Prefer lighter categories, then sort by kcal (if available) or price ASC
@@ -630,6 +644,28 @@ def generate_menu_options(
     opt2_role = role2
 
     option2 = _build_option(opt2_dishes, opt2_role) if opt2_dishes else None
+
+    # FR-8.4: guarantee contrast between options
+    if option1 and option2 and len(option1.items) > 0 and len(option2.items) > 0:
+        # If both options have same role — reassign option2 role
+        if option1.role == option2.role:
+            _contrast_map = {
+                "lighter": "filling",
+                "filling": "lighter",
+                "safest": "query_match",
+                "budget": "premium",
+                "premium": "budget",
+                "query_match": "filling",
+                "protein_first": "lighter",
+            }
+            option2.role = _contrast_map.get(option2.role, "filling")
+            option2.role_label = ROLE_LABELS.get(option2.role, option2.role)
+        # If item sets are identical (same names) — flag option2 as "premium" variant
+        names1 = {i.dish_name for i in option1.items}
+        names2 = {i.dish_name for i in option2.items}
+        if names1 == names2:
+            option2.role = "premium"
+            option2.role_label = ROLE_LABELS.get("premium", "На максимум")
 
     # 4. Collect results
     options: list[MenuOption] = []

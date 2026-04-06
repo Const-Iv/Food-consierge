@@ -26,6 +26,7 @@ class RecommendationRequest:
     budget_limit_rub: Optional[int] = None
     budget_scope: Optional[str] = None          # per_person/total/per_option/unknown
     budget_strict: bool = False                  # True when budget is a hard ceiling
+    strictness_level: Optional[str] = None      # hard_medical/hard_non_medical/soft_preference/safe_mode
     occasion_type: Optional[str] = None         # meeting/family/date/solo/friends/lunch/...
     service_mode: Optional[str] = None          # backwards-compatible merged mode
     service_mode_required: Optional[str] = None
@@ -1121,6 +1122,25 @@ def _merge_ai_result(req: RecommendationRequest, ai_result: dict) -> None:
     req.request_family = _detect_request_family(req)
 
 
+def _resolve_strictness_level(req: RecommendationRequest) -> str:
+    """FR-4.2: determine restriction strictness level."""
+    hard = req.hard_allergens or []
+    goal_tags = req.goal_tags or []
+    # Medical-grade: explicit allergy keyword or life-threatening allergens
+    medical_allergens = {"no_nuts", "no_gluten", "no_sesame", "no_dairy", "no_eggs"}
+    if any(r in medical_allergens for r in hard):
+        if any(kw in (req.query_text or "").lower() for kw in ["аллерги", "непереносим", "нельзя", "опасно"]):
+            return "hard_medical"
+        return "hard_non_medical"
+    if hard:
+        return "hard_non_medical"
+    if "safe" in goal_tags or req.request_family == "T04":
+        return "safe_mode"
+    if req.soft_exclusions:
+        return "soft_preference"
+    return "today_preference"
+
+
 async def parse_request(
     query_text: Optional[str] = None,
     lat: Optional[float] = None,
@@ -1204,4 +1224,5 @@ async def parse_request(
         req.location_source = "gps"
     if req.location_source is None and req.anchor_type is not None:
         req.location_source = "query"
+    req.strictness_level = _resolve_strictness_level(req)
     return req
