@@ -18,6 +18,7 @@ from bot.services.ranking import ScoredVenue, rank_venues
 from bot.services.request_parser import RecommendationRequest, parse_request
 from bot.services.venue_filter import haversine_km, is_venue_valid
 from bot.services.event_bus import emit
+from bot.services.profile_manager import resolve_signal_conflicts
 
 
 @dataclass
@@ -246,7 +247,10 @@ def _has_distance_based_eta(query_text: str | None) -> bool:
 def normalize_request(parsed: RecommendationRequest, user: dict | None = None) -> NormalizedRequest:
     user = user or {}
     user_restrictions = canonicalize_restrictions(_load_json_list(user.get("restrictions")))
-    hard_restrictions = canonicalize_restrictions(user_restrictions + parsed.hard_allergens)
+    request_restrictions = canonicalize_restrictions(parsed.hard_allergens)
+    hard_restrictions = resolve_signal_conflicts(
+        request_restrictions, user_restrictions, parsed.strictness_level or ""
+    )
     soft_exclusions = list(parsed.soft_exclusions)
     for restriction in hard_restrictions:
         if restriction in soft_exclusions:

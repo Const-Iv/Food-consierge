@@ -99,6 +99,23 @@ async def record_feedback(signal: FeedbackSignal) -> None:
     )
 
 
+def resolve_signal_conflicts(
+    request_restrictions: list[str],
+    profile_restrictions: list[str],
+    strictness_level: str,
+) -> list[str]:
+    """Merge request + profile restrictions, higher strictness wins on conflict."""
+    merged = set(request_restrictions) | set(profile_restrictions)
+    # Remove contradictions: if both "no_meat" and "vegetarian" → keep "vegetarian" (stricter)
+    if "vegan" in merged:
+        merged -= {"vegetarian", "vegetarian_lacto_ovo", "no_meat", "no_dairy", "no_eggs", "no_fish"}
+        merged.add("vegan")
+    elif "vegetarian" in merged:
+        merged -= {"vegetarian_lacto_ovo", "no_meat"}
+        merged.add("vegetarian")
+    return sorted(merged)
+
+
 async def build_user_profile(user: dict) -> UserProfile:
     """Build UserProfile from raw user dict (as stored in DB)."""
     import json as _json
