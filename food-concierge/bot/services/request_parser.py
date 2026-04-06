@@ -610,6 +610,8 @@ def _count_signals(req: RecommendationRequest) -> int:
     if req.soft_exclusions:
         count += 1
     if req.hard_allergens:
+        count += 2  # explicit allergen signal is strong — counts double
+    if req.intent_consumption is not None:
         count += 1
     return count
 
@@ -783,7 +785,7 @@ def _is_ambiguous_request(text: str, req: RecommendationRequest) -> bool:
         return True
     if re.fullmatch(r"(?:хочу|ищу|подбери)?\s*(?:что[-\s]?нибудь\s+нормальн|рядом)", text.strip()):
         return True
-    if _count_signals(req) < 2 and not any(
+    if _count_signals(req) < 3 and not any(
         (
             req.goal_tags,
             req.soft_exclusions,
@@ -1191,7 +1193,7 @@ async def parse_request(
             req.parser_level_used = "rule_based"
             req.parser_confidence = min(0.96, 0.45 + signals * 0.08)
 
-    if query_text and _count_signals(req) < 2:
+    if query_text and _count_signals(req) < 3:
         try:
             import config as _config
 
