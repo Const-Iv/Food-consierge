@@ -18,7 +18,7 @@ from bot.services.ranking import ScoredVenue, rank_venues
 from bot.services.request_parser import RecommendationRequest, parse_request
 from bot.services.venue_filter import haversine_km, is_venue_valid
 from bot.services.event_bus import emit
-from bot.services.profile_manager import resolve_signal_conflicts
+from bot.services.profile_manager import load_restrictions, resolve_signal_conflicts
 
 
 @dataclass
@@ -250,6 +250,13 @@ def normalize_request(parsed: RecommendationRequest, user: dict | None = None) -
     user = user or {}
     user_restrictions = canonicalize_restrictions(_load_json_list(user.get("restrictions")))
     request_restrictions = canonicalize_restrictions(parsed.hard_allergens)
+    # FR-4.1: fall back to user_restrictions table if request and profile are both empty
+    if not request_restrictions and not user_restrictions:
+        user_id = (user or {}).get("id")
+        if user_id:
+            stored = load_restrictions(user_id)
+            if stored:
+                user_restrictions = canonicalize_restrictions(stored.get("hard_restrictions", []))
     hard_restrictions = resolve_signal_conflicts(
         request_restrictions, user_restrictions, parsed.strictness_level or ""
     )

@@ -359,4 +359,12 @@ MIGRATIONS_SQL = [
     resolved_at DATETIME
 )""",
     "CREATE INDEX IF NOT EXISTS idx_safety_inc_status ON safety_incidents(status, created_at)",
+    # Separate user restrictions layer (FR-4.1)
+    """CREATE TABLE IF NOT EXISTS user_restrictions (
+    user_id INTEGER PRIMARY KEY,
+    hard_restrictions TEXT DEFAULT '[]',
+    soft_exclusions TEXT DEFAULT '[]',
+    strictness_level TEXT,
+    updated_at DATETIME DEFAULT (datetime('now'))
+)""",
 ]

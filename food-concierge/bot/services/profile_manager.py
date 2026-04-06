@@ -14,9 +14,12 @@ Affinity score range: -1.0 to 1.0
 """
 from __future__ import annotations
 
+import json
 import logging
+import sqlite3
 from dataclasses import dataclass, field
 
+from bot.db.database import get_db_path
 from bot.db.queries import (
     get_user_venue_affinity,
     update_user_venue_affinity,
@@ -97,6 +100,43 @@ async def record_feedback(signal: FeedbackSignal) -> None:
         "profile_manager: feedback recorded user=%s venue=%s rating=%d visit=%s",
         signal.user_id, signal.venue_name, signal.rating, signal.visit_confirmed,
     )
+
+
+def save_restrictions(user_id: int, hard: list[str], soft: list[str], strictness_level: str | None = None) -> None:
+    """Persist user restrictions to user_restrictions table (sync)."""
+    try:
+        with sqlite3.connect(get_db_path()) as _db:
+            _db.execute(
+                """INSERT INTO user_restrictions (user_id, hard_restrictions, soft_exclusions, strictness_level, updated_at)
+                   VALUES (?, ?, ?, ?, datetime('now'))
+                   ON CONFLICT(user_id) DO UPDATE SET
+                       hard_restrictions=excluded.hard_restrictions,
+                       soft_exclusions=excluded.soft_exclusions,
+                       strictness_level=excluded.strictness_level,
+                       updated_at=excluded.updated_at""",
+                (user_id, json.dumps(hard), json.dumps(soft), strictness_level),
+            )
+    except Exception as _e:
+        logger.warning("save_restrictions failed for user_id=%s: %s", user_id, _e)
+
+
+def load_restrictions(user_id: int) -> dict | None:
+    """Load user restrictions from user_restrictions table (sync). Returns None if not found."""
+    try:
+        with sqlite3.connect(get_db_path()) as _db:
+            row = _db.execute(
+                "SELECT hard_restrictions, soft_exclusions, strictness_level FROM user_restrictions WHERE user_id=?",
+                (user_id,),
+            ).fetchone()
+        if row:
+            return {
+                "hard_restrictions": json.loads(row[0] or "[]"),
+                "soft_exclusions": json.loads(row[1] or "[]"),
+                "strictness_level": row[2],
+            }
+    except Exception as _e:
+        logger.warning("load_restrictions failed for user_id=%s: %s", user_id, _e)
+    return None
 
 
 def resolve_signal_conflicts(

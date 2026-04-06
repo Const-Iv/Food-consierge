@@ -329,6 +329,7 @@ def process_db(db_path: str, dry_run: bool, migration_path: str) -> None:
 
             stats["venues_processed"] += 1
             stats["dishes_total"] += len(dishes)
+            venue_classified_count = 0
 
             for dish in dishes:
                 if not isinstance(dish, dict):
@@ -337,6 +338,7 @@ def process_db(db_path: str, dry_run: bool, migration_path: str) -> None:
                     continue
 
                 stats["dishes_classified"] += 1
+                venue_classified_count += 1
 
                 if dry_run:
                     # Just count — don't touch DB
@@ -388,6 +390,25 @@ def process_db(db_path: str, dry_run: bool, migration_path: str) -> None:
                         exc,
                     )
                     stats["errors"] += 1
+
+            # Write venue-level confidence snapshot (FR-7)
+            if not dry_run and len(dishes) > 0:
+                dish_count = len(dishes)
+                avg_confidence = round(venue_classified_count / dish_count, 3)
+                try:
+                    cur.execute(
+                        """INSERT INTO data_confidence_snapshots
+                           (entity_type, entity_id, completeness_score, overall_confidence_score, risk_flags)
+                           VALUES ('venue', ?, ?, ?, ?)""",
+                        (
+                            venue_id,
+                            avg_confidence,
+                            avg_confidence,
+                            json.dumps({"dish_count": dish_count, "classified_count": venue_classified_count}),
+                        ),
+                    )
+                except Exception as exc:
+                    log.warning("venue %d: confidence snapshot failed — %s", venue_id, exc)
 
         if not dry_run:
             conn.commit()
