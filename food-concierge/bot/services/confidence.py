@@ -321,14 +321,20 @@ def dishes_safe_for_restrictions(
     min_confidence: float = 0.65,
 ) -> list[dict]:
     """
-    For T04 (hard allergens), return only dishes with sufficient confidence.
-    In safe mode, low-confidence dishes are excluded even if they *seem* safe.
+    For T04 (hard allergens), return only dishes with sufficient confidence
+    that do not conflict with any hard restriction.
+    AC-4: classified dishes are checked with safe_mode=True to skip text fallback.
     """
     safe = []
     for d in dishes:
         conf = d.get("confidence_score", 0.3)
         if conf < min_confidence:
             continue  # Can't guarantee safety for low-confidence dishes
+        if any(
+            dish_conflicts_with_restriction(d, r, safe_mode=True)
+            for r in hard_restrictions
+        ):
+            continue  # Dish conflicts with a hard restriction
         safe.append(d)
     return safe
 

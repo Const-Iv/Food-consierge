@@ -93,6 +93,16 @@ CONFIG_THRESHOLDS: dict[str, float] = {
     "menu_options_min": 2.0,
 }
 
+# Component version tags for reproducibility (NFR-9)
+ENGINE_VERSIONS: dict[str, str] = {
+    "parser": "3.1",
+    "ranking": "2.4",
+    "composer": "2.2",
+    "menu_options": "2.1",
+    "dietary": "1.3",
+    "thresholds": "1.1",
+}
+
 REQUEST_FAMILY_WEIGHTS: dict[str, dict[str, float]] = {
     "T01": {"distance": 0.24, "service_fit": 0.18, "budget_fit": 0.14, "menu_coverage": 0.16, "restriction_safety": 0.1},
     "T02": {"budget_fit": 0.32, "menu_coverage": 0.15, "distance": 0.15},
@@ -547,6 +557,8 @@ async def run_decision_engine(
         user_profile=user,
         clarifier_data=clarifier_data,
     )
+    import uuid as _uuid
+    _trace_id = str(_uuid.uuid4())[:8]
     normalized = normalize_request(parsed, user)
 
     emit("recommendation_request_created", {
@@ -554,6 +566,7 @@ async def run_decision_engine(
         "user_id": (user or {}).get("id"),
         "request_family": normalized.request_family,
         "hard_restrictions": normalized.hard_restrictions,
+        "trace_id": _trace_id,
     })
 
     if _requires_clarifier(normalized):
@@ -648,6 +661,7 @@ async def run_decision_engine(
                 "venue_id": _vid,
                 "reason": "insufficient_menu_options_pre_check",
                 "options_found": len(_pre_opts),
+                "trace_id": _trace_id,
             })
 
     filtered_venues = [v for v in filtered_venues if v.get("id") in _feasible_ids]
@@ -670,6 +684,7 @@ async def run_decision_engine(
             "venue_id": _sv.venue.get("id"),
             "score": _sv.total_score,
             "distance_km": getattr(_sv, "distance_km", None),
+            "trace_id": _trace_id,
         })
 
     confidences: dict[int, VenueConfidence] = {}
@@ -782,6 +797,7 @@ async def run_decision_engine(
         "card_count": len(hydrated_cards),
         "status": status,
         "request_family": normalized.request_family,
+        "trace_id": _trace_id,
     })
 
     return DecisionOutcome(

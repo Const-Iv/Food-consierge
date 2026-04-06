@@ -73,3 +73,66 @@ def _log_composed(payload: dict) -> None:
         payload.get("card_count", 0),
         payload.get("status"),
     )
+
+
+# ---------------------------------------------------------------------------
+# FR-13.2 reactive handlers
+# ---------------------------------------------------------------------------
+
+@on("menu_updated")
+def _on_menu_updated(payload: dict) -> None:
+    """When venue menu is updated, mark dishes for re-classification review."""
+    venue_id = payload.get("venue_id")
+    if not venue_id:
+        return
+    logger.info(
+        "menu_updated venue_id=%s — dishes may need re-classification",
+        venue_id,
+    )
+    # Emit downstream: request re-classification check
+    emit("dish_reclassification_needed", {"venue_id": venue_id, "reason": "menu_updated"})
+
+
+@on("dish_reclassified")
+def _on_dish_reclassified(payload: dict) -> None:
+    """When a dish is reclassified, invalidate cached menu options for its venue."""
+    dish_id = payload.get("dish_id")
+    venue_id = payload.get("venue_id")
+    logger.info(
+        "dish_reclassified dish_id=%s venue_id=%s — menu options cache invalidated",
+        dish_id,
+        venue_id,
+    )
+    emit("venue_menu_options_invalidated", {"venue_id": venue_id})
+
+
+@on("meal_feedback_submitted")
+def _on_safety_feedback(payload: dict) -> None:
+    """AC-9: create incident if feedback contains safety flag."""
+    if not payload.get("safety_flag"):
+        return
+    venue_id = payload.get("venue_id")
+    user_id = payload.get("user_id")
+    restriction = payload.get("restriction")
+    logger.warning(
+        "SAFETY_INCIDENT venue_id=%s user_id=%s restriction=%s — creating review item",
+        venue_id, user_id, restriction,
+    )
+    # Signal to admin pipeline: this needs human review
+    emit("safety_incident_created", {
+        "venue_id": venue_id,
+        "user_id": user_id,
+        "restriction": restriction,
+        "severity": "high",
+    })
+
+
+@on("safety_incident_created")
+def _log_safety_incident(payload: dict) -> None:
+    logger.error(
+        "SAFETY_INCIDENT created venue_id=%s user_id=%s restriction=%s severity=%s",
+        payload.get("venue_id"),
+        payload.get("user_id"),
+        payload.get("restriction"),
+        payload.get("severity"),
+    )

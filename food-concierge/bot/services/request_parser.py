@@ -548,27 +548,43 @@ def _merge_hard(req: RecommendationRequest, value: str | None) -> bool:
 
 async def _ai_parse(query_text: str, req: RecommendationRequest) -> dict:
     """Call Claude as last resort. Returns partial dict to merge into req."""
+    import asyncio as _asyncio
     try:
         from bot.services.claude_client import get_recommendation
 
-        response = await get_recommendation(
-            system_prompt="You are a food request parser. Return only valid JSON.",
-            user_context=_AI_PARSE_PROMPT + query_text,
+        # AC-10: enforce timeout to avoid hanging
+        response = await _asyncio.wait_for(
+            get_recommendation(
+                system_prompt="You are a food request parser. Return only valid JSON.",
+                user_context=_AI_PARSE_PROMPT + query_text,
+            ),
+            timeout=8.0,
         )
         text = (response or "").strip()
+
+        # Extract JSON from markdown code block if present
         if "```" in text:
-            parts = text.split("```")
-            for part in parts:
-                part = part.strip()
-                if part.startswith("json"):
-                    part = part[4:].strip()
+            for part in text.split("```"):
+                part = part.strip().lstrip("json").strip()
                 try:
-                    return _json.loads(part)
+                    result = _json.loads(part)
+                    if isinstance(result, dict):
+                        return result
                 except Exception:
                     continue
-        return _json.loads(text)
+
+        result = _json.loads(text)
+        if not isinstance(result, dict):
+            logger.warning("AI parse returned non-dict: %s", type(result))
+            return {}
+        return result
+
+    except _asyncio.TimeoutError:
+        logger.warning("AI parse timeout (>8s) — falling back to rule-based")
+        req.parser_level_used = "rule_based"
+        return {}
     except Exception as e:
-        logger.warning(f"AI parse failed: {e}")
+        logger.warning("AI parse failed: %s", e)
         return {}
 
 
@@ -1162,6 +1178,13 @@ async def parse_request(
             if getattr(_config, "USE_AI_PARSER", True):
                 ai_result = await _ai_parse(query_text, req)
                 if ai_result:
+                    # AC-10: validate AI result sanity before merging
+                    _safe_keys = {
+                        "budget_limit_rub", "occasion_type", "service_mode",
+                        "cuisine_bias", "exact_dish", "party_size",
+                        "hard_allergens", "goal_tags", "soft_exclusions",
+                    }
+                    ai_result = {k: v for k, v in ai_result.items() if k in _safe_keys}
                     _merge_ai_result(req, ai_result)
                     req.parser_level_used = "ai_fallback"
                     req.parser_confidence = max(req.parser_confidence, 0.7)

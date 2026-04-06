@@ -106,8 +106,43 @@ async def inspect_venue(venue_id: int, request: Request):
             row = await cur.fetchone()
             candidate = dict(row) if row else {}
 
+        # Enriched inspection fields (FR-14.2): fetch venue row for state fields
+        async with db.execute(
+            "SELECT is_active, tags_json, source FROM venues WHERE id = ?",
+            (venue_id,),
+        ) as vcur:
+            vrow = await vcur.fetchone()
+
+    venue_data = dict(vrow) if vrow else {}
+
+    # suppression state
+    venue_data["suppression_state"] = "suppressed" if not venue_data.get("is_active", 1) else "active"
+
+    # manual override state — check if tags_json contains "manual_override" key
+    tags_raw = venue_data.get("tags_json") or "{}"
+    try:
+        tags = json.loads(tags_raw)
+        venue_data["manual_override_state"] = "overridden" if tags.get("manual_override") else "none"
+    except Exception:
+        venue_data["manual_override_state"] = "unknown"
+
+    # parser version from engine constants (if available)
+    try:
+        from bot.services.decision_engine import ENGINE_VERSIONS
+        venue_data["engine_versions"] = ENGINE_VERSIONS
+    except Exception:
+        venue_data["engine_versions"] = {}
+
+    # source_type
+    venue_data["source_type"] = venue_data.get("source") or "unknown"
+
     events = await get_events(venue_id=venue_id, limit=20)
-    return {"venue_id": venue_id, "latest_candidate": candidate, "recent_events": events}
+    return {
+        "venue_id": venue_id,
+        "latest_candidate": candidate,
+        "recent_events": events,
+        **venue_data,
+    }
 
 
 @router.post("/venues/{venue_id}/suppress", status_code=204)

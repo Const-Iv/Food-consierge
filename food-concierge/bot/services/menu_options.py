@@ -550,10 +550,15 @@ def generate_menu_options(
     # Intent-based dish filtering
     intent = (request_context or {}).get("intent_consumption")
     if intent == "full_meal":
-        # Only dishes that can serve as primary meal
+        # Only dishes that can serve as primary meal (FR-6.2 hard filter)
         has_classified = any(d.get("_classified") for d in safe_dishes)
         if has_classified:
-            primary_capable = [d for d in safe_dishes if d.get("can_be_primary_meal", False)]
+            primary_capable = [
+                d for d in safe_dishes
+                if d.get("can_be_primary_meal", True)  # unclassified dishes pass through
+                and d.get("entity_type") != "drink"
+                and d.get("entity_type") != "hookah"
+            ]
             if primary_capable:
                 safe_dishes = primary_capable
     elif intent == "drink_only":
@@ -564,9 +569,22 @@ def generate_menu_options(
         desserts = [d for d in safe_dishes if _matches_any(_safe_category(d), _DESSERT_CATEGORIES)]
         if desserts:
             safe_dishes = desserts
-    elif intent in ("snack", "light_meal", "coffee_and_food"):
-        # Prefer lighter dishes + starters, don't exclude anything
-        pass  # let role-based selection handle it
+    elif intent == "coffee_and_food":
+        # Coffee visit: 1 non-alcoholic drink + 1 light food (snack/dessert/starter)
+        has_classified = any(d.get("_classified") for d in safe_dishes)
+        if has_classified:
+            light_food = [
+                d for d in safe_dishes
+                if not _is_drink(d)
+                and d.get("entity_type") in ("food", "dessert")
+                and d.get("course_role") in ("starter", "dessert", "snack", "breakfast", "other", None)
+                and not d.get("can_be_primary_meal", False)
+            ]
+            if light_food:
+                safe_dishes = light_food
+    elif intent in ("snack", "light_meal"):
+        # Prefer lighter dishes; let role-based selection handle specifics
+        pass
 
     effective_context = {
         **(request_context or {}),

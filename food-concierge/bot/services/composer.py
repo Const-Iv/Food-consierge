@@ -176,6 +176,9 @@ def _build_fit_bullets(scores: ScoreBreakdown, eta: int) -> list[str]:
         if scores.service_fit >= 0.7 and len(bullets) < 2:
             bullets.append("Укладывается по времени")
 
+    # FR-11.2: truncate long bullets (max 60 chars)
+    bullets = [b[:57] + "…" if len(b) > 60 else b for b in bullets]
+
     return bullets[:4]
 
 
