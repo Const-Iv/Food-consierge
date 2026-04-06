@@ -85,7 +85,7 @@ def _log_composed(payload: dict) -> None:
 
 @on("menu_updated")
 def _on_menu_updated(payload: dict) -> None:
-    """When venue menu is updated, mark dishes for re-classification review."""
+    """When venue menu is updated, mark dishes for re-classification review and check menu freshness."""
     venue_id = payload.get("venue_id")
     if not venue_id:
         return
@@ -95,6 +95,30 @@ def _on_menu_updated(payload: dict) -> None:
     )
     # Emit downstream: request re-classification check
     emit("dish_reclassification_needed", {"venue_id": venue_id, "reason": "menu_updated"})
+
+    # Check menu freshness and add to review_queue if stale (> 180 days)
+    try:
+        with sqlite3.connect(get_db_path()) as _db:
+            row = _db.execute(
+                "SELECT menu_updated_at FROM venues WHERE id=?", (venue_id,)
+            ).fetchone()
+        if row and row[0]:
+            from datetime import datetime, timezone
+            updated = datetime.fromisoformat(row[0])
+            if updated.tzinfo is None:
+                updated = updated.replace(tzinfo=timezone.utc)
+            age_days = (datetime.now(timezone.utc) - updated).days
+            if age_days > 180:
+                with sqlite3.connect(get_db_path()) as _db:
+                    _db.execute(
+                        """INSERT OR IGNORE INTO review_queue
+                           (entity_type, entity_id, severity, issue_type, description)
+                           VALUES ('venue', ?, 'P2', 'stale_menu', 'Menu not updated in over 180 days')""",
+                        (venue_id,),
+                    )
+                logger.info("review_queue: stale_menu added for venue_id=%s (age=%d days)", venue_id, age_days)
+    except Exception as _e:
+        logger.warning("_on_menu_updated freshness check failed for venue_id=%s: %s", venue_id, _e)
 
 
 @on("dish_reclassified")
