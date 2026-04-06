@@ -15,6 +15,7 @@ Usage:
 """
 from __future__ import annotations
 
+import json
 import logging
 from collections import defaultdict
 from typing import Callable
@@ -129,6 +130,8 @@ def _on_safety_feedback(payload: dict) -> None:
 
 @on("safety_incident_created")
 def _log_safety_incident(payload: dict) -> None:
+    import sqlite3 as _sqlite3
+    from bot.db.database import get_db_path as _get_db_path
     logger.error(
         "SAFETY_INCIDENT created venue_id=%s user_id=%s restriction=%s severity=%s",
         payload.get("venue_id"),
@@ -136,3 +139,21 @@ def _log_safety_incident(payload: dict) -> None:
         payload.get("restriction"),
         payload.get("severity"),
     )
+    try:
+        with _sqlite3.connect(_get_db_path()) as _db:
+            _db.execute(
+                """INSERT INTO safety_incidents
+                   (incident_type, venue_id, user_id, restriction, severity, details)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    "safety",
+                    payload.get("venue_id"),
+                    payload.get("user_id"),
+                    payload.get("restriction"),
+                    payload.get("severity", "high"),
+                    json.dumps({k: v for k, v in payload.items()
+                                if k not in ("venue_id", "user_id", "restriction", "severity")}),
+                ),
+            )
+    except Exception as _e:
+        logger.warning("safety_incidents write failed: %s", _e)

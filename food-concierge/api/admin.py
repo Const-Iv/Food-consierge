@@ -214,6 +214,27 @@ async def get_recommendation_log(request: Request, limit: int = 50):
     return {"items": rows, "count": len(rows)}
 
 
+@router.get("/incidents")
+async def get_incidents(request: Request, status: str = None, limit: int = 50):
+    """View safety incidents (AC-9)."""
+    _check_admin_auth(request)
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        if status:
+            async with db.execute(
+                "SELECT * FROM safety_incidents WHERE status=? ORDER BY created_at DESC LIMIT ?",
+                (status, limit),
+            ) as cur:
+                rows = [dict(r) for r in await cur.fetchall()]
+        else:
+            async with db.execute(
+                "SELECT * FROM safety_incidents ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ) as cur:
+                rows = [dict(r) for r in await cur.fetchall()]
+    return {"items": rows, "count": len(rows)}
+
+
 @router.get("/venues")
 async def list_venues(request: Request, active_only: bool = False, limit: int = 200):
     """List venues for admin inspector."""

@@ -345,4 +345,18 @@ MIGRATIONS_SQL = [
 )""",
     "CREATE INDEX IF NOT EXISTS idx_reclog_user ON recommendation_log(user_id)",
     "CREATE INDEX IF NOT EXISTS idx_reclog_created ON recommendation_log(created_at)",
+    # Safety incidents from dietary restriction violations (AC-9)
+    """CREATE TABLE IF NOT EXISTS safety_incidents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_type TEXT NOT NULL DEFAULT 'safety',
+    venue_id INTEGER,
+    user_id INTEGER,
+    restriction TEXT,
+    severity TEXT DEFAULT 'high',
+    status TEXT DEFAULT 'open',
+    details TEXT,
+    created_at DATETIME DEFAULT (datetime('now')),
+    resolved_at DATETIME
+)""",
+    "CREATE INDEX IF NOT EXISTS idx_safety_inc_status ON safety_incidents(status, created_at)",
 ]
