@@ -80,6 +80,18 @@ class GoldenCase:
     parse_target: str
 
 
+# Centralized confidence & scoring thresholds (FR-9.5)
+CONFIG_THRESHOLDS: dict[str, float] = {
+    "venue_confidence_baseline": 0.45,
+    "venue_confidence_safe_mode": 0.65,
+    "dish_confidence_baseline": 0.50,
+    "dish_confidence_safe_mode": 0.75,
+    "venue_score_admission": 0.52,
+    "venue_score_premium": 0.62,
+    "venue_score_safe_mode": 0.70,
+    "menu_options_min": 2.0,
+}
+
 REQUEST_FAMILY_WEIGHTS: dict[str, dict[str, float]] = {
     "T01": {"distance": 0.24, "service_fit": 0.18, "budget_fit": 0.14, "menu_coverage": 0.16, "restriction_safety": 0.1},
     "T02": {"budget_fit": 0.32, "menu_coverage": 0.15, "distance": 0.15},
@@ -98,6 +110,9 @@ REQUEST_FAMILY_WEIGHTS: dict[str, dict[str, float]] = {
     "T17": {"service_fit": 0.16, "context_fit": 0.16},
     "T18": {"menu_coverage": 0.18, "restriction_safety": 0.15},
     "T19": {"restriction_safety": 0.2, "menu_coverage": 0.18, "context_fit": 0.15, "budget_fit": 0.15},
+    "T03": {"preference_match": 0.22, "menu_coverage": 0.16, "budget_fit": 0.12},
+    "T13": {"context_fit": 0.22, "service_fit": 0.18, "distance": 0.14},
+    "T20": {"restriction_safety": 0.20, "menu_coverage": 0.18, "context_fit": 0.14},
 }
 
 
@@ -440,14 +455,39 @@ def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor
                 max_radius = 6.0
             if distance > max_radius:
                 continue
+        # Data completeness gate: skip venues with no coordinates if anchor known
+        if anchor_location and venue.get("lat") is None:
+            continue
+        # For full_meal intent: require at least 5 dishes
+        if getattr(normalized, "intent_consumption", None) == "full_meal":
+            _raw_dishes = venue.get("dishes_json") or "[]"
+            try:
+                _dish_count = len(json.loads(_raw_dishes))
+            except Exception:
+                _dish_count = 0
+            if _dish_count < 5:
+                continue
         filtered.append(venue)
     return filtered
 
 
 def _confidence_reject(confidence: VenueConfidence, normalized: NormalizedRequest) -> bool:
-    if normalized.request_family != "T04" and "safe" not in normalized.goal_tags and not normalized.hard_restrictions:
-        return confidence.level == ConfidenceLevel.INSUFFICIENT
-    if confidence.level not in {ConfidenceLevel.HIGH, ConfidenceLevel.MEDIUM}:
+    # Safe mode: T04 or hard allergen restrictions → stricter threshold
+    is_safe_mode = (
+        normalized.request_family == "T04"
+        or "safe" in normalized.goal_tags
+        or any(r in normalized.hard_restrictions for r in ["no_nuts", "no_gluten", "no_sesame", "no_dairy"])
+    )
+    if is_safe_mode:
+        # Require at least MEDIUM confidence; reject LOW and INSUFFICIENT
+        if confidence.level not in {ConfidenceLevel.HIGH, ConfidenceLevel.MEDIUM}:
+            return True
+        # Reject if any critical or high-severity risk
+        if any(risk.severity in {"critical", "high"} for risk in confidence.risks):
+            return True
+        return False
+    # Baseline mode: only reject INSUFFICIENT
+    if confidence.level == ConfidenceLevel.INSUFFICIENT:
         return True
     return any(risk.severity == "critical" for risk in confidence.risks)
 
