@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+import aiosqlite
+
 from bot.db.database import get_db_path
 from bot.services.composer import RecommendationCard, compose_recommendations
 from bot.services.confidence import ConfidenceLevel, VenueConfidence, calculate_confidence
@@ -804,6 +806,33 @@ async def run_decision_engine(
         "request_family": normalized.request_family,
         "trace_id": _trace_id,
     })
+
+    # Log recommendation decision (FR-14.1)
+    try:
+        async with aiosqlite.connect(get_db_path()) as _db:
+            await _db.execute(
+                """INSERT INTO recommendation_log
+                   (trace_id, user_id, query_text, request_family,
+                    hard_restrictions, strictness_level, card_count, status,
+                    rejection_reasons, engine_versions)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    _trace_id,
+                    (user or {}).get("id"),
+                    normalized.query_text,
+                    normalized.request_family,
+                    json.dumps(normalized.hard_restrictions),
+                    getattr(normalized, "strictness_level", None),
+                    len(hydrated_cards),
+                    status,
+                    json.dumps({}),
+                    json.dumps(ENGINE_VERSIONS),
+                ),
+            )
+            await _db.commit()
+    except Exception as _e:
+        import logging as _logging
+        _logging.getLogger(__name__).warning("recommendation_log write failed: %s", _e)
 
     return DecisionOutcome(
         status=status,

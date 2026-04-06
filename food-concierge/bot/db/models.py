@@ -328,4 +328,21 @@ MIGRATIONS_SQL = [
     "ALTER TABLE venue_events ADD COLUMN created_by INTEGER",
     # 2GIS description (raw, before merge)
     "ALTER TABLE venues ADD COLUMN description_2gis TEXT",
+    # Recommendation decision log (FR-14.1, NFR-6)
+    """CREATE TABLE IF NOT EXISTS recommendation_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trace_id TEXT,
+    user_id INTEGER,
+    query_text TEXT,
+    request_family TEXT,
+    hard_restrictions TEXT,
+    strictness_level TEXT,
+    card_count INTEGER,
+    status TEXT,
+    rejection_reasons TEXT,
+    engine_versions TEXT,
+    created_at DATETIME DEFAULT (datetime('now'))
+)""",
+    "CREATE INDEX IF NOT EXISTS idx_reclog_user ON recommendation_log(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_reclog_created ON recommendation_log(created_at)",
 ]
