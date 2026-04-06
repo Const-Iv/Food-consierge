@@ -19,6 +19,7 @@ import json
 import logging
 import sqlite3
 from collections import defaultdict
+from datetime import datetime, timezone
 from typing import Callable
 
 from bot.db.database import get_db_path
@@ -103,7 +104,6 @@ def _on_menu_updated(payload: dict) -> None:
                 "SELECT menu_updated_at FROM venues WHERE id=?", (venue_id,)
             ).fetchone()
         if row and row[0]:
-            from datetime import datetime, timezone
             updated = datetime.fromisoformat(row[0])
             if updated.tzinfo is None:
                 updated = updated.replace(tzinfo=timezone.utc)
