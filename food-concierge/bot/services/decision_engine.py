@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass, field
 
 import aiosqlite
+
+_logger = logging.getLogger(__name__)
 
 from bot.db.database import get_db_path
 from bot.services.composer import RecommendationCard, compose_recommendations
@@ -831,8 +834,7 @@ async def run_decision_engine(
             )
             await _db.commit()
     except Exception as _e:
-        import logging as _logging
-        _logging.getLogger(__name__).warning("recommendation_log write failed: %s", _e)
+        _logger.warning("recommendation_log write failed: %s", _e)
 
     return DecisionOutcome(
         status=status,
