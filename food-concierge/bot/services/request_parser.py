@@ -77,6 +77,7 @@ RESTRICTION_RULES: list[tuple[str, str, str]] = [
     (r"\bno\s+dairy\b", "soft", "no_dairy"),
     (r"не\s+люблю\s+молочк", "soft", "no_dairy"),
     (r"не\s+ем\s+мяс", "soft", "no_meat"),
+    (r"не\s+ем\s+\w+\s+и\s+рыб", "soft", "no_fish"),  # "не ем мясо и рыбу"
     (r"\bово[-\s]?лакто\s+вегетариан\w*|лакто[-\s]?ово\s+вегетариан\w*", "soft", "vegetarian_lacto_ovo"),
     (r"без\s+(?:курицы|индейки|птицы|курятины)", "soft", "no_poultry"),
     (r"не\s+ем\s+(?:курицу|птицу|курятину|индейку)", "soft", "no_poultry"),
@@ -278,6 +279,12 @@ DISH_RULES: list[tuple[str, str]] = [
     (r"шакшук", "shakshuka"),
     (r"кебаб", "kebab"),
     (r"хумус", "hummus"),
+    (r"борщ", "borscht"),
+    (r"пельмен", "pelmeni"),
+    (r"блин|блинчик", "blini"),
+    (r"харчо", "kharcho"),
+    (r"оливье", "olivier"),
+    (r"окрошк", "okroshka"),
 ]
 
 
@@ -814,8 +821,6 @@ def _detect_request_family(req: RecommendationRequest) -> str | None:
         and not re.search(r"\bоба\b|\bоба\b|\bмне\b.*\bему\b|\bему\b.*\bмне\b", text)
     ):
         return "T20"
-    if _is_group_compromise(text, req):
-        return "T13"
     if req.hard_allergens or "safe" in req.goal_tags or re.search(r"safe\s*mode|состав\s+понятен", text) or (
         re.search(r"аллерги", text) and not re.search(r"не\s+аллерги", text)
     ):
@@ -833,12 +838,18 @@ def _detect_request_family(req: RecommendationRequest) -> str | None:
         or len(set(req.goal_tags) & {"high_protein", "light", "low_sugar", "low_carb", "quiet", "atmosphere", "fast"}) >= 2
     ):
         return "T19"
+    # T10 before T13: meeting/quiet context wins over group_compromise
     if req.occasion_type == "meeting" or "quiet" in req.goal_tags:
         return "T10"
     if req.occasion_type == "date" or "atmosphere" in req.goal_tags:
         return "T11"
     if req.occasion_type == "family":
         return "T12"
+    # T13: large group (8+) or celebration or explicit group compromise
+    if (req.party_size or 0) >= 8 or req.occasion_type == "celebration":
+        return "T13"
+    if _is_group_compromise(text, req):
+        return "T13"
     if req.familiarity_bias:
         return "T16"
     if req.exact_dish:
