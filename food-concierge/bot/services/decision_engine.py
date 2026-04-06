@@ -12,6 +12,7 @@ from bot.services.menu_options import generate_menu_options
 from bot.services.ranking import ScoredVenue, rank_venues
 from bot.services.request_parser import RecommendationRequest, parse_request
 from bot.services.venue_filter import haversine_km, is_venue_valid
+from bot.services.event_bus import emit
 
 
 @dataclass
@@ -548,6 +549,13 @@ async def run_decision_engine(
     )
     normalized = normalize_request(parsed, user)
 
+    emit("recommendation_request_created", {
+        "query": query,
+        "user_id": (user or {}).get("id"),
+        "request_family": normalized.request_family,
+        "hard_restrictions": normalized.hard_restrictions,
+    })
+
     if _requires_clarifier(normalized):
         return DecisionOutcome(
             status="clarify_required",
@@ -635,6 +643,12 @@ async def run_decision_engine(
         if len(_pre_opts) >= 2:
             _feasible_ids.add(_vid)
             _dishes_cache[_vid] = _dishes
+        else:
+            emit("candidate_filtered_out", {
+                "venue_id": _vid,
+                "reason": "insufficient_menu_options_pre_check",
+                "options_found": len(_pre_opts),
+            })
 
     filtered_venues = [v for v in filtered_venues if v.get("id") in _feasible_ids]
 
@@ -650,6 +664,13 @@ async def run_decision_engine(
         weights=weights,
         budget_max_override=normalized.budget_constraint.max_rub,
     )
+
+    for _sv in scored:
+        emit("candidate_scored", {
+            "venue_id": _sv.venue.get("id"),
+            "score": _sv.total_score,
+            "distance_km": getattr(_sv, "distance_km", None),
+        })
 
     confidences: dict[int, VenueConfidence] = {}
     options_by_venue: dict[int, list[dict]] = {}
@@ -755,6 +776,13 @@ async def run_decision_engine(
     reason = None
     if status == "partial":
         reason = "Нашлись только частично подходящие варианты, без мусорного добивания выдачи."
+
+    emit("response_composed", {
+        "user_id": (user or {}).get("id"),
+        "card_count": len(hydrated_cards),
+        "status": status,
+        "request_family": normalized.request_family,
+    })
 
     return DecisionOutcome(
         status=status,
