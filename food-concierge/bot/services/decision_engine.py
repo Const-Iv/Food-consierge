@@ -459,15 +459,13 @@ def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor
             or normalized.occasion in {"meeting", "date", "family", "pair", "friends", "dinner", "lunch"}
             or bool(set(normalized.goal_tags) & {"atmosphere", "quiet", "family_fit"})
         )
-        if (
-            normalized.service_mode_required is None
-            and _social_context
-            and (
-                venue.get("venue_type") == "delivery"
-                or (tags_json.get("dine_in") is False and _social_context)
-            )
-        ):
-            continue
+        if normalized.service_mode_required is None:
+            # Always exclude delivery-only venues unless explicitly requesting delivery
+            if venue.get("venue_type") == "delivery":
+                continue
+            # Exclude dine_in=false venues in social/meal contexts
+            if tags_json.get("dine_in") is False and _social_context:
+                continue
         if not _supports_service_mode(venue, normalized.service_mode_required):
             continue
         if anchor_location and venue.get("lat") is not None and venue.get("lon") is not None:
