@@ -453,23 +453,18 @@ def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor
         if not is_venue_valid(venue):
             continue
         tags, tags_json = _load_venue_tags(venue)
+        _social_context = (
+            normalized.party_profile.get("size", 1) > 1
+            or normalized.request_family in {"T10", "T11", "T12", "T13"}
+            or normalized.occasion in {"meeting", "date", "family", "pair", "friends", "dinner", "lunch"}
+            or bool(set(normalized.goal_tags) & {"atmosphere", "quiet", "family_fit"})
+        )
         if (
             normalized.service_mode_required is None
+            and _social_context
             and (
                 venue.get("venue_type") == "delivery"
-                or (
-                    tags_json.get("dine_in") is False
-                    and (
-                        normalized.party_profile.get("size", 1) > 1
-                        or normalized.request_family in {"T10", "T11", "T12", "T13"}
-                        or normalized.occasion in {"meeting", "date", "family", "pair", "friends"}
-                    )
-                )
-            )
-            and (
-                normalized.party_profile.get("size", 1) > 1
-                or normalized.request_family in {"T10", "T11", "T12", "T13"}
-                or normalized.occasion in {"meeting", "date", "family", "pair", "friends"}
+                or (tags_json.get("dine_in") is False and _social_context)
             )
         ):
             continue

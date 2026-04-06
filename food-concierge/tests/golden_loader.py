@@ -33,7 +33,7 @@ def _parse_target_map(parse_target: str) -> dict[str, str]:
 @lru_cache(maxsize=1)
 def load_golden_cases() -> list[GoldenCase]:
     cases: list[GoldenCase] = []
-    with FIXTURE_PATH.open(newline="") as fh:
+    with FIXTURE_PATH.open(newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh, delimiter="\t")
         for row in reader:
             parse_target = row["parse_target"].strip()
