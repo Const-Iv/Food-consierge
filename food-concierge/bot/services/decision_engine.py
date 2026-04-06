@@ -77,6 +77,8 @@ class DecisionOutcome:
     confidences: dict[int, VenueConfidence] = field(default_factory=dict)
     partial_reason: str | None = None
     response_text: str | None = None
+    trace_id: str | None = None
+    engine_versions: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -589,6 +591,8 @@ async def run_decision_engine(
             normalized_request=normalized,
             partial_reason="Запрос противоречивый или неполный; нужен clarifier.",
             response_text=_format_cards_text([], "clarify_required"),
+            trace_id=_trace_id,
+            engine_versions=ENGINE_VERSIONS,
         )
 
     anchor_location = normalized.location
@@ -599,6 +603,8 @@ async def run_decision_engine(
             normalized_request=normalized,
             partial_reason="Недостаточно данных для детерминированного подбора.",
             response_text=_format_cards_text([], "empty", "Недостаточно данных для подбора."),
+            trace_id=_trace_id,
+            engine_versions=ENGINE_VERSIONS,
         )
 
     # Pre-load today's events for ranking boost
@@ -799,6 +805,8 @@ async def run_decision_engine(
             confidences=confidences,
             partial_reason="Сильных валидных карточек не нашлось.",
             response_text=_format_cards_text([], "empty", "Сильных валидных карточек не нашлось."),
+            trace_id=_trace_id,
+            engine_versions=ENGINE_VERSIONS,
         )
 
     status = "full" if len(hydrated_cards) >= 3 else "partial"
@@ -849,4 +857,6 @@ async def run_decision_engine(
         confidences=confidences,
         partial_reason=reason,
         response_text=_format_cards_text(hydrated_cards, status, reason),
+        trace_id=_trace_id,
+        engine_versions=ENGINE_VERSIONS,
     )

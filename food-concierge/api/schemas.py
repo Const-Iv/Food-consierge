@@ -1,5 +1,5 @@
 import re
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 VENUE_TYPE_LABELS: dict[str, str] = {
@@ -110,6 +110,8 @@ class RecommendResponse(BaseModel):
     response_text: str = ""  # backward compat: formatted text
     venues_count: int = 0
     primary_count: int = 3  # number of cards to show initially
+    trace_id: str | None = None
+    engine_versions: dict = Field(default_factory=dict)
 
 
 class AuthPhoneRequest(BaseModel):

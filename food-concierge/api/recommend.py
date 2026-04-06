@@ -471,4 +471,6 @@ async def run_recommendation(
         response_text=outcome.response_text or _build_response_text(cards),
         venues_count=len(venue_cards),
         primary_count=min(3, len(venue_cards)),
+        trace_id=outcome.trace_id,
+        engine_versions=outcome.engine_versions,
     )
