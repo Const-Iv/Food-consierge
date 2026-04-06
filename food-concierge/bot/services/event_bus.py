@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 from collections import defaultdict
 from typing import Callable
+
+from bot.db.database import get_db_path
 
 logger = logging.getLogger(__name__)
 
@@ -130,8 +133,6 @@ def _on_safety_feedback(payload: dict) -> None:
 
 @on("safety_incident_created")
 def _log_safety_incident(payload: dict) -> None:
-    import sqlite3 as _sqlite3
-    from bot.db.database import get_db_path as _get_db_path
     logger.error(
         "SAFETY_INCIDENT created venue_id=%s user_id=%s restriction=%s severity=%s",
         payload.get("venue_id"),
@@ -140,7 +141,7 @@ def _log_safety_incident(payload: dict) -> None:
         payload.get("severity"),
     )
     try:
-        with _sqlite3.connect(_get_db_path()) as _db:
+        with sqlite3.connect(get_db_path()) as _db:
             _db.execute(
                 """INSERT INTO safety_incidents
                    (incident_type, venue_id, user_id, restriction, severity, details)
