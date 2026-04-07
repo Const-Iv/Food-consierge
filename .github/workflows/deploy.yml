@@ -70,10 +70,10 @@ jobs:
             if [ -f "$DB" ] && [ -f "$PATCH" ]; then
               sqlite3 "$DB" < "$PATCH" && echo "Behavioral tags patch applied"
             fi
-            # Clean bad lunch prices (idempotent)
-            LUNCH_PATCH=/root/food-concierge/scripts/patch_lunch_prices.sql
-            if [ -f "$DB" ] && [ -f "$LUNCH_PATCH" ]; then
-              sqlite3 "$DB" < "$LUNCH_PATCH" && echo "Lunch prices patch applied"
+            # Clean bad lunch prices via Python (idempotent)
+            cd /root/food-concierge
+            if [ -f "scripts/parse_lunch_prices.py" ]; then
+              DB_PATH="$DB" python3 scripts/parse_lunch_prices.py --clean-only 2>&1 | tail -10 && echo "Lunch prices cleaned"
             fi
             # Run main deploy
             bash /root/food-concierge/deploy.sh
