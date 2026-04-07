@@ -323,3 +323,73 @@ def test_popularity_review_bonus_caps_at_02():
     venue = {"rating_2gis": 3.5, "_review_count": 500}
     # 0.5 + (3.5-3.0)/2.0 + 0.2 = 0.5 + 0.25 + 0.2 = 0.95
     assert popularity_score(venue) == pytest.approx(0.95)
+
+
+# ---------------------------------------------------------------------------
+# diversify_results
+# ---------------------------------------------------------------------------
+from bot.services.ranking import diversify_results, _get_cuisine_key
+
+
+def _make_sv(cuisine: str, score: float, venue_id: int = 1) -> ScoredVenue:
+    return ScoredVenue(
+        venue={"id": venue_id, "cuisine": cuisine, "name": f"venue_{venue_id}"},
+        total_score=score,
+    )
+
+
+def test_diversify_no_change_when_diverse():
+    results = [
+        _make_sv("italian", 0.9, 1),
+        _make_sv("japanese", 0.8, 2),
+        _make_sv("georgian", 0.7, 3),
+        _make_sv("russian", 0.6, 4),
+    ]
+    out = diversify_results(results, top_n=6, max_same_cuisine=3)
+    assert [sv.venue["id"] for sv in out] == [1, 2, 3, 4]
+
+
+def test_diversify_breaks_up_4_same_cuisine():
+    results = [
+        _make_sv("italian", 0.9, 1),
+        _make_sv("italian", 0.85, 2),
+        _make_sv("italian", 0.80, 3),
+        _make_sv("italian", 0.75, 4),  # 4-я итальянская → должна быть заменена в топ-6
+        _make_sv("japanese", 0.60, 5),
+    ]
+    out = diversify_results(results, top_n=6, max_same_cuisine=3)
+    # В первых 4 позициях не более 3 итальянских
+    top4_cuisines = [sv.venue["cuisine"] for sv in out[:4]]
+    assert top4_cuisines.count("italian") <= 3
+    assert "japanese" in top4_cuisines
+
+
+def test_diversify_preserves_rejected_at_end():
+    sv_ok = _make_sv("italian", 0.9, 1)
+    sv_rejected = _make_sv("italian", 0.3, 2)
+    sv_rejected.rejection_reason = "allergen_risk"
+    results = [sv_ok, sv_rejected]
+    out = diversify_results(results, top_n=6, max_same_cuisine=3)
+    # rejected всегда в конце
+    assert out[-1].rejection_reason == "allergen_risk"
+
+
+def test_diversify_returns_all_venues():
+    results = [_make_sv("italian", 1.0 - i * 0.1, i + 1) for i in range(8)]
+    out = diversify_results(results, top_n=6, max_same_cuisine=3)
+    assert len(out) == 8  # все заведения возвращаются, не обрезаются
+
+
+def test_get_cuisine_key_plain_string():
+    venue = {"cuisine": "italian"}
+    assert _get_cuisine_key(venue) == "italian"
+
+
+def test_get_cuisine_key_json_array():
+    venue = {"cuisine": '["italian", "mediterranean"]'}
+    assert _get_cuisine_key(venue) == "italian"  # берёт первый элемент
+
+
+def test_get_cuisine_key_empty():
+    venue = {}
+    assert _get_cuisine_key(venue) == "unknown"
