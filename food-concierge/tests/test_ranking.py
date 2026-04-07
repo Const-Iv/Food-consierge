@@ -302,3 +302,10 @@ def test_popularity_mid_rating_with_reviews():
     # review_bonus = min(20/100, 0.2) = 0.2
     # result = clamp(0.5 + 0.25 + 0.2) = 0.95
     assert popularity_score(venue) == pytest.approx(0.95)
+
+
+def test_popularity_review_bonus_caps_at_02():
+    # 500 reviews → min(500/100, 0.2) = 0.2 (not 5.0)
+    venue = {"rating_2gis": 3.5, "_review_count": 500}
+    # 0.5 + (3.5-3.0)/2.0 + 0.2 = 0.5 + 0.25 + 0.2 = 0.95
+    assert popularity_score(venue) == pytest.approx(0.95)
