@@ -32,6 +32,14 @@ jobs:
           npm ci
           npm run build
 
+      - name: Prepare deploy dirs on server
+        uses: appleboy/ssh-action@v1
+        with:
+          host: 141.105.69.250
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: mkdir -p /tmp/food-deploy /tmp/food-deploy-webapp
+
       - name: Sync backend to server
         uses: appleboy/scp-action@v0.1.7
         with:
