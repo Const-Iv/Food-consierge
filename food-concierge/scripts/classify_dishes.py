@@ -35,12 +35,16 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _DRINK_KEYWORDS = [
-    "напиток", "чай", "кофе", "сок", "лимонад", "вод", "морс", "смузи",
+    "напиток", "напитк",                                  # напиток / напитки
+    "чай", "чаи", "чайн",                                 # чай / чаи / чайный
+    "кофе", "сок", "лимонад", "вод", "морс", "смузи",
     "бабл", "какао", "компот", "милкшейк", "фреш", "айс",
     "вино", "пиво", "коктейл", "алкоголь", "настойк", "вермут", "шампан",
     "игрист", "джин", "водк", "виски", "текил", "коньяк", "кальвадос",
     "скотч", "бренди", "ликёр", "ликер", "сидр", "эль", "портер",
     "медовух", "ром", "аперит", "аперол", "амаретто", "глинтвейн",
+    "бокальн",                                             # бокальные вина
+    "соджу",                                               # корейская рисовая водка
     "безалкогол",
 ]
 
@@ -48,11 +52,18 @@ _HOOKAH_KEYWORDS = ["кальян"]
 
 _DESSERT_KEYWORDS = ["десерт", "выпечк", "торт", "пирож", "мороженое"]
 
+# Маркеры безалкогольного — проверяются ДО _ALCOHOLIC_KEYWORDS.
+# Важно: "безалкогольные" содержит подстроку "алкоголь", поэтому без этого
+# списка безалкогольные напитки ошибочно получали бы is_alcoholic=True.
+_NONALCOHOLIC_MARKERS = ["безалкогол", "б/а", "б\\а", "non-alc", "0%"]
+
 _ALCOHOLIC_KEYWORDS = [
     "вино", "пиво", "коктейл", "алкоголь", "настойк", "вермут", "шампан",
     "игрист", "джин", "водк", "виски", "текил", "коньяк", "кальвадос",
     "скотч", "бренди", "ликёр", "ликер", "сидр", "эль", "портер",
     "медовух", "ром", "аперит", "аперол", "амаретто", "глинтвейн",
+    "бокальн",                                             # бокальные вина
+    "соджу",                                               # корейская рисовая водка
 ]
 
 # course_role detection — (keywords_in_category, keywords_in_name_for_soup) for soup
@@ -239,9 +250,15 @@ def classify_dish(dish: dict) -> dict:
         entity_type == "food"
         and course_role in ("main", "soup", "breakfast", "other")
     )
+    # Check both category AND name for non-alcoholic markers FIRST.
+    # Critical: "безалкогольные" contains the substring "алкоголь", so without
+    # this guard, non-alcoholic drinks would be wrongly flagged as alcoholic.
+    cat_name = category.lower() + " " + name.lower()
+    is_explicitly_nonalcoholic = _contains_any(cat_name, _NONALCOHOLIC_MARKERS)
     is_alcoholic = (
         entity_type == "drink"
-        and _contains_any(category.lower(), _ALCOHOLIC_KEYWORDS)
+        and not is_explicitly_nonalcoholic
+        and _contains_any(cat_name, _ALCOHOLIC_KEYWORDS)
     )
     restriction_flags = _classify_restriction_flags(allergens)
 
@@ -325,15 +342,23 @@ def process_db(db_path: str, dry_run: bool) -> None:
 
             stats["dishes_total"] += 1
 
-            # Always re-classify to ensure new fields (hidden_derivatives,
-            # cooking_profile, confidence_score) are present even on previously
-            # classified dishes.
+            # Re-classify if any new fields are missing OR if existing
+            # classification looks suspicious (non-alcoholic marked as alcoholic).
             needs_new_fields = (
                 "hidden_derivatives" not in dish
                 or "cooking_profile" not in dish
                 or "confidence_score" not in dish
             )
-            if dish.get("_classified") and not needs_new_fields:
+            # Detect stale mis-classifications from the old is_alcoholic logic:
+            # dishes where is_alcoholic=True but name/category contains безалкогол*.
+            cat_name_lower = (
+                (dish.get("category") or "") + " " + (dish.get("name") or "")
+            ).lower()
+            stale_nonalc = (
+                dish.get("is_alcoholic")
+                and any(m in cat_name_lower for m in _NONALCOHOLIC_MARKERS)
+            )
+            if dish.get("_classified") and not needs_new_fields and not stale_nonalc:
                 stats["dishes_skipped"] += 1
                 enriched_dishes.append(dish)
                 continue
