@@ -230,7 +230,7 @@ GOAL_RULES: list[tuple[str, str]] = [
     (r"полезн\w*|пп\b|здоров\w*", "healthy"),
     (r"восстанов|комфорт|comfort|нейтральн\w*\s+по\s+самочувств|после\s+стресса|после\s+болезни|после\s+перел[её]та|после\s+бессонной\s+ночи", "comfort"),
     (r"безопасн\w*|safe\s*mode|только\s+уверенн\w*|high\s+confidence|строг\w*\s+фильтр|данные\s+должны\s+быть\s+точн", "safe"),
-    (r"быстро|без\s+очеред|самый\s+быстр|не\s+опоздать|готов\w*\s+сразу|отдают\s+почти\s+сразу|без\s+ожидани\w*\s+официант|успеть\s+поесть|без\s+лишнего\s+выбора", "fast"),
+    (r"быстро|без\s+очеред|самый\s+быстр|не\s+опоздать|готов\w*\s+сразу|отдают\s+почти\s+сразу|без\s+ожидани\w*\s+официант|успеть\s+поесть|без\s+лишнего\s+выбора|фастфуд|fast\s*food|стрит\s*фуд", "fast"),
     (r"тихо|без\s+шума|без\s+громк\w*\s+музык|спокойн\w*\s+для\s+разговор", "quiet"),
     (r"атмосфер|романтич|красиво|статусн", "atmosphere"),
 ]
@@ -863,10 +863,11 @@ def _detect_request_family(req: RecommendationRequest) -> str | None:
         return "T05"
     if "light" in req.goal_tags:
         return "T06"
+    # T01 before T02: explicit fast/fastfood intent takes priority over budget-only classification
+    if "fast" in req.goal_tags or (req.time_budget_min is not None and (req.time_budget_min <= 15 or _has_any(text, FAST_INTENT_PATTERNS))):
+        return "T01"
     if req.budget_limit_rub is not None and (_has_any(text, BUDGET_STRICT_PATTERNS) or "budget" in text or "бюджет" in text):
         return "T02"
-    if "fast" in req.goal_tags or (req.time_budget_min is not None and (req.time_budget_min <= 30 or _has_any(text, FAST_INTENT_PATTERNS))):
-        return "T01"
     if req.service_mode_required:
         return "T08"
     if req.anchor_type not in {None, "current"}:

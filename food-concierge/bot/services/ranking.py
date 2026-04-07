@@ -106,7 +106,7 @@ def budget_fit_score(
 ) -> float:
     """1.0 when avg_check is inside [budget_min, budget_max].
 
-    Smooth penalty outside: score = 0.5 at 2× budget_max (or 0.5× budget_min).
+    Steep penalty outside: 0.5 at 1.3× budget_max, 0.2 at 2× budget_max.
     Missing data → neutral 0.6.
     """
     if avg_check is None or avg_check <= 0:
@@ -119,9 +119,9 @@ def budget_fit_score(
         return 1.0
 
     if avg_check > b_max and b_max > 0:
-        # Exponential decay: 0.5 at 2× budget_max
+        # Steep decay: 0.5 at 1.3× budget_max, 0.2 at 2× budget_max
         ratio = avg_check / b_max
-        return _clamp(1.0 / (1.0 + (ratio - 1.0)))
+        return _clamp(1.0 / (1.0 + (ratio - 1.0) * 3.0))
 
     if avg_check < b_min and b_min > 0:
         # Too cheap — mild penalty
@@ -129,6 +129,50 @@ def budget_fit_score(
         return _clamp(1.0 / (1.0 + (ratio - 1.0) * 0.5))
 
     return 0.6
+
+
+def venue_type_fit_score(venue: dict, request_family: str | None, keywords: list[str]) -> float:
+    """Penalize venue type mismatches.
+
+    Returns 1.0 for good match, 0.4-0.6 for type mismatch.
+    E.g. restaurant for 'фастфуд' query → 0.5; fastfood for 'romantic dinner' → 0.45.
+    """
+    venue_type = (venue.get("venue_type") or "restaurant").lower()
+    avg_check = venue.get("avg_check") or 0
+    query_text = " ".join(keywords).lower()
+
+    # Fastfood / quick signals
+    fast_signals = {"фастфуд", "быстро", "шаурм", "бургер", "пицц", "блин", "чебурек", "шашлык", "перекус", "стрит"}
+    if any(s in query_text for s in fast_signals) or request_family == "T01":
+        if venue_type in ("fastfood", "canteen", "darkstore"):
+            return 1.0
+        if venue_type in ("cafe",) and avg_check <= 600:
+            return 0.85
+        if venue_type == "restaurant" and avg_check > 700:
+            return 0.45  # restaurant is wrong for fastfood queries
+        return 0.7
+
+    # Fine dining / romantic / celebration signals
+    premium_signals = {"свидани", "романтик", "ужин", "ресторан", "изыскан", "премиум", "бизнес-ланч"}
+    if any(s in query_text for s in premium_signals) or request_family in ("T11", "T10", "T13"):
+        if venue_type in ("fastfood", "canteen"):
+            return 0.35
+        if venue_type == "restaurant":
+            return 1.0
+        if venue_type == "cafe" and avg_check >= 500:
+            return 0.85
+        return 0.7
+
+    # Coffee / cafe signals
+    cafe_signals = {"кофе", "кофейн", "чай", "десерт", "завтрак"}
+    if any(s in query_text for s in cafe_signals):
+        if venue_type in ("cafe",):
+            return 1.0
+        if venue_type in ("fastfood", "canteen"):
+            return 0.65
+        return 0.85
+
+    return 1.0  # no strong signal — no penalty
 
 
 def context_fit_score(venue: dict, context: dict | None) -> float:
@@ -608,6 +652,7 @@ def rank_venues(
     affinities: dict[int, dict] | None = None,
     weights: dict | None = None,
     budget_max_override: int | None = None,
+    request_family: str | None = None,
 ) -> list[ScoredVenue]:
     """Rank venues deterministically using 9 component scores.
 
@@ -749,6 +794,11 @@ def rank_venues(
             for component in DEFAULT_WEIGHTS
         )
         total = round(total, 4)
+
+        # Venue type fit multiplier — hard penalty for type mismatch (not diluted by weights)
+        _type_fit = venue_type_fit_score(venue, request_family, keywords or [])
+        if _type_fit < 1.0:
+            total = round(total * _type_fit, 4)
 
         is_familiar = aff is not None and (aff.get("visit_count", 0) > 0)
 

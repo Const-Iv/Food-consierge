@@ -463,8 +463,9 @@ def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor
             # Always exclude delivery-only venues unless explicitly requesting delivery
             if venue.get("venue_type") == "delivery":
                 continue
-            # Exclude dine_in=false venues in social/meal contexts
-            if tags_json.get("dine_in") is False and _social_context:
+            # Exclude venues that explicitly don't support dine_in
+            # (dine_in=False means takeaway/delivery-only, not suitable for in-place visits)
+            if tags_json.get("dine_in") is False:
                 continue
         if not _supports_service_mode(venue, normalized.service_mode_required):
             continue
@@ -480,10 +481,11 @@ def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor
         # Data completeness gate: skip venues with no coordinates if anchor known
         if anchor_location and venue.get("lat") is None:
             continue
-        # Early strict budget gate: skip venues where avg_check is way over budget
-        if normalized.budget_constraint.strict and normalized.budget_constraint.max_rub is not None:
+        # Budget gate: skip venues where avg_check far exceeds budget
+        if normalized.budget_constraint.max_rub is not None:
             avg_check = venue.get("avg_check") or 0
-            if avg_check > 0 and avg_check > normalized.budget_constraint.max_rub * 1.5:
+            threshold = 1.5 if normalized.budget_constraint.strict else 2.2
+            if avg_check > 0 and avg_check > normalized.budget_constraint.max_rub * threshold:
                 continue
         # For full_meal intent: require at least 5 dishes
         if getattr(normalized, "intent_consumption", None) == "full_meal":
@@ -697,6 +699,7 @@ async def run_decision_engine(
         affinities=affinities or {},
         weights=weights,
         budget_max_override=normalized.budget_constraint.max_rub,
+        request_family=normalized.request_family,
     )
 
     for _sv in scored:
