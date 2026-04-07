@@ -11,6 +11,8 @@ on:
       - "food-concierge/config.py"
       - "food-concierge/requirements.txt"
       - "food-concierge/webapp/**"
+      - "food-concierge/scripts/**"
+      - ".github/workflows/deploy.yml"
 
 jobs:
   deploy:
