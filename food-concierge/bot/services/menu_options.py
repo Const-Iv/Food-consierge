@@ -110,6 +110,21 @@ def _get_course_type(dish: dict) -> str | None:
     return None
 
 
+def _count_requested_courses(keywords: list[str], raw_query: str | None) -> int:
+    """Return number of distinct course types explicitly mentioned in the query.
+
+    Used to determine how many dishes to include per menu option when the user
+    lists specific items (e.g. "суп + салат + горячее + кофе" → 4).
+    Minimum is 2.
+    """
+    text = " ".join(keywords).lower() + " " + (raw_query or "").lower()
+    requested: set[str] = set()
+    for kw_list, course_type in _COURSE_TYPE_MAP:
+        if any(kw in text for kw in kw_list):
+            requested.add(course_type)
+    return max(2, len(requested))
+
+
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
@@ -276,6 +291,7 @@ def _select_dishes_for_role(
     budget_max: int,
     count: int = 2,
     request_context: dict | None = None,
+    enforce_course_diversity: bool = False,
 ) -> list[dict]:
     """
     Select dishes for a given role, respecting budget.
@@ -366,8 +382,9 @@ def _select_dishes_for_role(
         p = _safe_price(d)
         cat = _safe_category(d)
         course_type = _get_course_type(d)
-        # For query_match: enforce max 1 per course type (salad, soup, main, drink)
-        if role == "query_match" and course_type and course_type in used_course_types:
+        # Enforce max 1 per course type when explicitly requested (query_match)
+        # or when solo diner (enforce_course_diversity=True) to avoid 2 pizzas / 2 salads
+        if course_type and course_type in used_course_types and (role == "query_match" or enforce_course_diversity):
             continue
         if running_total + p <= budget_max and cat not in used_categories:
             selected.append(d)
@@ -689,13 +706,34 @@ def generate_menu_options(
     }
     role1, role2 = _resolve_roles(effective_context, has_restrictions, bool(safe_matched))
 
+    # Dynamic dish count: count distinct course types requested in query
+    # (e.g. "суп + салат + горячее + кофе" → 4 dishes per option)
+    _party_size = (request_context or {}).get("party_size") or 1
+    _keywords = (request_context or {}).get("keywords") or []
+    _raw_query = (request_context or {}).get("query_text") or ""
+    _solo = _party_size <= 1
+
+    # For query_match role: use requested course count; for others: default 2
+    if role1 == "query_match":
+        _count1 = _count_requested_courses(_keywords, _raw_query)
+    else:
+        _count1 = 2
+    _count2 = 2  # option 2 always 2 dishes (contrast/alternative)
+
+    # Enforce 1 dish per course type for solo diner (prevents 2 pizzas, 2 salads)
+    _enforce_diversity = _solo
+
     source_pool1 = safe_matched if role1 == "query_match" and safe_matched else safe_dishes
-    opt1_dishes = _select_dishes_for_role(source_pool1, role1, budget_max, count=2, request_context=effective_context)
+    opt1_dishes = _select_dishes_for_role(
+        source_pool1, role1, budget_max, count=_count1,
+        request_context=effective_context, enforce_course_diversity=_enforce_diversity,
+    )
     if role1 == "query_match" and effective_context.get("exact_dish"):
         exact_matches = [dish for dish in opt1_dishes if is_exact_match(dish, effective_context["exact_dish"])]
         if exact_matches:
-            opt1_dishes = exact_matches[:2]
-    if opt1_dishes:
+            opt1_dishes = exact_matches[:_count1]
+    # Only auto-add drink for non-query_match options (query_match builds its own set)
+    if opt1_dishes and role1 != "query_match":
         remaining = budget_max - sum(_safe_price(d) for d in opt1_dishes)
         opt1_dishes = _try_add_drink(opt1_dishes, safe_dishes, remaining)
     opt1_role = role1
@@ -709,7 +747,10 @@ def generate_menu_options(
         remaining_pool = safe_dishes
 
     source_pool2 = safe_matched if role2 == "query_match" and safe_matched else remaining_pool
-    opt2_dishes = _select_dishes_for_role(source_pool2, role2, budget_max, count=2, request_context=effective_context)
+    opt2_dishes = _select_dishes_for_role(
+        source_pool2, role2, budget_max, count=_count2,
+        request_context=effective_context, enforce_course_diversity=_enforce_diversity,
+    )
     if opt2_dishes:
         remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
         opt2_dishes = _try_add_drink(opt2_dishes, remaining_pool, remaining)
@@ -719,7 +760,10 @@ def generate_menu_options(
     if opt2_dishes and {_safe_name(d) for d in opt2_dishes} == opt1_names:
         fallback_pool = [d for d in remaining_pool if _safe_name(d) not in opt1_names]
         if fallback_pool:
-            opt2_dishes = _select_dishes_for_role(fallback_pool, "filling", budget_max, count=2, request_context=effective_context)
+            opt2_dishes = _select_dishes_for_role(
+                fallback_pool, "filling", budget_max, count=_count2,
+                request_context=effective_context, enforce_course_diversity=_enforce_diversity,
+            )
             if opt2_dishes:
                 remaining = budget_max - sum(_safe_price(d) for d in opt2_dishes)
                 opt2_dishes = _try_add_drink(opt2_dishes, fallback_pool, remaining)
