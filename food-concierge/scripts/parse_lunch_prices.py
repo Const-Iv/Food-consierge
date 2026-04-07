@@ -86,31 +86,27 @@ def _parse_tg_html(html_text: str) -> list[dict]:
     return posts
 
 
+DESCRIPTION_MAX_LEN = 120
+
+
 def extract_price_from_text(text: str) -> int | None:
     """Extract most likely lunch price from text."""
     t_lower = text.lower()
-    # Only process text mentioning lunch
     if not any(w in t_lower for w in LUNCH_WORDS):
         return None
 
     prices = []
     for m in PRICE_RE.finditer(text):
         p = int(m.group(1))
-        # Reasonable lunch price range
         if 150 <= p <= 1500:
             prices.append(p)
 
     if not prices:
         return None
-
-    # Return the most mentioned price, or the median
     if len(prices) == 1:
         return prices[0]
-    # Most common
     from collections import Counter
-    c = Counter(prices)
-    most_common = c.most_common(1)[0][0]
-    return most_common
+    return Counter(prices).most_common(1)[0][0]
 
 
 def extract_time_from_text(text: str) -> tuple[str | None, str | None]:
@@ -119,15 +115,36 @@ def extract_time_from_text(text: str) -> tuple[str | None, str | None]:
     if not any(w in t_lower for w in LUNCH_WORDS):
         return None, None
 
-    m = TIME_RE.search(text)
-    if m:
+    for m in TIME_RE.finditer(text):
         h1, m1, h2, m2 = m.groups()
-        time_from = f"{int(h1):02d}:{m1}"
-        time_to = f"{int(h2):02d}:{m2}"
-        # Sanity check: lunch is typically 11-18
-        if 10 <= int(h1) <= 16 and 11 <= int(h2) <= 18:
-            return time_from, time_to
+        # Business lunch: starts 10:30–15:00, ends 14:00–18:00
+        if 10 <= int(h1) <= 15 and 13 <= int(h2) <= 18:
+            # Exclude breakfast-only times
+            if int(h1) == 10 and int(m1) < 30:
+                continue
+            return f"{int(h1):02d}:{m1}", f"{int(h2):02d}:{m2}"
     return None, None
+
+
+def extract_description_from_text(text: str) -> str | None:
+    """Extract a short lunch description from text (menu highlights or first sentence)."""
+    t_lower = text.lower()
+    if not any(w in t_lower for w in LUNCH_WORDS):
+        return None
+
+    # Find the line(s) that mention lunch
+    lines = text.split('\n')
+    for i, line in enumerate(lines):
+        if any(w in line.lower() for w in LUNCH_WORDS):
+            # Grab surrounding context (this line + next 1-2)
+            snippet_lines = lines[i:i+3]
+            snippet = ' | '.join(l.strip() for l in snippet_lines if l.strip())
+            # Strip price patterns to keep it as description
+            snippet = re.sub(r'\d{3,4}\s*(?:р(?:уб)?\.?|₽)', '', snippet).strip(' |')
+            snippet = re.sub(r'\s{2,}', ' ', snippet)
+            if len(snippet) > 10:
+                return snippet[:DESCRIPTION_MAX_LEN]
+    return None
 
 
 def is_price_valid(price) -> bool:
@@ -167,12 +184,22 @@ def clean_bad_prices(conn: sqlite3.Connection, dry_run: bool) -> int:
             bl['price'] = None
             changed = True
 
-        # Also clear very short times that look like artifact (e.g. "1:0" or "0:0")
+        # Clean malformed or breakfast-only times
         tf = bl.get('time_from', '')
         tt = bl.get('time_to', '')
-        if tf and (len(tf) < 4 or not re.match(r'\d{2}:\d{2}', tf)):
-            bl['time_from'] = None
-            changed = True
+        if tf:
+            malformed = len(tf) < 4 or not re.match(r'\d{2}:\d{2}', tf)
+            try:
+                h = int(tf.split(':')[0])
+                mn = int(tf.split(':')[1])
+                is_breakfast = h < 10 or (h == 10 and mn < 30)
+            except (ValueError, IndexError):
+                is_breakfast = False
+            if malformed or is_breakfast:
+                print(f"  CLEAR bad time: {name} — {tf}")
+                bl['time_from'] = None
+                bl['time_to'] = None
+                changed = True
         if tt and (len(tt) < 4 or not re.match(r'\d{2}:\d{2}', tt)):
             bl['time_to'] = None
             changed = True
@@ -212,44 +239,60 @@ def parse_lunch_from_tg(conn: sqlite3.Connection, dry_run: bool) -> int:
         if not isinstance(bl, dict):
             bl = {'has_lunch': True}
 
-        # Only update if price is missing or was cleared
-        if bl.get('price') and is_price_valid(bl['price']):
-            print(f"  SKIP {name} — already has valid price {bl['price']}₽")
-            continue
-
         print(f"  Parsing TG @{tg_username} for {name}...")
         posts = fetch_tg_posts(tg_username)
-        time.sleep(1)  # rate limit
+        time.sleep(1)
 
         best_price = None
         best_time_from = None
         best_time_to = None
+        best_description = None
 
-        for post in posts[:50]:  # Check last 50 posts
+        # Scan all posts, collect candidates, take the most common price
+        price_candidates = []
+        for post in posts[:80]:
             text = post.get('text', '')
+            if not text:
+                continue
             price = extract_price_from_text(text)
             if price:
-                best_price = price
-                tf, tt = extract_time_from_text(text)
-                if tf:
-                    best_time_from = tf
-                    best_time_to = tt
-                break  # Take first good match
+                price_candidates.append(price)
+                if best_time_from is None:
+                    tf, tt = extract_time_from_text(text)
+                    if tf:
+                        best_time_from = tf
+                        best_time_to = tt
+                if best_description is None:
+                    best_description = extract_description_from_text(text)
 
-        if best_price:
-            print(f"    Found price: {best_price}₽, time: {best_time_from}-{best_time_to}")
+        if price_candidates:
+            from collections import Counter
+            best_price = Counter(price_candidates).most_common(1)[0][0]
+
+        changed = False
+        if best_price and (not bl.get('price') or not is_price_valid(bl.get('price'))):
+            print(f"    → price: {best_price}₽")
             bl['price'] = best_price
-            if best_time_from:
-                bl['time_from'] = best_time_from
-            if best_time_to:
-                bl['time_to'] = best_time_to
+            changed = True
+        if best_time_from and not bl.get('time_from'):
+            print(f"    → time: {best_time_from}-{best_time_to}")
+            bl['time_from'] = best_time_from
+            bl['time_to'] = best_time_to
+            changed = True
+        if best_description and not bl.get('description'):
+            print(f"    → description: {best_description[:60]}...")
+            bl['description'] = best_description
+            changed = True
+
+        if not best_price and not best_time_from:
+            print(f"    No lunch data found in {len(posts)} posts")
+
+        if changed:
             tags['business_lunch'] = bl
             new_tags = json.dumps(tags, ensure_ascii=False)
             if not dry_run:
                 conn.execute("UPDATE venues SET tags_json=? WHERE id=?", (new_tags, vid))
             updated += 1
-        else:
-            print(f"    No price found in {len(posts)} posts")
 
     if not dry_run:
         conn.commit()
