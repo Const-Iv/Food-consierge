@@ -57,6 +57,19 @@ _DESSERT_KEYWORDS = ["десерт", "выпечк", "торт", "пирож", "
 # списка безалкогольные напитки ошибочно получали бы is_alcoholic=True.
 _NONALCOHOLIC_MARKERS = ["безалкогол", "б/а", "б\\а", "non-alc", "0%"]
 
+# Dish-name keywords that strongly signal a drink even when category is ambiguous
+# (e.g. seasonal category "Гангстеры Осень 2025" with dish "Коктейль Capone").
+# Only used as a secondary fallback — category always takes precedence.
+_DRINK_NAME_STRONG = ["коктейл", "смузи", "фреш", "бокал вин", "бокал пив"]
+
+# Strong food-category keywords: if category matches these, ignore name-based
+# drink hints (avoids "Шейка свиная с соусом тапенада" being called a drink).
+_FOOD_CAT_STRONG = [
+    "горяч", "холодн", "закуск", "салат", "суп", "гарнир", "основн",
+    "блюд", "мясн", "рыбн", "завтрак", "обед", "пицц", "бургер",
+    "пирог", "десерт", "выпечк", "паста", "стейк", "гриль",
+]
+
 _ALCOHOLIC_KEYWORDS = [
     "вино", "пиво", "коктейл", "алкоголь", "настойк", "вермут", "шампан",
     "игрист", "джин", "водк", "виски", "текил", "коньяк", "кальвадос",
@@ -117,15 +130,30 @@ def _contains_any(text: str, keywords: list[str]) -> bool:
     return any(kw in t for kw in keywords)
 
 
-def _classify_entity_type(category: str) -> str:
-    """Determine entity_type from dish category string."""
+def _classify_entity_type(category: str, name: str = "") -> str:
+    """Determine entity_type from dish category (primary) and name (fallback).
+
+    Category always takes precedence.  Name-based hints are used only when
+    the category doesn't strongly indicate a food item, to handle seasonal or
+    custom category names like "Гангстеры Осень 2025" containing cocktails.
+    """
     cat = (category or "").lower()
+    nm = (name or "").lower()
+
+    # Primary: category-based detection
     if _contains_any(cat, _DRINK_KEYWORDS):
         return "drink"
     if _contains_any(cat, _HOOKAH_KEYWORDS):
         return "hookah"
     if _contains_any(cat, _DESSERT_KEYWORDS):
         return "dessert"
+
+    # Secondary: name-based fallback for ambiguous/seasonal categories
+    # Skip if category is clearly a food section (avoids "свиная" → drink).
+    if nm and not _contains_any(cat, _FOOD_CAT_STRONG):
+        if _contains_any(nm, _DRINK_NAME_STRONG):
+            return "drink"
+
     return "food"
 
 
@@ -244,7 +272,7 @@ def classify_dish(dish: dict) -> dict:
     else:
         allergens = []
 
-    entity_type = _classify_entity_type(category)
+    entity_type = _classify_entity_type(category, name)
     course_role = _classify_course_role(category, name, entity_type)
     can_be_primary_meal = (
         entity_type == "food"
@@ -349,16 +377,32 @@ def process_db(db_path: str, dry_run: bool) -> None:
                 or "cooking_profile" not in dish
                 or "confidence_score" not in dish
             )
-            # Detect stale mis-classifications from the old is_alcoholic logic:
-            # dishes where is_alcoholic=True but name/category contains безалкогол*.
+            # Detect stale mis-classifications:
+            # 1. is_alcoholic=True but name/category has a non-alcoholic marker
+            #    (e.g. "безалкогольные" contains substring "алкоголь").
+            # 2. entity_type=food but category now matches a drink keyword
+            #    (e.g. "Бокальные вина" → бокальн now in _DRINK_KEYWORDS).
             cat_name_lower = (
                 (dish.get("category") or "") + " " + (dish.get("name") or "")
             ).lower()
+            cat_lower = (dish.get("category") or "").lower()
             stale_nonalc = (
                 dish.get("is_alcoholic")
                 and any(m in cat_name_lower for m in _NONALCOHOLIC_MARKERS)
             )
-            if dish.get("_classified") and not needs_new_fields and not stale_nonalc:
+            name_lower = (dish.get("name") or "").lower()
+            stale_entity = (
+                dish.get("entity_type") == "food"
+                and (
+                    _contains_any(cat_lower, _DRINK_KEYWORDS)
+                    # Seasonal category + strong drink name (e.g. "Коктейль Capone")
+                    or (
+                        not _contains_any(cat_lower, _FOOD_CAT_STRONG)
+                        and _contains_any(name_lower, _DRINK_NAME_STRONG)
+                    )
+                )
+            )
+            if dish.get("_classified") and not needs_new_fields and not stale_nonalc and not stale_entity:
                 stats["dishes_skipped"] += 1
                 enriched_dishes.append(dish)
                 continue
