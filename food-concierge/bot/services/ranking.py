@@ -932,6 +932,11 @@ def rank_venues(
             if _evening:
                 total = _clamp(total + 0.03)
 
+        # When no keyword match, show top dishes by price as display fallback
+        display_dishes = matched or [
+            d for d in dishes if float(d.get("price") or 0) > 0
+        ][:3]
+
         # Build result
         sv = ScoredVenue(
             venue=venue,
@@ -939,7 +944,7 @@ def rank_venues(
             total_score=total,
             distance_km=dist_km,
             eta_minutes=eta,
-            matched_dishes=matched,
+            matched_dishes=display_dishes,
             is_familiar=is_familiar,
         )
         if not is_familiar:
