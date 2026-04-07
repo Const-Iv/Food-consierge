@@ -132,8 +132,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const rating2gis = card?.rating_2gis || null
   const ratingYandex = card?.rating_yandex || null
   const description = card?.description || null
-  const photo = card?.photo || null
-  const serviceFormats = card?.service_formats || []
+const serviceFormats = card?.service_formats || []
   const deliverySources = card?.delivery_sources || []
   const hasDelivery = serviceFormats.includes('delivery') && deliverySources.length > 0
 
