@@ -153,7 +153,7 @@ def is_price_valid(price) -> bool:
         return True  # null is fine
     try:
         p = int(price)
-        return 150 <= p <= 2000
+        return 250 <= p <= 2000
     except (ValueError, TypeError):
         return False
 
