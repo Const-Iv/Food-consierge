@@ -35,6 +35,13 @@ class RecommendRequest(BaseModel):
     scenario: str | None = None
 
 
+class VenueCombosRequest(BaseModel):
+    venue_id: int
+    query: str
+    budget_max: int | None = None
+    user_id: int | None = None
+
+
 class FeedbackRequest(BaseModel):
     venue_id: int
     request_id: int | None = None

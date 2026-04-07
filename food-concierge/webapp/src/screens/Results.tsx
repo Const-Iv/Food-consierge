@@ -304,9 +304,9 @@ export default function Results({
   onStartOnboarding,
 }: ResultsProps) {
   const hasCards = cards && cards.length > 0
-  const hasMore = hasCards && cards.length > primaryCount
-  const [showAll, setShowAll] = useState(false)
-  const visibleCards = hasCards ? (showAll ? cards : cards.slice(0, primaryCount)) : []
+  const [visibleCount, setVisibleCount] = useState(primaryCount)
+  const hasMore = hasCards && visibleCount < (cards?.length ?? 0)
+  const visibleCards = hasCards ? cards.slice(0, visibleCount) : []
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const bannerTracked = useRef(false)
 
@@ -349,13 +349,13 @@ export default function Results({
                 onOpenFeedback={onOpenFeedback}
               />
             ))}
-            {hasMore && !showAll && (
+            {hasMore && (
               <button
-                onClick={() => { setShowAll(true); trackEvent('show_more_clicked') }}
+                onClick={() => { setVisibleCount(v => v + 3); trackEvent('show_more_clicked') }}
                 className="w-full py-4 rounded-xl border border-[#C0392B]/30 bg-[#C0392B]/5 text-[#C0392B] font-['Manrope'] font-bold text-base active:scale-[0.98] transition-all flex items-center justify-center gap-2"
               >
                 <span className="material-symbols-outlined text-xl">expand_more</span>
-                Покажи ещё {cards.length - primaryCount} вариант{cards.length - primaryCount === 1 ? '' : cards.length - primaryCount < 5 ? 'а' : 'ов'}
+                Ещё варианты
               </button>
             )}
           </>

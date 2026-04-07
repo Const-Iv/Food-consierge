@@ -25,7 +25,7 @@ type Step = 'welcome' | 'geo' | 'time' | 'phone' | 'consents' | 'ai-input' | 'pr
 
 // Quick flow: welcome → geo → time → done (3 steps)
 // Full flow:  welcome → phone → consents → ai-input → profile-review (5 steps)
-const QUICK_STEPS: Step[] = ['welcome', 'time']
+const QUICK_STEPS: Step[] = ['welcome']
 const FULL_STEPS: Step[] = ['welcome', 'phone', 'consents', 'ai-input', 'profile-review']
 
 interface Props {
@@ -69,8 +69,6 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   const [showManual, setShowManual] = useState(false)
 
   // Time state
-  const [timeChoice, setTimeChoice] = useState<string | null>(null)
-
   const [consents, setConsents] = useState<Record<string, boolean>>({
     terms: true, data: true, food: true, marketing: false,
   })
@@ -141,8 +139,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   }
 
   const handleQuickStart = () => {
-    setFlow('quick')
-    setStep('time')
+    finishAsGuest()
   }
 
   const handleStartFull = () => {
@@ -152,13 +149,6 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     } else {
       setStep('phone')
     }
-  }
-
-  const handleTimeNext = () => {
-    if (timeChoice) {
-      try { localStorage.setItem('fc_time_preference', timeChoice) } catch {}
-    }
-    finishAsGuest()
   }
 
   const handleConsents = async () => {
@@ -282,79 +272,6 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
             </div>
           </div>
         </main>
-      </div>
-    )
-  }
-
-  // ── Time Selection step (quick flow) ──
-  if (step === 'time') {
-    return (
-      <div className="min-h-screen bg-[#180F0B] flex flex-col">
-        <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
-            <span className="material-symbols-outlined">arrow_back</span>
-          </button>
-          <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
-          <div className="w-6" />
-        </header>
-
-        <main className="flex-1 px-5 pt-8 pb-24">
-          <StepIndicator step="time" flow={flow} />
-
-          <div className="max-w-sm mx-auto text-center mb-10">
-            <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight mb-3">
-              Сколько у вас времени?
-            </h2>
-            <p className="text-[#ababab] text-base">
-              Мы подберём места, где вы точно успеете поесть.
-            </p>
-          </div>
-
-          <div className="max-w-sm mx-auto space-y-4">
-            <button
-              onClick={() => setTimeChoice('45')}
-              className={`w-full p-6 rounded-xl text-left transition-all active:scale-[0.98] ${
-                timeChoice === '45'
-                  ? 'bg-[#262626] border-2 border-[#C0392B]/60'
-                  : 'bg-[#262626] border-2 border-transparent hover:border-[#C0392B]/20'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '45' ? 'text-[#C0392B]' : 'text-white'}`}>45 мин</span>
-                <span className="material-symbols-outlined text-[#ababab] text-3xl">schedule</span>
-              </div>
-              <span className="font-semibold text-lg text-white block">Быстрый перекус</span>
-              <span className="text-sm text-[#ababab]">Идеально для тех, кто спешит</span>
-            </button>
-
-            <button
-              onClick={() => setTimeChoice('60+')}
-              className={`w-full p-6 rounded-xl text-left transition-all active:scale-[0.98] ${
-                timeChoice === '60+'
-                  ? 'bg-[#262626] border-2 border-[#C0392B]/60'
-                  : 'bg-[#262626] border-2 border-transparent hover:border-[#C0392B]/20'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className={`font-['Manrope'] font-bold text-4xl ${timeChoice === '60+' ? 'text-[#C0392B]' : 'text-white'}`}>60+ мин</span>
-                <span className="material-symbols-outlined text-[#ababab] text-3xl">restaurant</span>
-              </div>
-              <span className="font-semibold text-lg text-white block">Спокойный обед</span>
-              <span className="text-sm text-[#ababab]">Для полноценного отдыха и вкуса</span>
-            </button>
-          </div>
-        </main>
-
-        <footer className="fixed bottom-0 left-0 right-0 px-5 pb-8 pt-4 bg-gradient-to-t from-[#0e0e0e] via-[#0e0e0e]/95 to-transparent">
-          <button
-            onClick={handleTimeNext}
-            disabled={!timeChoice}
-            className="w-full py-5 bg-[#C0392B] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.15)] active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
-          >
-            Показать варианты
-            <span className="material-symbols-outlined">chevron_right</span>
-          </button>
-        </footer>
       </div>
     )
   }

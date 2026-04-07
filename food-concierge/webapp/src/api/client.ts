@@ -124,6 +124,15 @@ export async function recommend(lat: number, lon: number, query: string) {
   return res.json()
 }
 
+export async function generateCombos(venueId: number, query: string) {
+  const res = await fetch(`${BASE}/venue/combos`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ venue_id: venueId, query }),
+  })
+  return res.json()
+}
+
 export async function getHistory() {
   const res = await fetch(`${BASE}/history`, { headers: authHeaders() })
   return res.json()

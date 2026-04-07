@@ -49,6 +49,7 @@ export default function App() {
   const [isGuest, setIsGuest] = useState(false)
   const [homeQuery, setHomeQuery] = useState('')
   const [clarifierQuery, setClarifierQuery] = useState('')
+  const [currentQuery, setCurrentQuery] = useState('')
   const [surveyIntent, setSurveyIntent] = useState<SurveyIntent | null>(null)
   const [venueBackAction, setVenueBackAction] = useState<() => void>(() => () => setScreen('results'))
 
@@ -83,6 +84,7 @@ export default function App() {
   }, [])
 
   const doSearch = async (query: string, lat: number, lon: number) => {
+    setCurrentQuery(query)
     setScreen('loading')
     try {
       const data = await recommend(lat, lon, query)
@@ -156,6 +158,7 @@ export default function App() {
         <VenueDetail
           venueId={selectedVenue.id}
           card={selectedVenue.card}
+          currentQuery={currentQuery}
           onBack={venueBackAction}
           onOpenFeedback={handleOpenFeedback}
         />

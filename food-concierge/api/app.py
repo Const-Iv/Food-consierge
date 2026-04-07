@@ -23,6 +23,7 @@ from bot.db.queries import (
 from bot.db.database import init_db
 from api.schemas import (
     RecommendRequest, RecommendResponse,
+    VenueCombosRequest,
     FeedbackRequest,
     AuthPhoneRequest, ProfileResponse, ProfileUpdate,
     ParseProfileRequest, ParseProfileResponse,
@@ -187,6 +188,52 @@ async def get_venue(venue_id: int):
             }
             for d in dishes[:50]
         ],
+    }
+
+
+# ---------- Venue Combos ----------
+
+@app.post("/api/venue/combos")
+async def venue_combos(req: VenueCombosRequest):
+    """Generate new menu combo options for a specific venue with a (possibly refined) query."""
+    from bot.db.queries import get_venue_by_id
+    from bot.services.menu_options import generate_menu_options
+    from bot.services.request_parser import parse_request
+    from bot.services.decision_engine import _menu_request_context
+
+    venue = await get_venue_by_id(req.venue_id)
+    if not venue:
+        raise HTTPException(status_code=404, detail="Venue not found")
+
+    dishes_raw = venue.get("dishes_json", "[]")
+    try:
+        dishes = json.loads(dishes_raw) if isinstance(dishes_raw, str) else dishes_raw
+    except Exception:
+        dishes = []
+
+    normalized = await parse_request(query_text=req.query, budget_max=req.budget_max)
+    menu_context = _menu_request_context(normalized)
+    hard_restrictions = list(normalized.hard_restrictions)
+    budget_max = normalized.budget_constraint.max_rub or req.budget_max or 2000
+
+    options = generate_menu_options(
+        dishes=dishes,
+        user_restrictions=hard_restrictions,
+        budget_max=budget_max,
+        matched_dishes=[],
+        request_context=menu_context,
+    )
+
+    return {
+        "menu_options": [
+            {
+                "role": opt.role,
+                "role_label": opt.role_label,
+                "items": [{"name": item.dish_name, "price": item.price} for item in opt.items],
+                "total_price": opt.total_price,
+            }
+            for opt in options
+        ]
     }
 
 
