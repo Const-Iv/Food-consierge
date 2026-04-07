@@ -13,7 +13,7 @@ from typing import Optional
 
 import requests
 
-from bot_wiki.config import MAX_RADIUS_KM, MAX_CANDIDATES, RECENT_VISIT_DAYS
+from bot_wiki.config import MAX_RADIUS_KM, MAX_CANDIDATES, RECENT_VISIT_DAYS, CLAUDE_PROXY_API_KEY
 from bot_wiki.prompt_builder import build_prompt, format_cards
 
 # ---------------------------------------------------------------------------
@@ -221,23 +221,24 @@ def load_wiki(db_path: str, venue_ids: list[int]) -> dict[int, str]:
 def claude_rank(claude_proxy_url: str, prompt_text: str) -> list[dict]:
     """Send prompt to Claude via proxy and parse ranked venue list.
 
+    Uses the proxy /chat endpoint format (same as generate_wiki.py).
     Returns list of dicts [{venue_id, headline, why}] or [] on any error.
     """
+    chat_url = claude_proxy_url.rstrip("/") + "/chat"
     body = {
+        "prompt": prompt_text,
         "model": "claude-haiku-4-5-20251001",
         "max_tokens": 800,
-        "messages": [{"role": "user", "content": prompt_text}],
     }
     try:
         response = requests.post(
-            claude_proxy_url,
+            chat_url,
             json=body,
-            headers={"Content-Type": "application/json"},
+            headers={"X-Claude-Key": CLAUDE_PROXY_API_KEY},
             timeout=30,
         )
         response.raise_for_status()
-        data = response.json()
-        raw_text: str = data["content"][0]["text"]
+        raw_text: str = response.json().get("content", "")
 
         # Strip optional markdown code fences
         cleaned = raw_text.strip()

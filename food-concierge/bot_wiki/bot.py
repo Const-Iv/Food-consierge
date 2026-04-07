@@ -13,6 +13,8 @@ async def main() -> None:
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    if not WIKI_BOT_TOKEN:
+        raise RuntimeError("WIKI_BOT_TOKEN is not set in environment")
     bot = Bot(token=WIKI_BOT_TOKEN)
     dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(router)

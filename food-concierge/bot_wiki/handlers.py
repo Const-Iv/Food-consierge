@@ -1,3 +1,5 @@
+import asyncio
+
 from aiogram import Router, F
 from aiogram.filters import CommandStart
 from aiogram.types import Message
@@ -50,7 +52,9 @@ async def handle_text(message: Message, state: FSMContext) -> None:
     await message.answer("🔍 Ищу для вас...")
 
     try:
-        cards, venues = search(DB_PATH, CLAUDE_PROXY_URL, message.text, lat, lon, user_id)
+        cards, venues = await asyncio.to_thread(
+            search, DB_PATH, CLAUDE_PROXY_URL, message.text, lat, lon, user_id
+        )
     except Exception:
         await message.answer("⚠️ Произошла ошибка при поиске. Попробуйте ещё раз.")
         return
