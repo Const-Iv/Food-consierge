@@ -28,6 +28,7 @@ class ScoreBreakdown:
     menu_goal_fit: float = 0.0      # 0-1, matched dishes align with request goal
     restriction_safety: float = 0.0 # 0-1, safe for user restrictions
     preference_match: float = 0.0   # 0-1, matches cuisine prefs
+    popularity: float = 0.0         # 0-1, based on actual venue ratings
     reliability: float = 0.0        # 0-1, data quality/freshness
     service_fit: float = 0.0        # 0-1, ETA fits time budget
     personal_affinity: float = 0.0  # 0-1, user history with venue
@@ -55,11 +56,13 @@ DEFAULT_WEIGHTS: dict[str, float] = {
     "budget_fit": 0.15,
     "context_fit": 0.10,
     "menu_coverage": 0.15,
+    "menu_goal_fit": 0.05,
     "restriction_safety": 0.15,
     "preference_match": 0.10,
-    "reliability": 0.05,
-    "service_fit": 0.05,
-    "personal_affinity": 0.05,
+    "popularity": 0.05,
+    "reliability": 0.01,
+    "service_fit": 0.01,
+    "personal_affinity": 0.03,
 }
 
 
@@ -486,6 +489,28 @@ def reliability_score(venue: dict) -> float:
     return _clamp(score)
 
 
+def popularity_score(venue: dict) -> float:
+    """Score based on actual rating value and review volume.
+
+    Neutral (0.5) when no rating data. Ranges from 0.1 (very low ratings) to 1.0.
+    Formula: 0.5 + (best_rating - 3.0) / 2.0 + review_bonus
+    review_bonus = min(review_count / 100, 0.2)
+    Minimum score: 0.1 (never penalize to zero just for low rating).
+    """
+    r1 = venue.get("rating_2gis") or 0.0
+    r2 = venue.get("rating_yandex") or 0.0
+    best = max(float(r1), float(r2))
+
+    if best <= 0:
+        return 0.5  # no data — neutral
+
+    base = (best - 3.0) / 2.0
+    review_count = venue.get("_review_count", 0) or 0
+    review_bonus = min(review_count / 100.0, 0.2)
+
+    return _clamp(0.5 + base + review_bonus, lo=0.1)
+
+
 def service_fit_score(
     distance_km: float,
     time_budget_minutes: int | None,
@@ -672,6 +697,11 @@ def rank_venues(
         Venues with restriction_safety < 0.3 are included but marked with rejection_reason.
     """
     w = {**DEFAULT_WEIGHTS, **(weights or {})}
+    # Normalize so weights always sum to 1.0, even when scenario overrides
+    # don't include menu_goal_fit (they were written before it existed).
+    _w_sum = sum(w.values())
+    if _w_sum > 0 and abs(_w_sum - 1.0) > 1e-6:
+        w = {k: v / _w_sum for k, v in w.items()}
     affinities = affinities or {}
 
     # Parse user profile fields
@@ -741,6 +771,7 @@ def rank_venues(
                             goal_tags=goal_tags,
                             soft_exclusions=soft_exclusions,
                             exact_dish=exact_dish,
+                            modifier_tags=modifier_tags,
                         ),
                     )
                     for d in dishes
@@ -769,7 +800,7 @@ def rank_venues(
         venue_id = venue.get("id")
         aff = affinities.get(venue_id) if venue_id else None
 
-        # Compute all 9 scores
+        # Compute all component scores
         scores = ScoreBreakdown(
             distance=distance_score(dist_km),
             budget_fit=budget_fit_score(venue.get("avg_check"), budget_min, budget_max),
@@ -783,6 +814,7 @@ def rank_venues(
             preference_match=preference_match_score(
                 venue.get("cuisine"), venue_tags, user_cuisines,
             ),
+            popularity=popularity_score(venue),
             reliability=reliability_score(venue),
             service_fit=service_fit_score(dist_km, time_budget),
             personal_affinity=personal_affinity_score(aff),

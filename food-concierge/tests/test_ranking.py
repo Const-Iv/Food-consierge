@@ -4,7 +4,7 @@ from bot.services.ranking import (
     distance_score, budget_fit_score, context_fit_score,
     menu_coverage_score, restriction_safety_score,
     preference_match_score, reliability_score,
-    service_fit_score, personal_affinity_score,
+    service_fit_score, personal_affinity_score, popularity_score,
     estimate_eta_minutes, rank_venues, ScoredVenue, ScoreBreakdown,
     _clamp,
 )
@@ -253,3 +253,52 @@ def test_rank_venues_allergen_rejection():
 def test_rank_venues_empty():
     result = rank_venues([], 58.596, 49.660, _make_user(), "пицца")
     assert result == []
+
+
+# ---------------------------------------------------------------------------
+# popularity_score
+# ---------------------------------------------------------------------------
+
+def test_popularity_no_ratings():
+    venue = {}
+    assert popularity_score(venue) == pytest.approx(0.5)
+
+
+def test_popularity_high_rating():
+    venue = {"rating_2gis": 4.8}
+    # 0.5 + (4.8 - 3.0) / 2.0 = 0.5 + 0.9 = 1.4 → clamped to 1.0
+    assert popularity_score(venue) == pytest.approx(1.0)
+
+
+def test_popularity_low_rating():
+    venue = {"rating_2gis": 2.0}
+    # (2.0 - 3.0) / 2.0 = -0.5 → base negative, result clamped to 0.1 minimum
+    assert popularity_score(venue) == pytest.approx(0.1)
+
+
+def test_popularity_average_rating():
+    venue = {"rating_yandex": 3.0}
+    # (3.0 - 3.0) / 2.0 = 0.0 → 0.5 + 0.0 = 0.5
+    assert popularity_score(venue) == pytest.approx(0.5)
+
+
+def test_popularity_takes_max_of_two():
+    venue = {"rating_2gis": 3.5, "rating_yandex": 4.5}
+    # takes max=4.5 → 0.5 + (4.5-3.0)/2.0 = 0.5 + 0.75 = 1.0 clamped
+    assert popularity_score(venue) == pytest.approx(1.0)
+
+
+def test_popularity_review_count_bonus():
+    venue = {"rating_2gis": 4.0, "_review_count": 50}
+    # base = 0.5 + (4.0-3.0)/2.0 = 0.5 + 0.5 = 1.0
+    # review_bonus = min(50/100, 0.2) = 0.2
+    # result = clamp(1.0 + 0.2) = 1.0
+    assert popularity_score(venue) == pytest.approx(1.0)
+
+
+def test_popularity_mid_rating_with_reviews():
+    venue = {"rating_2gis": 3.5, "_review_count": 20}
+    # base_rating = (3.5-3.0)/2.0 = 0.25
+    # review_bonus = min(20/100, 0.2) = 0.2
+    # result = clamp(0.5 + 0.25 + 0.2) = 0.95
+    assert popularity_score(venue) == pytest.approx(0.95)
