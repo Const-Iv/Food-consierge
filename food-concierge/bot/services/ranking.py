@@ -95,11 +95,25 @@ def estimate_eta_minutes(distance_km: float) -> int:
 # Individual score functions (each returns 0.0 – 1.0)
 # ---------------------------------------------------------------------------
 
-def distance_score(distance_km: float, max_km: float = 5.0) -> float:
-    """Linear decay from 1.0 at 0 km to 0.0 at *max_km*."""
-    if max_km <= 0:
+def distance_score(distance_km: float, walk_zone_km: float = 1.5, max_km: float = 5.0) -> float:
+    """Bi-zone distance decay.
+
+    Walking zone (0 – walk_zone_km): slow decay from 1.0 to 0.6.
+    Drive zone (walk_zone_km – max_km): fast decay from 0.6 to 0.0.
+    Beyond max_km: 0.0.
+    """
+    if distance_km <= 0:
         return 1.0
-    return _clamp(1.0 - distance_km / max_km)
+    if distance_km >= max_km:
+        return 0.0
+
+    if distance_km <= walk_zone_km:
+        # 1.0 at 0 km → 0.6 at walk_zone_km
+        return _clamp(1.0 - (distance_km / walk_zone_km) * 0.4)
+    else:
+        # 0.6 at walk_zone_km → 0.0 at max_km
+        drive_range = max_km - walk_zone_km
+        return _clamp(0.6 - ((distance_km - walk_zone_km) / drive_range) * 0.6)
 
 
 def budget_fit_score(
