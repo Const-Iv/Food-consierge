@@ -34,6 +34,19 @@ async def list_lunch_venues():
         bl = tags.get("business_lunch", {})
         if not isinstance(bl, dict) or not bl.get("has_lunch"):
             continue
+
+        price = bl.get("price")
+        time_from = bl.get("time_from") or ""
+        time_to = bl.get("time_to") or ""
+        description = bl.get("description") or ""
+
+        # Filter out entries with clearly invalid price (parser garbage)
+        if price is not None and not (100 <= price <= 3000):
+            continue
+        # Require at least one meaningful field: valid price, time, or description
+        if not price and not time_from and not description:
+            continue
+
         result.append({
             "id": r["id"],
             "name": r["name"],
@@ -43,9 +56,9 @@ async def list_lunch_venues():
             "lon": r["lon"],
             "rating": r["rating"],
             "photo_url": r["photo_url"],
-            "lunch_price": bl.get("price"),
-            "lunch_time_from": bl.get("time_from") or "",
-            "lunch_time_to": bl.get("time_to") or "",
-            "lunch_description": bl.get("description") or "",
+            "lunch_price": price,
+            "lunch_time_from": time_from,
+            "lunch_time_to": time_to,
+            "lunch_description": description,
         })
     return result
