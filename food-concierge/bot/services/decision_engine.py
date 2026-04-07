@@ -529,6 +529,8 @@ def _menu_request_context(normalized: NormalizedRequest) -> dict:
         "exact_dish": normalized.exact_dish,
         "keywords": keywords,
         "intent_consumption": getattr(normalized, "intent_consumption", None),
+        "party_size": normalized.party_profile.get("size", 1),
+        "query_text": normalized.query_text,
     }
 
 
