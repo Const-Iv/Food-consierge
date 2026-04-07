@@ -19,6 +19,7 @@ from bot.services.request_parser import RecommendationRequest, parse_request
 from bot.services.venue_filter import haversine_km, is_venue_valid
 from bot.services.event_bus import emit
 from bot.services.profile_manager import load_restrictions, resolve_signal_conflicts
+from bot.services.requirement_expander import ExpandedRequirements, expand_requirements, venue_satisfies_requirements
 
 
 @dataclass
@@ -104,7 +105,7 @@ CONFIG_THRESHOLDS: dict[str, float] = {
 # Component version tags for reproducibility (NFR-9)
 ENGINE_VERSIONS: dict[str, str] = {
     "parser": "3.1",
-    "ranking": "2.4",
+    "ranking": "2.5",
     "composer": "2.2",
     "menu_options": "2.1",
     "dietary": "1.3",
@@ -445,7 +446,23 @@ def _effective_eta_minutes(scored: ScoredVenue, normalized: NormalizedRequest) -
     return max(5, eta - reduction + penalty)
 
 
-def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor_location: tuple[float, float] | None) -> list[dict]:
+def _pre_filter_venues(
+    venues: list[dict],
+    normalized: NormalizedRequest,
+    anchor_location: tuple[float, float] | None,
+    max_radius_km: float | None = None,
+) -> list[dict]:
+    # Radius is computed once; caller may pass max_radius_km for tiered expansion.
+    # Default is 2km (proximity-first), overridden by time/anchor constraints when no explicit value given.
+    if max_radius_km is not None:
+        _radius = max_radius_km
+    elif normalized.eta_constraint.max_minutes and normalized.eta_constraint.max_minutes <= 15:
+        _radius = 2.5
+    elif normalized.anchor_type in {"home", "office", "route", "metro"}:
+        _radius = 6.0
+    else:
+        _radius = 2.0  # proximity-first default (Stage 2)
+
     filtered: list[dict] = []
     for venue in venues:
         if not venue.get("is_active", 1):
@@ -471,12 +488,7 @@ def _pre_filter_venues(venues: list[dict], normalized: NormalizedRequest, anchor
             continue
         if anchor_location and venue.get("lat") is not None and venue.get("lon") is not None:
             distance = haversine_km(anchor_location[0], anchor_location[1], float(venue["lat"]), float(venue["lon"]))
-            max_radius = 15.0
-            if normalized.eta_constraint.max_minutes and normalized.eta_constraint.max_minutes <= 15:
-                max_radius = 2.5
-            elif normalized.anchor_type in {"home", "office", "route", "metro"}:
-                max_radius = 6.0
-            if distance > max_radius:
+            if distance > _radius:
                 continue
         # Data completeness gate: skip venues with no coordinates if anchor known
         if anchor_location and venue.get("lat") is None:
@@ -559,6 +571,69 @@ def _requires_clarifier(normalized: NormalizedRequest) -> bool:
     return bool(set(normalized.clarify_flags) & BLOCKING_CLARIFY_FLAGS)
 
 
+# Restriction tag → human-readable hint prepended to query text
+_RESTRICTION_HINTS: dict[str, str] = {
+    "no_meat":     "я не ем мясо",
+    "no_poultry":  "я не ем птицу",
+    "no_fish":     "я не ем рыбу",
+    "no_seafood":  "я не ем морепродукты",
+    "no_dairy":    "я не ем молочное",
+    "no_gluten":   "без глютена",
+    "no_nuts":     "аллергия на орехи",
+    "no_sesame":   "без кунжута",
+    "vegan":       "я веган",
+    "vegetarian":  "я вегетарианец",
+    "halal":       "только халяль",
+    "kosher":      "только кошер",
+}
+
+
+def _enrich_query_with_profile(query: str, user: dict | None) -> str:
+    """Prepend user profile restrictions to the query text before parsing.
+
+    This lets parse_request see the full context — e.g. 'я вегетарианец,
+    хочу пообедать' instead of just 'хочу пообедать' — so occasion,
+    intent_consumption and hard_allergens are all inferred together.
+    """
+    if not user:
+        return query
+
+    profile_hints: list[str] = []
+
+    # Dietary restrictions from profile
+    raw_restrictions = user.get("restrictions") or "[]"
+    try:
+        restrictions: list[str] = (
+            json.loads(raw_restrictions) if isinstance(raw_restrictions, str) else raw_restrictions
+        )
+    except Exception:
+        restrictions = []
+
+    for r in restrictions:
+        hint = _RESTRICTION_HINTS.get(r)
+        if hint and hint.lower() not in query.lower():
+            profile_hints.append(hint)
+
+    # Preferred cuisines (soft signal — helps parse_request pick cuisine_bias)
+    raw_cuisines = user.get("preferred_cuisines") or "[]"
+    try:
+        cuisines: list[str] = (
+            json.loads(raw_cuisines) if isinstance(raw_cuisines, str) else raw_cuisines
+        )
+    except Exception:
+        cuisines = []
+    if cuisines and not any(c.lower() in query.lower() for c in cuisines):
+        if len(cuisines) == 1:
+            profile_hints.append(f"предпочитаю {cuisines[0]} кухню")
+
+    if not profile_hints:
+        return query
+
+    enriched = ", ".join(profile_hints) + ". " + query
+    _logger.debug("enrich_query: %r → %r", query, enriched)
+    return enriched
+
+
 async def run_decision_engine(
     *,
     query: str,
@@ -569,17 +644,26 @@ async def run_decision_engine(
     affinities: dict[int, dict] | None = None,
     clarifier_data: dict | None = None,
 ) -> DecisionOutcome:
+    # Stage 1: enrich query with user profile before parsing
+    enriched_query = _enrich_query_with_profile(query, user)
+
     parsed = await parse_request(
-        query_text=query,
+        query_text=enriched_query,
         lat=lat,
         lon=lon,
         budget_max=(user or {}).get("budget_max"),
         user_profile=user,
         clarifier_data=clarifier_data,
     )
+    # Keep original query in normalized.query_text for display purposes
+    parsed.query_text = query
+
     import uuid as _uuid
     _trace_id = str(_uuid.uuid4())[:8]
     normalized = normalize_request(parsed, user)
+
+    # Stage 2: expand normalized request into concrete dish requirements
+    expanded_req = expand_requirements(normalized)
 
     emit("recommendation_request_created", {
         "query": query,
@@ -600,7 +684,27 @@ async def run_decision_engine(
         )
 
     anchor_location = normalized.location
-    filtered_venues = _pre_filter_venues(venues, normalized, anchor_location)
+
+    # Stage 2: proximity-first tiered selection.
+    # Start at 2km, expand to 5km then 15km only when candidates are insufficient.
+    # Time-constrained queries use a fixed radius — no expansion (user has an explicit time budget).
+    _MIN_CANDIDATES = 6
+    if anchor_location is None or (
+        normalized.eta_constraint.max_minutes and normalized.eta_constraint.max_minutes <= 15
+    ):
+        filtered_venues = _pre_filter_venues(venues, normalized, anchor_location)
+    else:
+        _tier_radii = (
+            (3.0, 6.0, 15.0)
+            if normalized.anchor_type in {"home", "office", "route", "metro"}
+            else (2.0, 5.0, 15.0)
+        )
+        filtered_venues = []
+        for _r in _tier_radii:
+            filtered_venues = _pre_filter_venues(venues, normalized, anchor_location, max_radius_km=_r)
+            if len(filtered_venues) >= _MIN_CANDIDATES:
+                break
+
     if not filtered_venues or anchor_location is None:
         return DecisionOutcome(
             status="empty",
@@ -638,6 +742,26 @@ async def run_decision_engine(
                 return any(d.get("can_be_primary_meal", False) or d.get("entity_type") == "food" for d in dishes)
             return True  # can't tell without classification, let through
         filtered_venues = [v for v in filtered_venues if _has_any_food(v)]
+
+    # Stage 2 hard-filter: venue must satisfy expanded dish requirements.
+    # Uses dietary exclusions + course-composition rules before scoring.
+    # Fail-open: if too few venues pass (< _MIN_CANDIDATES), skip this filter
+    # to avoid empty results when dish data is sparse.
+    _req_filtered = [v for v in filtered_venues if venue_satisfies_requirements(v, expanded_req)]
+    if len(_req_filtered) >= max(3, _MIN_CANDIDATES // 2):
+        filtered_venues = _req_filtered
+        _logger.debug(
+            "requirement_filter: %d → %d venues (restrictions=%s, course=%s)",
+            len(filtered_venues) + (len(filtered_venues) - len(_req_filtered)),
+            len(filtered_venues),
+            normalized.hard_restrictions,
+            expanded_req.requires_course_composition,
+        )
+    else:
+        _logger.debug(
+            "requirement_filter skipped (only %d/%d pass): restrictions=%s",
+            len(_req_filtered), len(filtered_venues), normalized.hard_restrictions,
+        )
 
     hard_restrictions = normalized.hard_restrictions
     menu_context = _menu_request_context(normalized)
