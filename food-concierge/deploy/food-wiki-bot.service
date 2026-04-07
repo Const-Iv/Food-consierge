@@ -1,0 +1,15 @@
+[Unit]
+Description=Food Concierge Wiki Bot
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/food-concierge
+EnvironmentFile=/root/food-concierge/.env
+ExecStart=/root/food-concierge/venv/bin/python -m bot_wiki.bot
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

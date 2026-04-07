@@ -7,6 +7,7 @@ on:
     paths:
       - "food-concierge/api/**"
       - "food-concierge/bot/**"
+      - "food-concierge/bot_wiki/**"
       - "food-concierge/dashboard/**"
       - "food-concierge/config.py"
       - "food-concierge/requirements.txt"
@@ -46,7 +47,7 @@ jobs:
           host: 141.105.69.250
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "food-concierge/api/,food-concierge/bot/,food-concierge/dashboard/,food-concierge/config.py,food-concierge/requirements.txt,food-concierge/scripts/"
+          source: "food-concierge/api/,food-concierge/bot/,food-concierge/bot_wiki/,food-concierge/dashboard/,food-concierge/config.py,food-concierge/requirements.txt,food-concierge/scripts/"
           target: /tmp/food-deploy
           overwrite: true
           strip_components: 1
@@ -72,6 +73,8 @@ jobs:
           script: |
             # Copy scripts to food-concierge
             rsync -a /tmp/food-deploy/scripts/ /root/food-concierge/scripts/
+            # Copy bot_wiki
+            rsync -a /tmp/food-deploy/bot_wiki/ /root/food-concierge/bot_wiki/
             # Apply behavioral tags SQL patch (idempotent)
             DB=/root/food-concierge/data/food_concierge.db
             PATCH=/root/food-concierge/scripts/patch_behavioral_tags.sql
@@ -85,3 +88,5 @@ jobs:
             fi
             # Run main deploy
             bash /root/food-concierge/deploy.sh
+            # Restart wiki bot
+            systemctl restart food-wiki-bot 2>/dev/null && echo "Wiki bot restarted" || echo "Wiki bot service not found (skip)"
