@@ -102,9 +102,7 @@ function CardComponent({
     : null
 
   const badge = confidenceBadge(card.confidence_level)
-  const hasPhoto = false
-
-  const [menuExpanded, setMenuExpanded] = useState(false)
+const [menuExpanded, setMenuExpanded] = useState(false)
 
   // Determine first menu option to show as price preview
   const firstOption = card.menu_options?.[0]
@@ -115,141 +113,69 @@ function CardComponent({
 
   return (
     <article ref={cardRef} className="relative group">
-      {/* Photo hero or placeholder */}
-      <div className={`w-full overflow-hidden rounded-xl relative ${hasPhoto ? 'aspect-[4/5]' : 'bg-[#201f1f] h-48'}`}>
-        {hasPhoto ? (
-          <>
-            <img
-              src={card.photo!}
-              alt={card.name}
-              className="w-full h-full object-cover transition-transform duration-700 group-active:scale-105"
-              onError={(e) => {
-                const el = e.target as HTMLImageElement
-                el.parentElement!.classList.remove('aspect-[4/5]')
-                el.parentElement!.classList.add('h-48', 'bg-[#201f1f]')
-                el.style.display = 'none'
-              }}
-            />
-            {/* Gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
-          </>
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <span className="material-symbols-outlined text-[#262626] text-5xl">restaurant</span>
-          </div>
-        )}
-
-        {/* Confidence badge */}
-        <div style={{ position: 'absolute', top: 16, left: 16, display: 'flex', gap: 6, alignItems: 'center' }}>
-          <div className={`backdrop-blur-md px-3 py-1 rounded border text-[10px] font-bold uppercase tracking-wider ${badge.cls}`}>
-            {badge.label}
-          </div>
-          {card.relationship_label && (
-            <div style={{
-              backdropFilter: 'blur(12px)',
-              background: 'rgba(255,255,255,0.08)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              color: '#ccc',
-              fontSize: 10,
-              fontWeight: 600,
-              padding: '4px 8px',
-              borderRadius: 4,
-              letterSpacing: '0.02em',
-            }}>
-              {card.relationship_label}
+      {/* Content */}
+      <div className="space-y-3">
+        {/* Confidence badge + feedback */}
+        <div className="flex items-center justify-between">
+          <div className="flex gap-1.5 items-center">
+            <div className={`px-3 py-1 rounded border text-[10px] font-bold uppercase tracking-wider ${badge.cls}`}>
+              {badge.label}
             </div>
+            {card.relationship_label && (
+              <div style={{
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                color: '#ccc',
+                fontSize: 10,
+                fontWeight: 600,
+                padding: '4px 8px',
+                borderRadius: 4,
+                letterSpacing: '0.02em',
+              }}>
+                {card.relationship_label}
+              </div>
+            )}
+          </div>
+          {onOpenFeedback && (
+            <button
+              onClick={() => onOpenFeedback(card.name)}
+              className="w-8 h-8 rounded bg-white/5 flex items-center justify-center text-[#ababab] hover:text-red-400 transition-colors"
+            >
+              <span className="material-symbols-outlined text-base">favorite_border</span>
+            </button>
           )}
         </div>
 
-        {/* Feedback button */}
-        {onOpenFeedback && (
-          <button
-            onClick={() => onOpenFeedback(card.name)}
-            className="absolute top-4 right-4 w-8 h-8 rounded bg-black/60 backdrop-blur-sm flex items-center justify-center text-[#ababab] hover:text-red-400 transition-colors"
-          >
-            <span className="material-symbols-outlined text-base">favorite_border</span>
-          </button>
-        )}
-
-        {/* Name + distance overlay (when photo exists) */}
-        {hasPhoto && (
-          <div className="absolute bottom-5 left-4 right-4">
-            <div className="flex items-end justify-between mb-2">
-              <div style={{ minWidth: 0 }}>
-                <h3 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">{card.name}</h3>
-                {card.description && !card.cuisine && (
-                  <p style={{
-                    color: '#888',
-                    fontSize: 12,
-                    lineHeight: 1.4,
-                    marginTop: 2,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}>
-                    {card.description.split('\n')[0]}
-                  </p>
-                )}
-              </div>
-              {distanceLabel && (
-                <div className="flex items-center gap-1 text-[#C0392B] shrink-0 ml-2">
-                  <span className="material-symbols-outlined text-sm">schedule</span>
-                  <span className="font-['Inter'] text-sm font-bold">{distanceLabel}</span>
-                </div>
-              )}
-            </div>
-            {card.fit_explanation && (
-              <p className="text-[#ababab] text-sm leading-relaxed italic border-l-2 border-[#C0392B] pl-3 line-clamp-2">
-                "{card.fit_explanation}"
-              </p>
-            )}
-            {card.fit_bullets && card.fit_bullets.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {card.fit_bullets.slice(0, 3).map((b, i) => (
-                  <span key={i} className="text-[10px] bg-white/10 text-white px-2 py-0.5 rounded-full backdrop-blur-sm">
-                    {b}
-                  </span>
-                ))}
-              </div>
+        {/* Name + meta */}
+        <div>
+          <div className="flex items-start justify-between">
+            <h3 className="font-['Manrope'] text-2xl font-bold text-white">{card.name}</h3>
+            {distanceLabel && (
+              <span className="text-[#C0392B] text-sm font-bold shrink-0 ml-2">{distanceLabel}</span>
             )}
           </div>
-        )}
-      </div>
-
-      {/* Content below photo */}
-      <div className="mt-4 space-y-3">
-        {/* Name + meta (when no photo) */}
-        {!hasPhoto && (
-          <div>
-            <div className="flex items-start justify-between">
-              <h3 className="font-['Manrope'] text-2xl font-bold text-white">{card.name}</h3>
-              {distanceLabel && (
-                <span className="text-[#C0392B] text-sm font-bold shrink-0 ml-2">{distanceLabel}</span>
-              )}
-            </div>
-            <p className="text-[#ababab] text-sm mt-0.5">
-              {[card.cuisine, card.avg_check && `~${card.avg_check}₽`].filter(Boolean).join(' · ')}
+          <p className="text-[#ababab] text-sm mt-0.5">
+            {[card.cuisine, card.avg_check && `~${card.avg_check}₽`].filter(Boolean).join(' · ')}
+          </p>
+          {card.description && !card.cuisine && (
+            <p style={{
+              color: '#888',
+              fontSize: 12,
+              lineHeight: 1.4,
+              marginTop: 2,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}>
+              {card.description.split('\n')[0]}
             </p>
-            {card.description && !card.cuisine && (
-              <p style={{
-                color: '#888',
-                fontSize: 12,
-                lineHeight: 1.4,
-                marginTop: 2,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}>
-                {card.description.split('\n')[0]}
-              </p>
-            )}
-            {card.fit_explanation && (
-              <p className="text-[#ababab] text-sm mt-2 italic border-l-2 border-[#C0392B] pl-3">
-                "{card.fit_explanation}"
-              </p>
-            )}
-          </div>
-        )}
+          )}
+          {card.fit_explanation && (
+            <p className="text-[#ababab] text-sm mt-2 italic border-l-2 border-[#C0392B] pl-3">
+              "{card.fit_explanation}"
+            </p>
+          )}
+        </div>
 
         {/* Service format pills */}
         {card.service_formats && card.service_formats.length > 0 && (
@@ -341,10 +267,8 @@ function CardComponent({
               {card.phone && (
                 <a
                   href={`tel:${card.phone.replace(/[^\d+]/g, '')}`}
-                  onClick={(e) => {
-                    e.preventDefault()
+                  onClick={() => {
                     trackEvent('phone_clicked', { venue_id: card.venue_id, venue_name: card.name, rank })
-                    window.open(`tel:${card.phone!.replace(/[^\d+]/g, '')}`, '_self')
                   }}
                   className="w-11 h-11 bg-red-900/40 text-red-400 flex items-center justify-center rounded-lg hover:bg-red-900/70 transition-colors"
                 >
