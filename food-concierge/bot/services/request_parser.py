@@ -201,7 +201,7 @@ OCCASION_RULES: list[tuple[str, str]] = [
     (r"день\s+рождени|юбилей|праздник|отмечать|отметить|банкет|корпоратив", "celebration"),
     (r"\bодин\b|\bодна\b|\bсам\b|\bсама\b|в\s+одиночестве", "solo"),
     (r"компани|команда|коллег|на\s+троих|на\s+четверых|для\s+команды", "friends"),
-    (r"на\s+двоих|для\s+двоих|пара|партн[её]р", "pair"),
+    (r"на\s+двоих|для\s+двоих|пара|партн[её]р|с\s+женой|с\s+мужем|с\s+девушкой|с\s+парнем|с\s+возлюбленн\w*|вдвоём|вдвоем", "pair"),
     (r"кофе|кофейня", "coffee"),
     (r"завтрак|brunch|бранч|омлет|сырник|шакшук", "breakfast"),
     (r"обед|ланч|lunch", "lunch"),
@@ -216,6 +216,7 @@ PARTY_SIZE_PATTERNS: list[tuple[str, object]] = [
     (r"на двоих|вдвоём|вдвоем|на 2\b", lambda m: 2),
     (r"на троих|втроём|втроем|на 3\b", lambda m: 3),
     (r"на четверых|на 4\b", lambda m: 4),
+    (r"с\s+женой|с\s+мужем|с\s+девушкой|с\s+парнем|с\s+возлюбленн\w*", lambda m: 2),
     (r"на (\d+)\s*(?:человек|персон|гостей|чел)", lambda m: int(m.group(1))),
     (r"большая компания|много людей", lambda m: 10),
 ]
@@ -272,6 +273,8 @@ DISH_RULES: list[tuple[str, str]] = [
     (r"поке", "poke"),
     (r"салат", "salad"),
     (r"суп|фо|pho|мисо[-\s]?суп", "soup"),
+    (r"смузи|smoothie", "smoothie"),
+    (r"капучино|латте|американо|эспрессо|раф\s+кофе|флэт\s+уайт", "coffee"),
     (r"омлет", "omelet"),
     (r"сырник", "syrniki"),
     (r"гречк", "buckwheat"),
@@ -287,6 +290,10 @@ DISH_RULES: list[tuple[str, str]] = [
     (r"оливье", "olivier"),
     (r"окрошк", "okroshka"),
 ]
+
+# Dish types that form a "full meal" when mentioned together (2+ distinct types = multi-course)
+_MULTI_COURSE_DISHES = {"salad", "soup", "omelet", "buckwheat", "cutlet_mash", "noodle",
+                        "shakshuka", "borscht", "pelmeni", "blini", "kharcho", "okroshka"}
 
 
 FAMILIARITY_RULES: list[tuple[str, str]] = [
@@ -730,6 +737,8 @@ def _is_negated_dish_match(text: str, start: int) -> bool:
 
 
 def _parse_exact_dish(text: str, req: RecommendationRequest) -> int:
+    # Collect all non-negated dish type matches
+    matched_dishes: list[str] = []
     for pattern, dish in DISH_RULES:
         match = re.search(pattern, text)
         if match:
@@ -737,11 +746,23 @@ def _parse_exact_dish(text: str, req: RecommendationRequest) -> int:
                 continue
             if "в этом духе" in text and dish == "bowl":
                 continue
-            if req.exact_dish is None:
-                req.exact_dish = dish
-                return 1
-            break
-    return 0
+            if dish not in matched_dishes:
+                matched_dishes.append(dish)
+
+    if not matched_dishes:
+        return 0
+
+    # 2+ distinct multi-course types → full meal request, not a single dish search
+    multi_course_hits = [d for d in matched_dishes if d in _MULTI_COURSE_DISHES]
+    if len(multi_course_hits) >= 2:
+        if req.intent_consumption is None:
+            req.intent_consumption = "full_meal"
+        return 1  # signal found (raises confidence) but exact_dish stays None
+
+    # Single dish match → set exact_dish as before
+    if req.exact_dish is None:
+        req.exact_dish = matched_dishes[0]
+    return 1
 
 
 def _parse_cuisine(text: str, req: RecommendationRequest) -> int:
@@ -842,7 +863,10 @@ def _detect_request_family(req: RecommendationRequest) -> str | None:
     # T10 before T13: meeting/quiet context wins over group_compromise
     if req.occasion_type == "meeting" or "quiet" in req.goal_tags:
         return "T10"
-    if req.occasion_type == "date" or "atmosphere" in req.goal_tags:
+    if req.occasion_type in ("date", "pair") or "atmosphere" in req.goal_tags:
+        return "T11"
+    # Social meal: any occasion with 2+ people (couple/pair implied by party_size)
+    if (req.party_size or 1) == 2 and req.occasion_type in ("breakfast", "lunch", "dinner", "after_work", None):
         return "T11"
     if req.occasion_type == "family":
         return "T12"
