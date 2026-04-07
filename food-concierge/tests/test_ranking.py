@@ -422,3 +422,32 @@ def test_get_cuisine_key_json_array():
 def test_get_cuisine_key_empty():
     venue = {}
     assert _get_cuisine_key(venue) == "unknown"
+
+
+# ---------------------------------------------------------------------------
+# dish_matcher: alias hyphen exclusion
+# ---------------------------------------------------------------------------
+
+def test_score_dish_hyphen_suffix_not_matched():
+    """'шаурма по-бургерски' must NOT score as exact burger match."""
+    from bot.services.dish_matcher import score_dish_for_request
+    dish = {"name": "Шаурма по-бургерски карпаччо", "price": 280}
+    # With exact_dish=burger and NO keyword hit in name/text the score must be < 0
+    score = score_dish_for_request(dish, [], exact_dish="burger")
+    assert score < 0, f"Expected negative score, got {score}"
+
+
+def test_score_dish_real_burger_matched():
+    """'Двойной бургер' must score high as exact burger match."""
+    from bot.services.dish_matcher import score_dish_for_request
+    dish = {"name": "Двойной бургер", "price": 350}
+    score = score_dish_for_request(dish, [], exact_dish="burger")
+    assert score >= 5.0, f"Expected score >= 5.0, got {score}"
+
+
+def test_score_dish_compound_burger_matched():
+    """'Чикенбургер' (compound, no hyphen) must still match burger alias."""
+    from bot.services.dish_matcher import score_dish_for_request
+    dish = {"name": "Острый Чикенбургер", "price": 215}
+    score = score_dish_for_request(dish, [], exact_dish="burger")
+    assert score >= 5.0, f"Expected score >= 5.0, got {score}"

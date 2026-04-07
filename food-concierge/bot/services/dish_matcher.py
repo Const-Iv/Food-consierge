@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re as _re
+
 from bot.services.dietary import dish_conflicts_with_restriction
 
 
@@ -28,6 +30,11 @@ EXACT_DISH_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 
+def _alias_in_text(alias: str, text: str) -> bool:
+    """Check if alias appears in text, but NOT as a hyphenated suffix (e.g. 'по-бургерски')."""
+    return bool(_re.search(r'(?<!-)' + _re.escape(alias), text))
+
+
 def _lower_text(dish: dict) -> str:
     tags = dish.get("tags") or []
     return " ".join(
@@ -54,6 +61,7 @@ def score_dish_for_request(
     goal_tags: list[str] | None = None,
     soft_exclusions: list[str] | None = None,
     exact_dish: str | None = None,
+    modifier_tags: list[str] | None = None,
 ) -> float:
     text = _lower_text(dish)
     name = str(dish.get("name") or "").lower()
@@ -71,9 +79,9 @@ def score_dish_for_request(
 
     if exact_dish:
         aliases = _exact_aliases(exact_dish)
-        if any(alias in name for alias in aliases):
+        if any(_alias_in_text(alias, name) for alias in aliases):
             score += 5.0
-        elif any(alias in text for alias in aliases):
+        elif any(_alias_in_text(alias, text) for alias in aliases):
             score += 2.0
         else:
             score -= 2.0
@@ -103,6 +111,13 @@ def score_dish_for_request(
     if "safe" in goal_tags and dish.get("allergens"):
         score += 0.5
 
+    if modifier_tags and score > 0:
+        from bot.services.dish_tagger import tag_dish
+        dish_tags = tag_dish(dish)
+        matched_mod = sum(1 for t in modifier_tags if t in dish_tags)
+        if matched_mod:
+            score += 2.0 * matched_mod
+
     for soft_exclusion in soft_exclusions or []:
         if dish_conflicts_with_restriction(dish, soft_exclusion):
             score -= 2.5
@@ -117,4 +132,4 @@ def is_exact_match(dish: dict, exact_dish: str | None) -> bool:
     if not exact_dish:
         return False
     text = _lower_text(dish)
-    return any(alias in text for alias in _exact_aliases(exact_dish))
+    return any(_alias_in_text(alias, text) for alias in _exact_aliases(exact_dish))
