@@ -318,7 +318,7 @@ async def get_venue_events_today_batch(venue_ids: list[int]) -> dict[int, list[s
     ph = ",".join(["?"] * len(venue_ids))
     rows = await _query(
         f"""SELECT venue_id, type, title, event_time, price FROM venue_events
-            WHERE venue_id IN ({ph}) AND is_active=1 AND (
+            WHERE venue_id IN ({ph}) AND is_active=1 AND category != 'lunch' AND (
                 (is_recurring=1 AND day_of_week=?) OR
                 (is_recurring=0 AND event_date=?)
             ) ORDER BY venue_id, type""",

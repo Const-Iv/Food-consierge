@@ -309,7 +309,7 @@ def process_channel(conn, username: str, channel_name: str, venue_index: list[tu
             continue
 
         event_type = classify_post(text)
-        if not event_type:
+        if not event_type or event_type == 'lunch':
             continue
 
         matched_ids = match_venue(text, venue_index)
