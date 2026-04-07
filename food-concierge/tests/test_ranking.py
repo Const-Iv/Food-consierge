@@ -67,9 +67,8 @@ def test_distance_over_max():
     assert distance_score(10.0) == 0.0
 
 def test_distance_half_is_in_drive_zone():
-    # 2.5 km — в автозоне, скор должен быть между 0.25 и 0.43
-    score = distance_score(2.5)
-    assert 0.25 <= score <= 0.43
+    # 2.5 km — drive zone: 0.6 - ((2.5-1.5)/3.5)*0.6 = 0.4286
+    assert distance_score(2.5) == pytest.approx(0.4286, abs=1e-3)
 
 
 # ---------------------------------------------------------------------------
