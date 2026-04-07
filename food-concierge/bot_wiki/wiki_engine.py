@@ -13,7 +13,7 @@ from typing import Optional
 
 import requests
 
-from bot_wiki.config import MAX_RADIUS_KM, MAX_CANDIDATES, RECENT_VISIT_DAYS, CLAUDE_PROXY_API_KEY
+from bot_wiki.config import MAX_RADIUS_KM, MAX_CANDIDATES, MAX_CLAUDE_CANDIDATES, CLAUDE_TIMEOUT, RECENT_VISIT_DAYS, CLAUDE_PROXY_API_KEY
 from bot_wiki.prompt_builder import build_prompt, format_cards
 
 # ---------------------------------------------------------------------------
@@ -64,10 +64,20 @@ def parse_request(text: str) -> dict:
     elif "с собой" in lower or "навынос" in lower:
         service_format = "takeaway"
 
+    # --- context type (used for venue_type soft-exclusion) ---
+    context_type: Optional[str] = None
+    if any(w in lower for w in ("романтик", "свидани", "при свечах", "на двоих", "интимн")):
+        context_type = "romantic"
+    elif any(w in lower for w in ("день рожден", "корпоратив", "банкет", "компани", "на человек", "на гостей")):
+        context_type = "event"
+    elif any(w in lower for w in ("бизнес", "деловой", "встреч", "переговор")):
+        context_type = "business"
+
     return {
         "budget_max": budget_max,
         "hard_blocks": hard_blocks,
         "service_format": service_format,
+        "context_type": context_type,
     }
 
 
@@ -148,6 +158,13 @@ def hard_filter(db_path: str, lat: float, lon: float, parsed: dict) -> list[dict
         if service_format == "delivery":
             tags_json = venue.get("tags_json") or ""
             if '"delivery": true' not in tags_json and '"delivery":true' not in tags_json:
+                continue
+
+        # Context-based venue_type soft exclusion
+        context_type = parsed.get("context_type")
+        venue_type = venue.get("venue_type", "")
+        if context_type in ("romantic", "event", "business"):
+            if venue_type in ("fastfood", "canteen", "delivery", "darkstore", "bakery"):
                 continue
 
         # No-meat filter
@@ -235,7 +252,7 @@ def claude_rank(claude_proxy_url: str, prompt_text: str) -> list[dict]:
             chat_url,
             json=body,
             headers={"X-Claude-Key": CLAUDE_PROXY_API_KEY},
-            timeout=30,
+            timeout=CLAUDE_TIMEOUT,
         )
         response.raise_for_status()
         raw_text: str = response.json().get("content", "")
@@ -288,6 +305,56 @@ def get_user_context(
 
 
 # ---------------------------------------------------------------------------
+# Two-stage semantic search ("ёлочка") — Stage 1 is deterministic keyword boost
+# ---------------------------------------------------------------------------
+
+def _extract_query_keywords(query_text: str) -> list[str]:
+    """Extract meaningful search keywords from query (2+ chars, skip stop-words)."""
+    stop_words = {
+        "до", "от", "на", "по", "за", "в", "с", "и", "или", "не", "без",
+        "хочу", "найди", "покажи", "рядом", "рублей", "руб", "р",
+        "что", "где", "как", "дай", "хочется", "ищу",
+    }
+    words = re.findall(r'[а-яёa-z]+', query_text.lower())
+    return [w for w in words if len(w) >= 2 and w not in stop_words]
+
+
+def keyword_preselect(query_text: str, candidates: list[dict], top_n: int = 8) -> list[dict]:
+    """Stage 1: score candidates by keyword relevance, return top_n.
+
+    Scoring (deterministic, no LLM call):
+      +3 per keyword found in dishes_json
+      +2 per keyword found in cuisine
+      +1 per keyword found in venue name
+    Ties broken by distance_km ascending.
+    """
+    keywords = _extract_query_keywords(query_text)
+    if not keywords:
+        return candidates[:top_n]
+
+    scored: list[tuple[int, float, dict]] = []
+    for v in candidates:
+        score = 0
+        name_lower = (v.get("name") or "").lower()
+        cuisine_lower = (v.get("cuisine") or "").lower()
+        dishes_lower = (v.get("dishes_json") or "").lower()
+
+        for kw in keywords:
+            if kw in dishes_lower:
+                score += 3
+            if kw in cuisine_lower:
+                score += 2
+            if kw in name_lower:
+                score += 1
+
+        scored.append((score, v["distance_km"], v))
+
+    # Sort: highest score first, then closest distance
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [v for _, _, v in scored[:top_n]]
+
+
+# ---------------------------------------------------------------------------
 # search  (main orchestrator)
 # ---------------------------------------------------------------------------
 
@@ -313,10 +380,7 @@ def search(
     if not candidates:
         return [], []
 
-    # Step 3: load wiki
-    wiki_map = load_wiki(db_path, [v["id"] for v in candidates])
-
-    # Step 4: user context
+    # Step 3: user context
     recent_venue_ids: list[int] = []
     saved_venue_ids: list[int] = []
     if user_id is not None:
@@ -324,7 +388,14 @@ def search(
             db_path, user_id, RECENT_VISIT_DAYS
         )
 
-    # Step 5: build venue blocks for prompt
+    # Step 4: Stage 1 — deterministic keyword pre-ranking (no LLM call)
+    # Scores candidates by keyword hits in dishes_json / cuisine / name
+    # dishes_json is already loaded from hard_filter (full venue row)
+    claude_candidates = keyword_preselect(query_text, candidates, top_n=MAX_CLAUDE_CANDIDATES)
+
+    # Step 5: Stage 2 — load wiki only for top keyword-ranked venues
+    wiki_full = load_wiki(db_path, [v["id"] for v in claude_candidates])
+
     venue_blocks = [
         {
             "venue_id": v["id"],
@@ -335,12 +406,12 @@ def search(
                 float(v["rating_yandex"] or 0),
             ) or None,
             "distance_km": v["distance_km"],
-            "prompt_text": wiki_map.get(v["id"], ""),
+            "prompt_text": wiki_full.get(v["id"], ""),
         }
-        for v in candidates
+        for v in claude_candidates
     ]
 
-    # Step 6: build prompt and call Claude
+    # Step 6: Stage 2 — rank with full wiki context
     prompt = build_prompt(
         query_text,
         parsed["budget_max"],
