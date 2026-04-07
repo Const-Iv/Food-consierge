@@ -219,17 +219,19 @@ def clean_bad_prices(conn: sqlite3.Connection, dry_run: bool) -> int:
 def parse_lunch_from_tg(conn: sqlite3.Connection, dry_run: bool) -> int:
     """Parse TG channels for lunch prices and update DB."""
     rows = conn.execute(
-        """SELECT v.id, v.name, v.tags_json, vc.channel_username
+        """SELECT v.id, v.name, v.tags_json, vc.channel_url
            FROM venues v
            JOIN venue_channels vc ON vc.venue_id = v.id
            WHERE v.is_active=1 AND v.tags_json LIKE '%has_lunch%'
-             AND vc.platform='telegram' AND vc.is_active=1
-             AND vc.channel_username IS NOT NULL"""
+             AND vc.channel_type='telegram' AND vc.is_active=1
+             AND vc.channel_url IS NOT NULL"""
     ).fetchall()
 
     updated = 0
     for row in rows:
-        vid, name, tags_raw, tg_username = row
+        vid, name, tags_raw, channel_url = row
+        # Extract username from URL: https://t.me/username or @username
+        tg_username = re.sub(r'^https?://t\.me/', '', channel_url).strip('/@')
         try:
             tags = json.loads(tags_raw) if tags_raw else {}
         except Exception:
