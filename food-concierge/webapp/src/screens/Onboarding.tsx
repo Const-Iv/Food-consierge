@@ -59,10 +59,6 @@ function StepIndicator({ step, flow }: { step: Step; flow: 'quick' | 'full' }) {
   )
 }
 
-function getTgLocationManager(): any {
-  try { return (window as any).Telegram?.WebApp?.LocationManager } catch { return null }
-}
-
 export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   // skipPhone=true means user already authorized → skip welcome, go straight to profile setup
   const [step, setStep] = useState<Step>(skipPhone ? 'consents' : 'welcome')
@@ -72,9 +68,6 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   const [manualPhone, setManualPhone] = useState('')
   const [showManual, setShowManual] = useState(false)
 
-  // Geo state
-  const [geoState, setGeoState] = useState<'idle' | 'loading' | 'granted' | 'error'>('idle')
-  const [geoError, setGeoError] = useState('')
   // Time state
   const [timeChoice, setTimeChoice] = useState<string | null>(null)
 
@@ -159,44 +152,6 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     } else {
       setStep('phone')
     }
-  }
-
-  const requestGeo = () => {
-    setGeoState('loading')
-    setGeoError('')
-
-    const lm = getTgLocationManager()
-    if (lm) {
-      const tryGet = () => {
-        lm.getLocation((loc: any) => {
-          if (loc) {
-            try { localStorage.setItem('fc_geo_coords', JSON.stringify({ lat: loc.latitude, lon: loc.longitude })) } catch {}
-            setGeoState('granted')
-          } else {
-            setGeoState('error')
-            setGeoError('Геолокация недоступна')
-          }
-        })
-      }
-      if (lm.isInited) tryGet()
-      else lm.init(() => tryGet())
-    } else if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          try { localStorage.setItem('fc_geo_coords', JSON.stringify({ lat: pos.coords.latitude, lon: pos.coords.longitude })) } catch {}
-          setGeoState('granted')
-        },
-        () => { setGeoState('error'); setGeoError('Геолокация недоступна — укажите адрес на экране поиска') },
-        { timeout: 10000 },
-      )
-    } else {
-      setGeoState('error')
-      setGeoError('Геолокация не поддерживается')
-    }
-  }
-
-  const handleGeoNext = () => {
-    setStep('time')
   }
 
   const handleTimeNext = () => {
