@@ -3,6 +3,7 @@ Recommendation pipeline for the web API.
 Reuses the same services as the Telegram bot handler.
 """
 
+import asyncio
 import json
 import logging
 import math
@@ -366,9 +367,12 @@ async def run_recommendation(
             }
             for c in cards
         ]
-        enrichment = await get_recommendation(
-            system_prompt=build_structured_system_prompt(),
-            user_context=build_structured_user_context(cards_for_claude, engine_user, query),
+        enrichment = await asyncio.wait_for(
+            get_recommendation(
+                system_prompt=build_structured_system_prompt(),
+                user_context=build_structured_user_context(cards_for_claude, engine_user, query),
+            ),
+            timeout=20.0,
         )
         insights = json.loads(enrichment)
         if isinstance(insights, list):
