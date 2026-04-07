@@ -237,14 +237,36 @@ export interface VenueEvent {
   venue_name_raw: string | null
 }
 
-export async function getEvents(type?: string, limit = 50): Promise<VenueEvent[]> {
+export async function getEvents(type?: string, limit = 50, categories?: string): Promise<VenueEvent[]> {
   const params = new URLSearchParams()
   if (type) params.set('type', type)
+  if (categories) params.set('categories', categories)
   params.set('limit', String(limit))
   const res = await fetch(`${BASE}/events?${params}`, { headers: authHeaders() })
   if (!res.ok) return []
   const data = await res.json()
   return Array.isArray(data) ? data : data.events || []
+}
+
+export interface LunchVenue {
+  id: number
+  name: string
+  cuisine: string | null
+  address: string | null
+  lat: number | null
+  lon: number | null
+  rating: number | null
+  photo_url: string | null
+  lunch_price: number | null
+  lunch_time_from: string
+  lunch_time_to: string
+  lunch_description: string
+}
+
+export async function getLunchVenues(): Promise<LunchVenue[]> {
+  const res = await fetch(`${BASE}/lunches`, { headers: authHeaders() })
+  if (!res.ok) return []
+  return res.json()
 }
 
 export async function getEventsToday(): Promise<VenueEvent[]> {

@@ -369,8 +369,10 @@ def main():
             price = extract_price(text)
             event_date = extract_date(text, post.get('date'))
             is_recurring = 0
+            # Don't mark as recurring if the post starts with "сегодня" — it's time-specific
+            first_line = text.strip().split('\n')[0].lower()
             dow = extract_recurring_dow(text)
-            if dow is not None:
+            if dow is not None and not first_line.startswith('сегодня'):
                 is_recurring = 1
 
             # Skip past non-recurring events

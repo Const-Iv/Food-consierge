@@ -32,6 +32,7 @@ from api.schemas import (
 from api.recommend import run_recommendation
 from api.admin import router as admin_router
 from api.events_api import router as events_router
+from api.lunches_api import router as lunches_router
 from api.weather import router as weather_router
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ app.add_middleware(
 
 app.include_router(admin_router)
 app.include_router(events_router)
+app.include_router(lunches_router)
 app.include_router(weather_router)
 
 

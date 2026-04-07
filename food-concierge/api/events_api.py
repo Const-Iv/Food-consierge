@@ -46,6 +46,7 @@ async def list_events(
     type: str = None,
     venue_id: int = None,
     category: str = None,
+    categories: str = None,
     day_of_week: int = None,
     date: str = None,
     include_past: bool = False,
@@ -68,6 +69,12 @@ async def list_events(
     if category:
         conditions.append("e.category=?")
         params.append(category)
+    if categories:
+        cat_list = [c.strip() for c in categories.split(",") if c.strip()]
+        if cat_list:
+            ph = ",".join(["?"] * len(cat_list))
+            conditions.append(f"e.category IN ({ph})")
+            params.extend(cat_list)
     if day_of_week is not None:
         conditions.append("e.day_of_week=?")
         params.append(day_of_week)

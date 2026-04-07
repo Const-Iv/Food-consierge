@@ -9,6 +9,7 @@ import History from './screens/History'
 import Onboarding from './screens/Onboarding'
 import Events from './screens/Events'
 import Venues from './screens/Venues'
+import Lunches from './screens/Lunches'
 import SurveyModal from './components/SurveyModal'
 import { getProfile, NotFoundError, recommend } from './api/client'
 
@@ -26,7 +27,7 @@ function shouldShowSurvey(intent: SurveyIntent): boolean {
   return elapsedHours >= 4
 }
 
-type Tab = 'search' | 'venues' | 'events' | 'history' | 'profile'
+type Tab = 'search' | 'venues' | 'events' | 'lunches' | 'history' | 'profile'
 type Screen = 'home' | 'clarifier' | 'loading' | 'results' | 'venue-detail' | 'feedback'
 
 export default function App() {
@@ -194,6 +195,17 @@ export default function App() {
         />
       )
     }
+    if (tab === 'lunches') {
+      return (
+        <Lunches
+          onOpenVenue={(venueId) => {
+            setSelectedVenue({ id: venueId })
+            setVenueBackAction(() => () => setTab('lunches'))
+            setScreen('venue-detail')
+          }}
+        />
+      )
+    }
     if (tab === 'history') {
       return (
         <History
@@ -272,6 +284,12 @@ export default function App() {
             label="Афиша"
             active={tab === 'events'}
             onClick={() => switchTab('events')}
+          />
+          <NavButton
+            icon="lunch_dining"
+            label="Ланчи"
+            active={tab === 'lunches'}
+            onClick={() => switchTab('lunches')}
           />
           <NavButton
             icon="history"

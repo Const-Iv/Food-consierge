@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { getEvents, getEventsToday, getEventsWeek, getEventsByInterest, getInterests, getCityEvents, type VenueEvent, type InterestMeta } from '../api/client'
 
 const TYPE_TABS = [
-  { key: 'all', label: 'Все', icon: 'calendar_month' },
-  { key: 'event', label: 'События', icon: 'celebration' },
-  { key: 'regular', label: 'Постоянные', icon: 'event_repeat' },
-  { key: 'promo', label: 'Акции', icon: 'local_offer' },
-  { key: 'discount', label: 'Скидки', icon: 'percent' },
+  { key: 'all', label: 'Все', icon: 'calendar_month', categories: undefined },
+  { key: 'event', label: 'Мероприятия', icon: 'celebration', categories: undefined },
+  { key: 'dance', label: 'Потанцевать', icon: 'nightlife', categories: 'karaoke,dj,party,live_music' },
+  { key: 'promo', label: 'Акции', icon: 'local_offer', categories: undefined },
 ] as const
 
 const CAT_ICONS: Record<string, string> = {
@@ -115,9 +114,12 @@ export default function Events({ onOpenVenue }: Props) {
   useEffect(() => {
     setLoading(true)
     if (view === 'feed') {
+      const tab = TYPE_TABS.find(t => t.key === activeType)
       const promise = activeInterest
         ? getEventsByInterest(activeInterest)
-        : getEvents(activeType === 'all' ? undefined : activeType, 50)
+        : tab?.categories
+          ? getEvents(undefined, 50, tab.categories)
+          : getEvents(activeType === 'all' || activeType === 'dance' ? undefined : activeType, 50)
       promise.then(data => { setEvents(sortEvents(data)); setLoading(false) }).catch(() => setLoading(false))
     } else if (view === 'today') {
       getEventsToday().then(data => { setTodayData(data); setLoading(false) }).catch(() => setLoading(false))
