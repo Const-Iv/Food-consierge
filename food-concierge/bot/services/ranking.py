@@ -678,6 +678,56 @@ def exploration_score(
     return _clamp(round(score, 4))
 
 
+def _get_cuisine_key(venue: dict) -> str:
+    """Extract a normalized cuisine string for diversity grouping."""
+    raw = venue.get("cuisine") or ""
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list) and parsed:
+            return str(parsed[0]).lower()
+    except Exception:
+        pass
+    return raw.lower() or "unknown"
+
+
+def diversify_results(
+    results: list[ScoredVenue],
+    top_n: int = 6,
+    max_same_cuisine: int = 3,
+) -> list[ScoredVenue]:
+    """Ensure top_n results don't have more than max_same_cuisine from one cuisine.
+
+    Rejected venues (allergen_risk etc.) are always kept at the end untouched.
+    Non-rejected venues beyond the top_n cap are returned in original score order.
+    """
+    accepted = [sv for sv in results if sv.rejection_reason is None]
+    rejected = [sv for sv in results if sv.rejection_reason is not None]
+
+    final: list[ScoredVenue] = []
+    cuisine_count: dict[str, int] = {}
+    deferred: list[ScoredVenue] = []
+
+    for sv in accepted:
+        key = _get_cuisine_key(sv.venue)
+        count = cuisine_count.get(key, 0)
+        if len(final) < top_n and count >= max_same_cuisine:
+            deferred.append(sv)
+        else:
+            final.append(sv)
+            cuisine_count[key] = count + 1
+
+    # Fill remaining top_n slots from deferred in score order
+    remaining_slots = top_n - len(final)
+    if remaining_slots > 0 and deferred:
+        to_add = deferred[:remaining_slots]
+        final.extend(to_add)
+        deferred = deferred[remaining_slots:]
+
+    # All remaining accepted venues (past top_n) in original score order
+    tail = [sv for sv in accepted if sv not in final]
+    return final + tail + rejected
+
+
 # ---------------------------------------------------------------------------
 # Main ranking function
 # ---------------------------------------------------------------------------
@@ -901,4 +951,4 @@ def rank_venues(
         reverse=True,
     )
 
-    return results
+    return diversify_results(results, top_n=6, max_same_cuisine=3)
