@@ -55,6 +55,18 @@ cd /root/food-concierge && python3 scripts/check_new_venues.py >> $LOG 2>&1
 echo "--- Deactivation candidates ---" >> $LOG
 python3 scripts/auto_deactivate.py >> $LOG 2>&1
 
+# 11. Match Chibbis menus and cover photos (no AI needed)
+echo "--- Chibbis menu sync ---" >> $LOG
+python3 scripts/match_chibbis_venues.py --fetch-menus >> $LOG 2>&1
+
+# 12. Classify any new dishes
+echo "--- Dish classification ---" >> $LOG
+python3 scripts/classify_dishes.py >> $LOG 2>&1
+
+# 13. Refresh VK cover photos
+echo "--- VK cover photos ---" >> $LOG
+python3 scripts/fetch_cover_photos.py >> $LOG 2>&1
+
 echo "=== Weekly update finished: $(date) ===" >> $LOG
 
 # Keep only last 10 logs
