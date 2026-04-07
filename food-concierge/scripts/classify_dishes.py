@@ -378,70 +378,70 @@ def process_db(db_path: str, dry_run: bool) -> None:
             venue_changed = False
 
             for dish in dishes:
-            if not isinstance(dish, dict):
-                enriched_dishes.append(dish)
-                continue
+                if not isinstance(dish, dict):
+                    enriched_dishes.append(dish)
+                    continue
 
-            stats["dishes_total"] += 1
+                stats["dishes_total"] += 1
 
-            # Re-classify if any new fields are missing OR if existing
-            # classification looks suspicious (non-alcoholic marked as alcoholic).
-            needs_new_fields = (
-                "hidden_derivatives" not in dish
-                or "cooking_profile" not in dish
-                or "confidence_score" not in dish
-            )
-            # Detect stale mis-classifications:
-            # 1. is_alcoholic=True but name/category has a non-alcoholic marker
-            #    (e.g. "безалкогольные" contains substring "алкоголь").
-            # 2. entity_type=food but category now matches a drink keyword
-            #    (e.g. "Бокальные вина" → бокальн now in _DRINK_KEYWORDS).
-            cat_name_lower = (
-                (dish.get("category") or "") + " " + (dish.get("name") or "")
-            ).lower()
-            cat_lower = (dish.get("category") or "").lower()
-            stale_nonalc = (
-                dish.get("is_alcoholic")
-                and any(m in cat_name_lower for m in _NONALCOHOLIC_MARKERS)
-            )
-            name_lower = (dish.get("name") or "").lower()
-            stale_entity = (
-                dish.get("entity_type") == "food"
-                and (
-                    _contains_any(cat_lower, _DRINK_KEYWORDS)
-                    # Seasonal category + strong drink name (e.g. "Коктейль Capone")
-                    or (
-                        not _contains_any(cat_lower, _FOOD_CAT_STRONG)
-                        and _contains_any(name_lower, _DRINK_NAME_STRONG)
+                # Re-classify if any new fields are missing OR if existing
+                # classification looks suspicious (non-alcoholic marked as alcoholic).
+                needs_new_fields = (
+                    "hidden_derivatives" not in dish
+                    or "cooking_profile" not in dish
+                    or "confidence_score" not in dish
+                )
+                # Detect stale mis-classifications:
+                # 1. is_alcoholic=True but name/category has a non-alcoholic marker
+                #    (e.g. "безалкогольные" contains substring "алкоголь").
+                # 2. entity_type=food but category now matches a drink keyword
+                #    (e.g. "Бокальные вина" → бокальн now in _DRINK_KEYWORDS).
+                cat_name_lower = (
+                    (dish.get("category") or "") + " " + (dish.get("name") or "")
+                ).lower()
+                cat_lower = (dish.get("category") or "").lower()
+                stale_nonalc = (
+                    dish.get("is_alcoholic")
+                    and any(m in cat_name_lower for m in _NONALCOHOLIC_MARKERS)
+                )
+                name_lower = (dish.get("name") or "").lower()
+                stale_entity = (
+                    dish.get("entity_type") == "food"
+                    and (
+                        _contains_any(cat_lower, _DRINK_KEYWORDS)
+                        # Seasonal category + strong drink name (e.g. "Коктейль Capone")
+                        or (
+                            not _contains_any(cat_lower, _FOOD_CAT_STRONG)
+                            and _contains_any(name_lower, _DRINK_NAME_STRONG)
+                        )
                     )
                 )
-            )
-            if dish.get("_classified") and not needs_new_fields and not stale_nonalc and not stale_entity:
-                stats["dishes_skipped"] += 1
-                enriched_dishes.append(dish)
-                continue
+                if dish.get("_classified") and not needs_new_fields and not stale_nonalc and not stale_entity:
+                    stats["dishes_skipped"] += 1
+                    enriched_dishes.append(dish)
+                    continue
 
-            classified = classify_dish(dish)
-            enriched_dishes.append(classified)
-            venue_changed = True
-            stats["dishes_classified"] += 1
+                classified = classify_dish(dish)
+                enriched_dishes.append(classified)
+                venue_changed = True
+                stats["dishes_classified"] += 1
 
-            et = classified["entity_type"]
-            cr = classified["course_role"]
-            stats["by_entity_type"][et] = stats["by_entity_type"].get(et, 0) + 1
-            stats["by_course_role"][cr] = stats["by_course_role"].get(cr, 0) + 1
+                et = classified["entity_type"]
+                cr = classified["course_role"]
+                stats["by_entity_type"][et] = stats["by_entity_type"].get(et, 0) + 1
+                stats["by_course_role"][cr] = stats["by_course_role"].get(cr, 0) + 1
 
-            hd = classified.get("hidden_derivatives", [])
-            if hd:
-                stats["has_hidden_derivatives"] += 1
-            if "broth_base_uncertain" in hd:
-                stats["broth_base_uncertain"] += 1
+                hd = classified.get("hidden_derivatives", [])
+                if hd:
+                    stats["has_hidden_derivatives"] += 1
+                if "broth_base_uncertain" in hd:
+                    stats["broth_base_uncertain"] += 1
 
-            cs = classified.get("confidence_score", 0.0)
-            if cs >= 0.7:
-                stats["confidence_high"] += 1
-            elif cs < 0.5:
-                stats["confidence_low"] += 1
+                cs = classified.get("confidence_score", 0.0)
+                if cs >= 0.7:
+                    stats["confidence_high"] += 1
+                elif cs < 0.5:
+                    stats["confidence_low"] += 1
 
             if venue_changed:
                 venues_updated_ids.add(venue_id)
