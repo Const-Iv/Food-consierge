@@ -716,16 +716,22 @@ def diversify_results(
             final.append(sv)
             cuisine_count[key] = count + 1
 
-    # Fill remaining top_n slots from deferred in score order
-    remaining_slots = top_n - len(final)
-    if remaining_slots > 0 and deferred:
-        to_add = deferred[:remaining_slots]
-        final.extend(to_add)
-        deferred = deferred[remaining_slots:]
+    # Fill remaining top_n slots from deferred, still respecting max_same_cuisine
+    remaining_deferred: list[ScoredVenue] = []
+    for sv in deferred:
+        if len(final) >= top_n:
+            remaining_deferred.append(sv)
+            continue
+        key = _get_cuisine_key(sv.venue)
+        if cuisine_count.get(key, 0) < max_same_cuisine:
+            final.append(sv)
+            cuisine_count[key] = cuisine_count.get(key, 0) + 1
+        else:
+            remaining_deferred.append(sv)
 
     # All remaining accepted venues (past top_n) in original score order
-    tail = [sv for sv in accepted if sv not in final]
-    return final + tail + rejected
+    tail = [sv for sv in accepted if sv not in final and sv not in remaining_deferred]
+    return final + remaining_deferred + tail + rejected
 
 
 # ---------------------------------------------------------------------------
