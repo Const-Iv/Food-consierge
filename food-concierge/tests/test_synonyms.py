@@ -17,7 +17,8 @@ def test_get_synonyms_sushi():
     assert "ролл" in syns
     assert "роллы" in syns
 
-def test_keyword_covered_exact():
+def test_keyword_covered_substring_in_name():
+    # "болоньез" is a substring of "Болоньезе" in the dish name
     dish = {"name": "Болоньезе с фаршем", "description": "", "category": "Паста"}
     assert keyword_covered_by_dish("болоньез", dish) is True
 
