@@ -26,6 +26,9 @@ except ImportError:
     requests = None
 
 DB_PATH = os.environ.get("DB_PATH", "/root/food-concierge/data/food_concierge.db")
+VK_TOKEN = os.environ.get("VK_ACCESS_TOKEN", "")
+VK_API_BASE = "https://api.vk.com/method"
+VK_VERSION = "5.131"
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -87,6 +90,36 @@ def _parse_tg_html(html_text: str) -> list[dict]:
 
 
 DESCRIPTION_MAX_LEN = 120
+
+
+def fetch_vk_posts(vk_domain: str) -> list[dict]:
+    """Fetch recent wall posts from VK group by domain/short name."""
+    if not requests or not VK_TOKEN:
+        return []
+    try:
+        r = requests.get(
+            f"{VK_API_BASE}/wall.get",
+            params={
+                "domain": vk_domain,
+                "count": 50,
+                "filter": "owner",
+                "access_token": VK_TOKEN,
+                "v": VK_VERSION,
+            },
+            headers=HEADERS,
+            timeout=15,
+        )
+        data = r.json()
+        items = data.get("response", {}).get("items", [])
+        posts = []
+        for item in items:
+            text = item.get("text", "")
+            if text:
+                posts.append({"text": text})
+        return posts
+    except Exception as e:
+        print(f"  VK fetch error for {vk_domain}: {e}")
+        return []
 
 
 def extract_price_from_text(text: str) -> int | None:
@@ -216,82 +249,87 @@ def clean_bad_prices(conn: sqlite3.Connection, dry_run: bool) -> int:
     return cleaned
 
 
-def parse_lunch_from_tg(conn: sqlite3.Connection, dry_run: bool) -> int:
-    """Parse TG channels for lunch prices and update DB."""
+def _scan_posts_for_lunch(posts: list[dict]) -> tuple:
+    from collections import Counter
+    price_candidates = []
+    best_time_from = best_time_to = best_description = None
+    for post in posts[:80]:
+        text = post.get('text', '')
+        if not text:
+            continue
+        price = extract_price_from_text(text)
+        if price:
+            price_candidates.append(price)
+            if best_time_from is None:
+                tf, tt = extract_time_from_text(text)
+                if tf:
+                    best_time_from, best_time_to = tf, tt
+            if best_description is None:
+                best_description = extract_description_from_text(text)
+    best_price = Counter(price_candidates).most_common(1)[0][0] if price_candidates else None
+    return best_price, best_time_from, best_time_to, best_description
+
+
+def parse_lunch_from_socials(conn: sqlite3.Connection, dry_run: bool) -> int:
+    """Parse TG + VK channels for lunch prices and update DB."""
     rows = conn.execute(
-        """SELECT id, name, tags_json, telegram
-           FROM venues
-           WHERE is_active=1 AND tags_json LIKE '%has_lunch%'
-             AND telegram IS NOT NULL AND telegram != ''"""
+        "SELECT id, name, tags_json, telegram, vk FROM venues WHERE is_active=1 AND tags_json LIKE '%has_lunch%'"
     ).fetchall()
 
     updated = 0
     for row in rows:
-        vid, name, tags_raw, telegram_url = row
-        # Extract username from URL: https://t.me/username or t.me/username or @username
-        tg_username = re.sub(r'^https?://t\.me/', '', telegram_url).strip('/@').split('/')[0].split('?')[0]
+        vid, name, tags_raw, telegram_url, vk_url = row
+        if not telegram_url and not vk_url:
+            continue
         try:
             tags = json.loads(tags_raw) if tags_raw else {}
         except Exception:
             tags = {}
-
         bl = tags.get('business_lunch', {})
         if not isinstance(bl, dict):
             bl = {'has_lunch': True}
 
-        print(f"  Parsing TG @{tg_username} for {name}...")
-        posts = fetch_tg_posts(tg_username)
-        time.sleep(1)
+        all_posts = []
+        if telegram_url:
+            tg_u = re.sub(r'^https?://t\.me/', '', telegram_url).strip('/@').split('/')[0].split('?')[0]
+            tg_posts = fetch_tg_posts(tg_u)
+            print(f"  TG @{tg_u}: {len(tg_posts)} posts")
+            all_posts.extend(tg_posts)
+            time.sleep(0.5)
+        if vk_url:
+            vk_domain = re.sub(r'^https?://vk\.com/', '', vk_url).strip('/')
+            vk_posts = fetch_vk_posts(vk_domain)
+            print(f"  VK {vk_domain}: {len(vk_posts)} posts")
+            all_posts.extend(vk_posts)
+            time.sleep(0.3)
 
-        best_price = None
-        best_time_from = None
-        best_time_to = None
-        best_description = None
+        if not all_posts:
+            continue
 
-        # Scan all posts, collect candidates, take the most common price
-        price_candidates = []
-        for post in posts[:80]:
-            text = post.get('text', '')
-            if not text:
-                continue
-            price = extract_price_from_text(text)
-            if price:
-                price_candidates.append(price)
-                if best_time_from is None:
-                    tf, tt = extract_time_from_text(text)
-                    if tf:
-                        best_time_from = tf
-                        best_time_to = tt
-                if best_description is None:
-                    best_description = extract_description_from_text(text)
-
-        if price_candidates:
-            from collections import Counter
-            best_price = Counter(price_candidates).most_common(1)[0][0]
+        best_price, best_time_from, best_time_to, best_description = _scan_posts_for_lunch(all_posts)
 
         changed = False
         if best_price and (not bl.get('price') or not is_price_valid(bl.get('price'))):
-            print(f"    → price: {best_price}₽")
+            print(f"  [{name}] → price: {best_price}₽")
             bl['price'] = best_price
             changed = True
         if best_time_from and not bl.get('time_from'):
-            print(f"    → time: {best_time_from}-{best_time_to}")
+            print(f"  [{name}] → time: {best_time_from}-{best_time_to}")
             bl['time_from'] = best_time_from
             bl['time_to'] = best_time_to
             changed = True
         if best_description and not bl.get('description'):
-            print(f"    → description: {best_description[:60]}...")
+            print(f"  [{name}] → desc: {best_description[:60]}...")
             bl['description'] = best_description
             changed = True
-
         if not best_price and not best_time_from:
-            print(f"    No lunch data found in {len(posts)} posts")
+            print(f"  [{name}] No lunch data in {len(all_posts)} posts")
 
         if changed:
             tags['business_lunch'] = bl
-            new_tags = json.dumps(tags, ensure_ascii=False)
             if not dry_run:
-                conn.execute("UPDATE venues SET tags_json=? WHERE id=?", (new_tags, vid))
+                conn.execute("UPDATE venues SET tags_json=? WHERE id=?",
+                             (json.dumps(tags, ensure_ascii=False), vid))
             updated += 1
 
     if not dry_run:
@@ -350,9 +388,9 @@ def main():
     print(f"Cleaned {n} venues")
 
     if not args.clean_only:
-        print("\n=== Step 2: Parse TG channels for lunch prices ===")
-        n2 = parse_lunch_from_tg(conn, args.dry_run)
-        print(f"Updated {n2} venues from TG")
+        print("\n=== Step 2: Parse TG + VK channels for lunch prices ===")
+        n2 = parse_lunch_from_socials(conn, args.dry_run)
+        print(f"Updated {n2} venues from socials")
 
     print("\n=== Final state ===")
     show_current_lunch_data(conn)
