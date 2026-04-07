@@ -43,6 +43,15 @@ async def list_lunch_venues():
         # Filter out entries with clearly invalid price (parser garbage)
         if price is not None and not (100 <= price <= 3000):
             continue
+        # Filter out breakfast times (time_from before 10:30 is not a business lunch)
+        if time_from:
+            try:
+                h = int(time_from.split(':')[0])
+                if h < 10 or (h == 10 and int(time_from.split(':')[1]) < 30):
+                    time_from = ""
+                    time_to = ""
+            except (ValueError, IndexError):
+                pass
         # Require at least one meaningful field: valid price, time, or description
         if not price and not time_from and not description:
             continue
