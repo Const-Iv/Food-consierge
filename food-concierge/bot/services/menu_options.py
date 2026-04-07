@@ -138,16 +138,50 @@ def _dish_violates_restrictions(dish: dict, restrictions: list[str]) -> bool:
     return any(dish_conflicts_with_restriction(dish, restriction) for restriction in restrictions)
 
 
+_SOFT_EXCLUSION_KEYWORDS: dict[str, list[str]] = {
+    "no_meat": ["мяс", "свинин", "говяд", "баранин", "кролик", "телятин", "котлет", "фарш", "бекон", "ветчин", "колбас", "сосис"],
+    "no_fish": ["рыб", "лосос", "семг", "треск", "судак", "окун", "тунец", "форел", "минтай", "сельд", "скумбри"],
+    "no_seafood": ["морепрод", "кревет", "мид", "устриц", "кальмар", "осьминог", "краб", "омар"],
+    "no_dairy": ["молоч", "сливк", "сметан", "творог", "кефир", "йогурт", "ряженк", "молок"],
+    "no_eggs": ["яйц", "яиц", "омлет", "глазунь"],
+    "no_nuts": ["орех", "арахис", "кешью", "фисташ", "миндал", "фундук"],
+    "no_onion": ["лук"],
+    "no_garlic": ["чеснок"],
+    "no_mushrooms": ["гриб", "шампин", "вешен", "белый гриб"],
+    "no_pork": ["свинин", "свин", "хрюш", "поросен", "карбонад", "шейк"],
+    "no_poultry": ["курин", "курятин", "индейк", "птиц", "бройлер"],
+    "low_spice": ["остр", "перц", "чили", "халапень"],
+    "no_rice": ["рис"],
+    "no_pasta": ["паст", "спагет", "феттучин", "лингвин", "пенне"],
+    "no_bread": ["хлеб", "тост", "булк", "батон"],
+}
+
+
 def _soft_exclusion_penalty(dish: dict, soft_exclusions: list[str]) -> float:
-    """Return 0.7 multiplier if dish matches a soft exclusion, else 1.0."""
+    """Return 0.7 multiplier if dish likely matches a soft exclusion, else 1.0.
+
+    For classified dishes: checks restriction_flags.
+    For unclassified dishes: keyword-based text matching.
+    """
     if not soft_exclusions:
         return 1.0
+
+    # For classified dishes — use restriction_flags
+    restriction_flags = dish.get("restriction_flags") or []
+    if restriction_flags:
+        for excl in soft_exclusions:
+            if excl in restriction_flags:
+                return 0.7
+        return 1.0
+
+    # Unclassified: keyword text matching
     name = (dish.get("name") or "").lower()
     cat = (dish.get("category") or "").lower()
     desc = (dish.get("description") or "").lower()
     text = f"{name} {cat} {desc}"
     for excl in soft_exclusions:
-        if excl.lower() in text:
+        keywords = _SOFT_EXCLUSION_KEYWORDS.get(excl, [])
+        if any(kw in text for kw in keywords):
             return 0.7
     return 1.0
 
@@ -164,9 +198,14 @@ def _is_alcoholic_drink(dish: dict) -> bool:
     """Return True if dish is an alcoholic drink."""
     if dish.get("entity_type") == "drink":
         return bool(dish.get("is_alcoholic", False))
+    cat = _safe_category(dish)
+    # "безалкогол" is a substring of "безалкогольные" — must check non-alcoholic prefix first
+    # to avoid "алкоголь" matching inside "безалкогольные напитки/коктейли".
+    if "безалкогол" in cat:
+        return False
     return (
-        _matches_any(_safe_category(dish), _DRINK_CATEGORIES)
-        and _matches_any(_safe_category(dish), _ALCOHOL_CATEGORIES)
+        _matches_any(cat, _DRINK_CATEGORIES)
+        and _matches_any(cat, _ALCOHOL_CATEGORIES)
     )
 
 
@@ -426,15 +465,16 @@ def _build_option(dishes: list[dict], role: str) -> MenuOption:
 
     for d in dishes:
         price = _safe_price(d)
+        rounded_price = round(price)
         kcal = _safe_kcal(d)
         items.append(MenuItem(
             dish_name=_safe_name(d) or "Без названия",
-            price=price,
+            price=rounded_price,
             category=_safe_category(d),
             kcal=kcal,
             allergens=_safe_allergens(d),
         ))
-        total_price += price
+        total_price += rounded_price  # sum rounded prices so display matches total
         if kcal is not None:
             total_kcal_acc += kcal
             has_any_kcal = True
@@ -443,7 +483,7 @@ def _build_option(dishes: list[dict], role: str) -> MenuOption:
         role=role,
         role_label=ROLE_LABELS.get(role, role),
         items=items,
-        total_price=round(total_price, 0),
+        total_price=total_price,
         total_kcal=round(total_kcal_acc, 0) if has_any_kcal else None,
     )
 
@@ -564,12 +604,20 @@ def generate_menu_options(
     # Intent-based dish filtering
     intent = (request_context or {}).get("intent_consumption")
     if intent == "full_meal":
-        # Only dishes that can serve as primary meal (FR-6.2 hard filter)
+        # Always exclude drinks/hookah for meal intent regardless of classification
+        non_drink = [
+            d for d in safe_dishes
+            if d.get("entity_type") not in ("drink", "hookah")
+            and not (_is_drink(d) and d.get("entity_type") is None)
+        ]
+        if non_drink:
+            safe_dishes = non_drink
+        # For classified dishes: also require can_be_primary_meal
         has_classified = any(d.get("_classified") for d in safe_dishes)
         if has_classified:
             primary_capable = [
                 d for d in safe_dishes
-                if d.get("can_be_primary_meal", True)  # unclassified dishes pass through
+                if d.get("can_be_primary_meal", True)  # unclassified pass through
                 and d.get("entity_type") != "drink"
                 and d.get("entity_type") != "hookah"
             ]

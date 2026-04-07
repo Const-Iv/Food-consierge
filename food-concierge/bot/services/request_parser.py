@@ -68,6 +68,7 @@ RESTRICTION_RULES: list[tuple[str, str, str]] = [
     (r"без\s+лактоз", "soft", "no_dairy"),
     (r"без\s+глютен", "soft", "no_gluten"),
     (r"без\s+орех", "soft", "no_nuts"),
+    (r"без\s+мяс\w*", "soft", "no_meat"),
     (r"без\s+рыб", "soft", "no_fish"),
     (r"без\s+морепродукт", "soft", "no_seafood"),
     (r"без\s+яиц", "soft", "no_eggs"),
