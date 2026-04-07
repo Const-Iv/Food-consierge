@@ -23,6 +23,24 @@ def _enrich(rows):
     return rows
 
 
+def _sort_by_next_occurrence(rows: list, today_dow: int, today_str: str) -> list:
+    """Sort events by their next occurrence: upcoming fixed events and recurring mixed chronologically."""
+    def days_until(r) -> int:
+        if r.get("is_recurring") == 1 and r.get("day_of_week") is not None:
+            diff = (r["day_of_week"] - today_dow) % 7
+            return diff if diff > 0 else 7
+        elif r.get("event_date"):
+            try:
+                from datetime import date as date_cls
+                d = date_cls.fromisoformat(r["event_date"])
+                t = date_cls.fromisoformat(today_str)
+                return max(0, (d - t).days)
+            except ValueError:
+                return 999
+        return 500
+    return sorted(rows, key=days_until)
+
+
 @router.get("")
 async def list_events(
     type: str = None,
@@ -35,7 +53,8 @@ async def list_events(
 ):
     now = datetime.utcnow() + timedelta(hours=3)
     today_str = now.strftime("%Y-%m-%d")
-    conditions = ["e.is_active=1"]
+    today_dow = now.weekday()
+    conditions = ["e.is_active=1", "e.category != 'lunch'"]
     params = []
     if not include_past and not date:
         conditions.append("(e.is_recurring=1 OR e.event_date IS NULL OR e.event_date >= ?)")
@@ -61,12 +80,10 @@ async def list_events(
                    v.lat as venue_lat, v.lon as venue_lon
             FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
             WHERE {where} AND LENGTH(TRIM(COALESCE(e.title,''))) > 15
-            ORDER BY
-              CASE WHEN e.is_recurring=1 OR e.event_date IS NULL THEN '9999-12-31' ELSE e.event_date END ASC,
-              e.event_time ASC LIMIT ?""",
+            LIMIT ?""",
         tuple(params + [limit])
     )
-    return _enrich(rows)
+    return _sort_by_next_occurrence(_enrich(rows), today_dow, today_str)
 
 
 @router.get("/today")
@@ -78,7 +95,8 @@ async def today_events():
         """SELECT e.*, v.name as venue_name, v.address as venue_address,
                   v.lat as venue_lat, v.lon as venue_lon
             FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
-            WHERE e.is_active=1 AND LENGTH(TRIM(COALESCE(e.title,''))) > 15 AND (
+            WHERE e.is_active=1 AND e.category != 'lunch'
+              AND LENGTH(TRIM(COALESCE(e.title,''))) > 15 AND (
                 (e.is_recurring=1 AND e.day_of_week=?) OR
                 (e.is_recurring=0 AND e.event_date=?)
             )
@@ -98,7 +116,8 @@ async def week_events():
         rows = await _query(
             """SELECT e.*, v.name as venue_name, v.address as venue_address
                 FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
-                WHERE e.is_active=1 AND LENGTH(TRIM(COALESCE(e.title,''))) > 15 AND (
+                WHERE e.is_active=1 AND e.category != 'lunch'
+                  AND LENGTH(TRIM(COALESCE(e.title,''))) > 15 AND (
                     (e.is_recurring=1 AND e.day_of_week=?) OR
                     (e.is_recurring=0 AND e.event_date=?)
                 )
@@ -124,17 +143,17 @@ async def city_events(limit: int = Query(100, le=300)):
             FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
             WHERE e.is_active=1
               AND e.type='event'
+              AND e.category != 'lunch'
               AND LENGTH(TRIM(COALESCE(e.title,''))) > 15
               AND (
                   e.event_date >= ?
                   OR (e.is_recurring=1 AND e.source != 'vk_city')
               )
-            ORDER BY
-              CASE WHEN e.is_recurring=1 THEN '9999-12-31' ELSE e.event_date END ASC,
-              e.event_time ASC LIMIT ?""",
+            LIMIT ?""",
         (today_str, limit)
     )
-    return _enrich(rows)
+    today_dow = now.weekday()
+    return _sort_by_next_occurrence(_enrich(rows), today_dow, today_str)
 
 
 # ── Interests ─────────────────────────────────────────────────────────────────
@@ -172,12 +191,13 @@ async def events_by_interest(interest: str, limit: int = Query(20, le=100)):
     rows = await _query(
         """SELECT e.*, v.name as venue_name, v.address as venue_address
             FROM venue_events e LEFT JOIN venues v ON v.id=e.venue_id
-            WHERE e.is_active=1 AND e.interest_tags=?
+            WHERE e.is_active=1 AND e.interest_tags=? AND e.category != 'lunch'
               AND (e.is_recurring=1 OR e.event_date IS NULL OR e.event_date >= ?)
-            ORDER BY COALESCE(e.event_date, '2099-12-31') ASC LIMIT ?""",
+            LIMIT ?""",
         (interest, today_str, limit)
     )
-    return _enrich(rows)
+    today_dow = now.weekday()
+    return _sort_by_next_occurrence(_enrich(rows), today_dow, today_str)
 
 
 # ── Subscriptions ─────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ const TYPE_TABS = [
   { key: 'event', label: 'События', icon: 'celebration' },
   { key: 'regular', label: 'Постоянные', icon: 'event_repeat' },
   { key: 'promo', label: 'Акции', icon: 'local_offer' },
-  { key: 'lunch', label: 'Ланчи', icon: 'restaurant' },
+  { key: 'discount', label: 'Скидки', icon: 'percent' },
 ] as const
 
 const CAT_ICONS: Record<string, string> = {
@@ -45,6 +45,53 @@ const CAT_COLORS: Record<string, string> = {
 
 const DOW_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
+const RU_MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+
+function formatDate(dateStr: string | null): string | null {
+  if (!dateStr) return null
+  const parts = dateStr.split('-')
+  if (parts.length < 3) return null
+  const month = parseInt(parts[1], 10)
+  const day = parseInt(parts[2], 10)
+  if (isNaN(month) || isNaN(day)) return null
+  return `${day} ${RU_MONTHS_SHORT[month - 1]}`
+}
+
+function getUpcomingDate(dow: number): string {
+  const today = new Date()
+  const todayDow = (today.getDay() + 6) % 7
+  let diff = dow - todayDow
+  if (diff < 0) diff += 7
+  const d = new Date(today)
+  d.setDate(today.getDate() + diff)
+  return `${d.getDate()} ${RU_MONTHS_SHORT[d.getMonth()]}`
+}
+
+function sortEvents(list: VenueEvent[]): VenueEvent[] {
+  return [...list].sort((a, b) => {
+    const aRec = a.is_recurring === 1
+    const bRec = b.is_recurring === 1
+    // Non-recurring upcoming events first
+    if (!aRec && !bRec) {
+      const ad = a.event_date || '9999-99-99'
+      const bd = b.event_date || '9999-99-99'
+      return ad < bd ? -1 : ad > bd ? 1 : 0
+    }
+    // Recurring after fixed, but recurring before very far future (> 60 days)
+    const FAR = new Date()
+    FAR.setDate(FAR.getDate() + 60)
+    const farStr = FAR.toISOString().slice(0, 10)
+    if (!aRec && !bRec) return 0
+    if (aRec && !bRec) {
+      return (b.event_date || '9999') > farStr ? -1 : 1
+    }
+    if (!aRec && bRec) {
+      return (a.event_date || '9999') > farStr ? 1 : -1
+    }
+    return (a.day_of_week ?? 9) - (b.day_of_week ?? 9)
+  })
+}
+
 interface Props {
   onOpenVenue?: (venueId: number) => void
 }
@@ -71,13 +118,13 @@ export default function Events({ onOpenVenue }: Props) {
       const promise = activeInterest
         ? getEventsByInterest(activeInterest)
         : getEvents(activeType === 'all' ? undefined : activeType, 50)
-      promise.then(data => { setEvents(data); setLoading(false) }).catch(() => setLoading(false))
+      promise.then(data => { setEvents(sortEvents(data)); setLoading(false) }).catch(() => setLoading(false))
     } else if (view === 'today') {
       getEventsToday().then(data => { setTodayData(data); setLoading(false) }).catch(() => setLoading(false))
     } else if (view === 'week') {
       getEventsWeek().then(data => { setWeekData(data); setLoading(false) }).catch(() => setLoading(false))
     } else if (view === 'city') {
-      getCityEvents(100).then(data => { setCityData(data); setLoading(false) }).catch(() => setLoading(false))
+      getCityEvents(100).then(data => { setCityData(sortEvents(data)); setLoading(false) }).catch(() => setLoading(false))
     }
   }, [view, activeType, activeInterest])
 
@@ -101,44 +148,38 @@ export default function Events({ onOpenVenue }: Props) {
         </div>
       </div>
 
-      {/* Type pills — feed only */}
+      {/* Filters — feed only */}
       {view === 'feed' && (
-        <>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar mb-3 -mx-1 px-1">
-            {TYPE_TABS.map(t => (
-              <button
-                key={t.key}
-                onClick={() => { setActiveType(t.key); setActiveInterest(null) }}
-                className={`flex items-center gap-1.5 whitespace-nowrap px-5 py-2 rounded-full font-['Inter'] text-xs uppercase tracking-wider font-bold transition-all shrink-0 ${
-                  activeType === t.key && !activeInterest
-                    ? 'bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white shadow-[0_0_15px_rgba(192,57,43,0.3)]'
-                    : 'bg-[#251e1b] text-[#ababab]'
-                }`}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{t.icon}</span>
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {interests.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto no-scrollbar mb-5 -mx-1 px-1">
-              {interests.map(int => (
-                <button
-                  key={int.key}
-                  onClick={() => setActiveInterest(activeInterest === int.key ? null : int.key)}
-                  className={`flex items-center gap-1.5 whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border ${
-                    activeInterest === int.key
-                      ? 'border-[#C0392B]/60 text-[#C0392B] bg-[#C0392B]/10'
-                      : 'border-[#262626] text-[#ababab] bg-transparent'
-                  }`}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{int.icon}</span>
-                  {int.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
+        <div className="flex gap-2 overflow-x-auto no-scrollbar mb-4 -mx-1 px-1">
+          {TYPE_TABS.map(t => (
+            <button
+              key={t.key}
+              onClick={() => { setActiveType(t.key); setActiveInterest(null) }}
+              className={`flex items-center gap-1.5 whitespace-nowrap px-4 py-2 rounded-full font-['Inter'] text-xs uppercase tracking-wider font-bold transition-all shrink-0 ${
+                activeType === t.key && !activeInterest
+                  ? 'bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white shadow-[0_0_15px_rgba(192,57,43,0.3)]'
+                  : 'bg-[#251e1b] text-[#ababab]'
+              }`}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{t.icon}</span>
+              {t.label}
+            </button>
+          ))}
+          {interests.map(int => (
+            <button
+              key={int.key}
+              onClick={() => setActiveInterest(activeInterest === int.key ? null : int.key)}
+              className={`flex items-center gap-1.5 whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all shrink-0 ${
+                activeInterest === int.key
+                  ? 'bg-gradient-to-b from-[#9B2335] to-[#6B1015] text-white shadow-[0_0_15px_rgba(192,57,43,0.3)]'
+                  : 'bg-[#251e1b] text-[#ababab]'
+              }`}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{int.icon}</span>
+              {int.label}
+            </button>
+          ))}
+        </div>
       )}
 
       {loading ? (
@@ -146,7 +187,6 @@ export default function Events({ onOpenVenue }: Props) {
           <div className="animate-spin w-8 h-8 border-2 border-[#C0392B] border-t-transparent rounded-full" />
         </div>
       ) : view === 'feed' ? (
-        /* Feed view */
         <div className="space-y-3">
           {events.length === 0 && (
             <p className="text-center text-[#ababab] py-8">Нет событий</p>
@@ -162,7 +202,6 @@ export default function Events({ onOpenVenue }: Props) {
           ))}
         </div>
       ) : view === 'today' ? (
-        /* Today view */
         <div className="space-y-3">
           {todayData.length === 0 ? (
             <p className="text-center text-[#ababab] py-8">Сегодня нет событий</p>
@@ -179,7 +218,6 @@ export default function Events({ onOpenVenue }: Props) {
           )}
         </div>
       ) : view === 'city' ? (
-        /* City view — all Kirov events */
         <div className="space-y-3">
           {cityData.length === 0 ? (
             <p className="text-center text-[#ababab] py-8">Нет городских событий</p>
@@ -202,11 +240,14 @@ export default function Events({ onOpenVenue }: Props) {
           {[0, 1, 2, 3, 4, 5, 6].map(dow => {
             const dayEvents = weekData[String(dow)] || []
             if (dayEvents.length === 0) return null
+            const dateStr = getUpcomingDate(dow)
             return (
               <div key={dow}>
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[#C0392B] font-semibold text-sm">{DOW_SHORT[dow]}</span>
-                  <span className="text-[#ababab] text-xs">{dayEvents.length} событий</span>
+                  <span className="text-[#C0392B] font-bold text-sm">{DOW_SHORT[dow]}</span>
+                  <span className="text-[#ababab] text-xs">{dateStr}</span>
+                  <span className="text-[#3a2e2b] text-xs">·</span>
+                  <span className="text-[#ababab] text-xs">{dayEvents.length} {dayEvents.length === 1 ? 'событие' : 'событий'}</span>
                   <div className="flex-1 h-px bg-[#251e1b]" />
                 </div>
                 <div className="space-y-2">
@@ -248,7 +289,11 @@ function EventCard({
 }) {
   const catIcon = CAT_ICONS[ev.category] || CAT_ICONS[ev.type] || 'event'
   const catColor = CAT_COLORS[ev.category] || CAT_COLORS[ev.type] || '#ababab'
-  const typeLabel = { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч', regular: 'Постоянно' }[ev.type] || ''
+  const isRecurring = ev.is_recurring === 1
+  const typeLabel = isRecurring
+    ? 'Постоянно'
+    : { event: 'Мероприятие', promo: 'Акция', discount: 'Скидка', lunch: 'Ланч', regular: 'Постоянно' }[ev.type] || ''
+  const dateLabel = isRecurring ? null : formatDate(ev.event_date)
 
   return (
     <div
@@ -266,13 +311,18 @@ function EventCard({
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
-          <div className="absolute bottom-2 left-3 flex gap-1.5">
+          <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between">
             <span
               className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
               style={{ background: catColor + '22', color: catColor }}
             >
               {typeLabel}
             </span>
+            {dateLabel && (
+              <span className="text-[11px] font-bold text-white bg-black/50 px-2 py-0.5 rounded-full">
+                {dateLabel}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -287,14 +337,16 @@ function EventCard({
             {catIcon}
           </span>
           <div className="flex-1 min-w-0">
-            <h3
-              className="text-white text-sm font-semibold leading-tight cursor-pointer"
+            <button
+              className="w-full text-left"
               onClick={onToggle}
             >
-              {ev.title}
-            </h3>
+              <h3 className="text-white text-sm font-semibold leading-tight pr-4">
+                {ev.title}
+              </h3>
+            </button>
             {/* Venue + meta */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5">
               {ev.venue_name && (
                 ev.venue_id && !cityMode ? (
                   <button
@@ -307,6 +359,13 @@ function EventCard({
                   <span className="text-[#C0392B] text-xs font-medium">{ev.venue_name}</span>
                 )
               )}
+              {/* Date for non-recurring (without image or in compact) */}
+              {dateLabel && (compact || !ev.image_url) && (
+                <span className="text-[#e6c097] text-xs font-semibold flex items-center gap-0.5">
+                  <span className="material-symbols-outlined" style={{ fontSize: 12 }}>calendar_today</span>
+                  {dateLabel}
+                </span>
+              )}
               {ev.event_time && (
                 <span className="text-[#ababab] text-xs flex items-center gap-0.5">
                   <span className="material-symbols-outlined" style={{ fontSize: 12 }}>schedule</span>
@@ -316,10 +375,10 @@ function EventCard({
               {ev.price && (
                 <span className="text-[#ababab] text-xs flex items-center gap-0.5">
                   <span className="material-symbols-outlined" style={{ fontSize: 12 }}>payments</span>
-                  {ev.price} {/^\d+$/.test(ev.price) ? '\u20bd' : ''}
+                  {ev.price} {/^\d+$/.test(ev.price) ? '₽' : ''}
                 </span>
               )}
-              {ev.is_recurring === 1 && ev.day_of_week_name && (
+              {isRecurring && ev.day_of_week_name && (
                 <span className="text-[#ababab] text-xs flex items-center gap-0.5">
                   <span className="material-symbols-outlined" style={{ fontSize: 12 }}>event_repeat</span>
                   {ev.day_of_week_name}
@@ -328,15 +387,26 @@ function EventCard({
             </div>
           </div>
 
-          {compact && ev.image_url && (
-            <img
-              src={ev.image_url}
-              alt=""
-              className="w-10 h-10 rounded-lg object-cover shrink-0"
-              loading="lazy"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-            />
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {compact && ev.image_url && (
+              <img
+                src={ev.image_url}
+                alt=""
+                className="w-10 h-10 rounded-lg object-cover"
+                loading="lazy"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+              />
+            )}
+            {ev.description && (
+              <span
+                className="material-symbols-outlined text-[#ababab] transition-transform duration-200"
+                style={{ fontSize: 16, transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                onClick={onToggle}
+              >
+                expand_more
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Expanded description */}
