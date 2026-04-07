@@ -18,10 +18,12 @@ async def _query(sql, params=()):
 async def list_lunch_venues():
     """Return all active venues that have business lunch info in tags_json."""
     rows = await _query(
-        """SELECT id, name, cuisine, address, lat, lon, tags_json, rating, photo_url
+        """SELECT id, name, cuisine, address, lat, lon, tags_json,
+                  COALESCE(rating_2gis, rating_yandex) as rating,
+                  cover_photo_url as photo_url
            FROM venues
            WHERE is_active=1 AND tags_json LIKE '%has_lunch%'
-           ORDER BY rating DESC NULLS LAST"""
+           ORDER BY COALESCE(rating_2gis, rating_yandex) DESC"""
     )
     result = []
     for r in rows:
