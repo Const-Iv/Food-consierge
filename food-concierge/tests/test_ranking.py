@@ -41,20 +41,35 @@ def test_eta_driving():
 
 
 # ---------------------------------------------------------------------------
-# distance_score
+# distance_score (bi-zone)
 # ---------------------------------------------------------------------------
 
 def test_distance_zero():
     assert distance_score(0.0) == 1.0
 
-def test_distance_max():
-    assert distance_score(5.0) == 0.0
+def test_distance_at_walk_boundary():
+    # 1.5 km — граница пешей зоны → 0.6
+    assert distance_score(1.5) == pytest.approx(0.6)
 
-def test_distance_half():
-    assert distance_score(2.5) == pytest.approx(0.5)
+def test_distance_mid_walk():
+    # 0.75 km → 1.0 - 0.75/1.5 * 0.4 = 1.0 - 0.2 = 0.8
+    assert distance_score(0.75) == pytest.approx(0.8)
+
+def test_distance_mid_drive():
+    # 3.25 km → 0.6 - (3.25-1.5)/3.5 * 0.6 = 0.6 - 0.3 = 0.3
+    assert distance_score(3.25) == pytest.approx(0.3)
+
+def test_distance_max():
+    # 5.0 km → 0.0
+    assert distance_score(5.0) == pytest.approx(0.0, abs=1e-6)
 
 def test_distance_over_max():
     assert distance_score(10.0) == 0.0
+
+def test_distance_half_is_in_drive_zone():
+    # 2.5 km — в автозоне, скор должен быть между 0.25 и 0.43
+    score = distance_score(2.5)
+    assert 0.25 <= score <= 0.43
 
 
 # ---------------------------------------------------------------------------
