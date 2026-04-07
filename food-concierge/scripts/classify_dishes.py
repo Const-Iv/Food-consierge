@@ -321,7 +321,12 @@ def process_db(db_path: str, dry_run: bool) -> None:
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
 
-    cur.execute("SELECT id, name, dishes_json FROM venues WHERE is_active = 1")
+    # Determine which columns exist in this DB schema
+    existing_cols = {r[1] for r in cur.execute("PRAGMA table_info(venues)").fetchall()}
+    dish_cols = [c for c in ("dishes_json", "delivery_dishes_json") if c in existing_cols]
+    log.info("Processing dish columns: %s", dish_cols)
+
+    cur.execute("SELECT id, name FROM venues WHERE is_active = 1")
     rows = cur.fetchall()
 
     log.info("Found %d active venues", len(rows))
@@ -340,30 +345,39 @@ def process_db(db_path: str, dry_run: bool) -> None:
         "confidence_low": 0,    # < 0.5
     }
 
-    updates: list[tuple[str, int]] = []  # (new_json, venue_id)
+    # Collect updates per column: {col: [(new_json, venue_id), ...]}
+    col_updates: dict[str, list[tuple[str, int]]] = {c: [] for c in dish_cols}
+    venues_updated_ids: set[int] = set()
 
     for row in rows:
         venue_id: int = row["id"]
         venue_name: str = row["name"] or f"venue#{venue_id}"
-        raw = row["dishes_json"]
 
-        if not raw:
-            continue
+        for dish_col in dish_cols:
+            raw_cur = conn.cursor()
+            raw_cur.execute(
+                f"SELECT {dish_col} FROM venues WHERE id = ?", (venue_id,)
+            )
+            raw_row = raw_cur.fetchone()
+            raw = raw_row[0] if raw_row else None
 
-        try:
-            dishes: list[dict] = json.loads(raw)
-        except (json.JSONDecodeError, TypeError) as exc:
-            log.warning("venue %d (%s): invalid dishes_json — %s", venue_id, venue_name, exc)
-            continue
+            if not raw:
+                continue
 
-        if not isinstance(dishes, list):
-            log.warning("venue %d (%s): dishes_json is not a list", venue_id, venue_name)
-            continue
+            try:
+                dishes: list[dict] = json.loads(raw)
+            except (json.JSONDecodeError, TypeError) as exc:
+                log.warning("venue %d (%s) %s: invalid JSON — %s", venue_id, venue_name, dish_col, exc)
+                continue
 
-        enriched_dishes: list[dict] = []
-        venue_changed = False
+            if not isinstance(dishes, list):
+                log.warning("venue %d (%s) %s: not a list", venue_id, venue_name, dish_col)
+                continue
 
-        for dish in dishes:
+            enriched_dishes: list[dict] = []
+            venue_changed = False
+
+            for dish in dishes:
             if not isinstance(dish, dict):
                 enriched_dishes.append(dish)
                 continue
@@ -429,21 +443,32 @@ def process_db(db_path: str, dry_run: bool) -> None:
             elif cs < 0.5:
                 stats["confidence_low"] += 1
 
-        if venue_changed:
-            stats["venues_updated"] += 1
-            updates.append((json.dumps(enriched_dishes, ensure_ascii=False), venue_id))
+            if venue_changed:
+                venues_updated_ids.add(venue_id)
+                col_updates[dish_col].append(
+                    (json.dumps(enriched_dishes, ensure_ascii=False), venue_id)
+                )
 
-    # Write back
-    if not dry_run and updates:
-        update_cur = conn.cursor()
-        update_cur.executemany(
-            "UPDATE venues SET dishes_json = ? WHERE id = ?",
-            updates,
-        )
-        conn.commit()
-        log.info("Committed %d venue updates", len(updates))
-    elif dry_run:
-        log.info("[DRY-RUN] Would update %d venues (no changes written)", len(updates))
+    stats["venues_updated"] = len(venues_updated_ids)
+
+    # Write back — one pass per column
+    if not dry_run:
+        total_written = 0
+        for col, col_upd in col_updates.items():
+            if col_upd:
+                update_cur = conn.cursor()
+                update_cur.executemany(
+                    f"UPDATE venues SET {col} = ? WHERE id = ?",
+                    col_upd,
+                )
+                conn.commit()
+                log.info("Committed %d venue updates for %s", len(col_upd), col)
+                total_written += len(col_upd)
+        if total_written == 0:
+            log.info("Nothing to write (all dishes already up-to-date)")
+    else:
+        total_would = sum(len(v) for v in col_updates.values())
+        log.info("[DRY-RUN] Would update %d entries across %s (no changes written)", total_would, dish_cols)
 
     conn.close()
 
