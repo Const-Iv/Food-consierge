@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { getVenue, getVenueEvents, getSubscriptions, subscribeVenue, unsubscribeVenue, submitVisitSurvey, trackEvent, type VenueEvent, type DeliverySource } from '../api/client'
+import { getVenue, getVenueEvents, getSubscriptions, subscribeVenue, unsubscribeVenue, submitVisitSurvey, trackEvent, generateCombos, type VenueEvent, type DeliverySource } from '../api/client'
 
 interface MenuItem {
   name: string
@@ -72,15 +72,20 @@ interface VenueData {
 interface VenueDetailProps {
   venueId: number
   card?: VenueCard
+  currentQuery?: string
   onBack: () => void
   onOpenFeedback?: (venueName: string) => void
 }
 
-export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: VenueDetailProps) {
+export default function VenueDetail({ venueId, card, currentQuery = '', onBack, onOpenFeedback }: VenueDetailProps) {
   const [venue, setVenue] = useState<VenueData | null>(null)
   const [loading, setLoading] = useState(true)
   const [venueEvents, setVenueEvents] = useState<VenueEvent[]>([])
   const [subscribed, setSubscribed] = useState(false)
+  const [menuOptions, setMenuOptions] = useState<VenueCard['menu_options']>(card?.menu_options ?? [])
+  const [combosLoading, setCombosLoading] = useState(false)
+  const [refineText, setRefineText] = useState('')
+  const [showRefine, setShowRefine] = useState(false)
   const deliverySectionRef = useRef<HTMLDivElement>(null)
   const [showSurvey, setShowSurvey] = useState(false)
   const [surveyRating, setSurveyRating] = useState<number | null>(null)
@@ -95,6 +100,19 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
     getVenueEvents(venueId).then(setVenueEvents).catch(() => {})
     getSubscriptions().then(ids => setSubscribed(ids.includes(venueId))).catch(() => {})
   }, [venueId])
+
+  const handleLoadCombos = async (query: string) => {
+    if (!query.trim()) return
+    setCombosLoading(true)
+    try {
+      const data = await generateCombos(venueId, query)
+      if (data.menu_options?.length) setMenuOptions(data.menu_options)
+    } catch { /* keep existing */ }
+    finally { setCombosLoading(false) }
+    setShowRefine(false)
+    setRefineText('')
+    trackEvent('venue_combos_refreshed', { venue_id: venueId, query })
+  }
 
   const handleSubscribe = async () => {
     if (subscribed) {
@@ -125,7 +143,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
   const ctaUrl = venue?.cta_url || card?.url_2gis || null
   const ctaType = venue?.cta_type || null
   const fitBullets = card?.fit_bullets || []
-  const menuOptions = card?.menu_options || []
+  // menuOptions is managed as state (can be refreshed via "Ещё комбо")
   const riskNote = card?.risk_note || venue?.risk_notes || null
   const scoreRaw = card?.total_score
   const score = scoreRaw ? Math.round(scoreRaw * 100) : null
@@ -387,6 +405,52 @@ const serviceFormats = card?.service_formats || []
                   </button>
                 </div>
               ))}
+            </div>
+
+            {/* Refresh combos */}
+            <div className="mt-4 space-y-2">
+              {showRefine ? (
+                <div className="flex gap-2">
+                  <input
+                    autoFocus
+                    value={refineText}
+                    onChange={e => setRefineText(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleLoadCombos(refineText)}
+                    placeholder="Уточни запрос…"
+                    className="flex-1 bg-[#262626] border border-[#333] rounded-xl px-4 py-3 text-white text-sm placeholder-[#666] outline-none focus:border-[#C0392B]/50"
+                  />
+                  <button
+                    onClick={() => handleLoadCombos(refineText)}
+                    disabled={combosLoading || !refineText.trim()}
+                    className="px-4 py-3 bg-[#C0392B] text-white rounded-xl text-sm font-bold disabled:opacity-40 active:scale-95 transition-all"
+                  >
+                    {combosLoading ? '…' : <span className="material-symbols-outlined text-base">send</span>}
+                  </button>
+                  <button onClick={() => setShowRefine(false)} className="px-3 py-3 text-[#ababab] hover:text-white transition-colors">
+                    <span className="material-symbols-outlined text-base">close</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleLoadCombos(currentQuery || 'посоветуй что поесть')}
+                    disabled={combosLoading}
+                    className="flex-1 py-3 rounded-xl border border-[#333] bg-[#201f1f] text-[#ababab] text-sm font-medium flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all disabled:opacity-40"
+                  >
+                    {combosLoading
+                      ? <><div className="animate-spin w-4 h-4 border-2 border-[#ababab] border-t-transparent rounded-full" /> Подбираю…</>
+                      : <><span className="material-symbols-outlined text-base">refresh</span> Ещё комбо</>
+                    }
+                  </button>
+                  <button
+                    onClick={() => setShowRefine(true)}
+                    className="py-3 px-4 rounded-xl border border-[#333] bg-[#201f1f] text-[#ababab] text-sm font-medium flex items-center gap-1.5 active:scale-[0.98] transition-all"
+                  >
+                    <span className="material-symbols-outlined text-base">edit</span>
+                    Уточнить
+                  </button>
+                </div>
+              )}
             </div>
           </section>
         )}

@@ -100,6 +100,17 @@ async def get_venues_all() -> list[dict]:
             return [dict(r) for r in rows]
 
 
+async def get_venue_by_id(venue_id: int) -> dict | None:
+    """Get a single venue by ID."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM venues WHERE id = ? AND is_active = 1 LIMIT 1", (venue_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+
 async def get_venue_by_name(name: str) -> dict | None:
     """Get a single venue by exact name match."""
     async with aiosqlite.connect(get_db_path()) as db:
