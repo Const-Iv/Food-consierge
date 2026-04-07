@@ -25,7 +25,7 @@ type Step = 'welcome' | 'geo' | 'time' | 'phone' | 'consents' | 'ai-input' | 'pr
 
 // Quick flow: welcome → geo → time → done (3 steps)
 // Full flow:  welcome → phone → consents → ai-input → profile-review (5 steps)
-const QUICK_STEPS: Step[] = ['welcome', 'geo', 'time']
+const QUICK_STEPS: Step[] = ['welcome', 'time']
 const FULL_STEPS: Step[] = ['welcome', 'phone', 'consents', 'ai-input', 'profile-review']
 
 interface Props {
@@ -149,7 +149,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
 
   const handleQuickStart = () => {
     setFlow('quick')
-    setStep('geo')
+    setStep('time')
   }
 
   const handleStartFull = () => {
@@ -331,69 +331,12 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     )
   }
 
-  // ── Geo Permission step (quick flow) ──
-  if (step === 'geo') {
-    return (
-      <div className="min-h-screen bg-[#180F0B] flex flex-col">
-        <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
-            <span className="material-symbols-outlined">arrow_back</span>
-          </button>
-          <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>
-          <div className="w-6" />
-        </header>
-
-        <main className="flex-1 flex flex-col items-center justify-center px-5 pb-24">
-          <StepIndicator step="geo" flow={flow} />
-
-          <div className="w-full max-w-sm text-center space-y-6">
-            <div className="w-20 h-20 rounded-full bg-[#C0392B]/10 flex items-center justify-center mx-auto">
-              <span className="material-symbols-outlined text-[#C0392B] text-4xl">my_location</span>
-            </div>
-
-            <h2 className="font-['Manrope'] text-3xl font-bold text-white leading-tight">
-              Показывать места рядом с вами?
-            </h2>
-            <p className="text-[#ababab] text-base leading-relaxed">
-              Это нужно, чтобы искать заведения рядом и считать время до них.
-            </p>
-
-            {geoError && (
-              <div className="px-4 py-3 rounded-xl bg-red-900/20 border border-red-500/20 text-red-400 text-sm">
-                {geoError}
-              </div>
-            )}
-
-            <button
-              onClick={requestGeo}
-              disabled={geoState === 'loading'}
-              className="w-full py-5 bg-[#C0392B] text-white rounded-full font-bold text-lg shadow-[0_8px_32px_rgba(192,57,43,0.15)] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2 uppercase tracking-widest text-sm"
-            >
-              {geoState === 'loading' ? (
-                <><div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full" /> Определяю...</>
-              ) : geoState === 'granted' ? (
-                <><span className="material-symbols-outlined text-lg">check_circle</span> Геолокация определена</>
-              ) : 'Разрешить геолокацию'}
-            </button>
-
-            <button
-              onClick={handleGeoNext}
-              className="w-full py-2 text-[#ababab] font-medium text-sm hover:text-[#C0392B] transition-colors"
-            >
-              {geoState === 'granted' ? 'Продолжить' : 'Указать адрес вручную'}
-            </button>
-          </div>
-        </main>
-      </div>
-    )
-  }
-
   // ── Time Selection step (quick flow) ──
   if (step === 'time') {
     return (
       <div className="min-h-screen bg-[#180F0B] flex flex-col">
         <header className="sticky top-0 z-50 bg-[#201612]/80 backdrop-blur-xl flex justify-between items-center px-6 h-16 border-b border-white/5">
-          <button onClick={() => setStep('geo')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
+          <button onClick={() => setStep('welcome')} className="p-1 text-[#ababab] hover:text-[#C0392B] transition-colors">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
           <h1 className="font-['Manrope'] font-bold text-xl text-white uppercase tracking-wider">Food Concierge</h1>

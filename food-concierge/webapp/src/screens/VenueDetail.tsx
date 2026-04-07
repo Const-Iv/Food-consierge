@@ -176,21 +176,7 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
       </header>
 
       <main className="pt-16">
-        {/* Hero */}
-        {photo ? (
-          <section className="w-full h-[300px] relative overflow-hidden">
-            <img src={photo} alt={name} className="w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
-            {score && (
-              <div className="absolute top-4 left-4 px-3 py-1.5 bg-[#C0392B]/15 backdrop-blur-md border border-[#C0392B]/20 text-[#C0392B] rounded text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-sm ms-fill">stars</span>
-                Совпадение {score}%
-              </div>
-            )}
-          </section>
-        ) : (
-          <div className="pt-4" />
-        )}
+        <div className="pt-4" />
 
         {/* Info Card */}
         <section className="px-5 mt-4">
@@ -546,10 +532,8 @@ export default function VenueDetail({ venueId, card, onBack, onOpenFeedback }: V
           {phone && (
             <a
               href={`tel:${phone.replace(/[^\d+]/g, '')}`}
-              onClick={(e) => {
-                e.preventDefault()
+              onClick={() => {
                 trackEvent('phone_clicked', { venue_id: venueId })
-                window.open(`tel:${phone.replace(/[^\d+]/g, '')}`, '_self')
               }}
               className="flex-1 bg-[#201f1f] border border-[#262626] text-[#ababab] py-4 rounded-full flex items-center justify-center gap-2 font-bold tracking-wide active:scale-95 transition-transform"
             >
