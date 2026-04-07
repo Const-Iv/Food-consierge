@@ -52,10 +52,6 @@ async def list_lunch_venues():
                     time_to = ""
             except (ValueError, IndexError):
                 pass
-        # Require at least one meaningful field: valid price, time, or description
-        if not price and not time_from and not description:
-            continue
-
         result.append({
             "id": r["id"],
             "name": r["name"],
