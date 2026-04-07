@@ -88,6 +88,27 @@ _ALCOHOL_CATEGORIES = [
 _NON_FOOD_CATEGORIES = ["кальян"]
 _DESSERT_CATEGORIES = ["десерт", "выпечк", "торт", "пирож", "мороженое"]
 
+# Course type mapping: category keywords → broad course type (for diversity)
+_COURSE_TYPE_MAP: list[tuple[list[str], str]] = [
+    (["суп", "борщ", "солянк", "уха", "рассольн", "щи", "похлёбк", "бульон"], "soup"),
+    (["салат", "с-т", "закуск"], "salad"),
+    (["горяч", "второ", "основн", "мяс", "рыбн", "котлет", "стейк", "гриль", "вок", "паст", "пицц", "бургер", "шаурм", "ролл", "блюдо"], "main"),
+    (["гарнир", "каша", "рис", "картоф", "пюре"], "side"),
+    (["десерт", "выпечк", "торт", "пирож"], "dessert"),
+    (["кофе", "чай", "сок", "лимонад", "напиток", "вод", "какао", "смузи", "морс"], "drink"),
+]
+
+
+def _get_course_type(dish: dict) -> str | None:
+    """Return broad course type for a dish based on category/name."""
+    cat = _safe_category(dish).lower()
+    name = _safe_name(dish).lower()
+    text = f"{cat} {name}"
+    for keywords, course_type in _COURSE_TYPE_MAP:
+        if any(kw in text for kw in keywords):
+            return course_type
+    return None
+
 
 # ---------------------------------------------------------------------------
 # Internal helpers
@@ -335,21 +356,29 @@ def _select_dishes_for_role(
     else:
         pool = sorted(food_only, key=lambda d: _safe_price(d))
 
-    # Greedily pick dishes within budget, avoiding duplicate categories
+    # Greedily pick dishes within budget, avoiding duplicate course types (for query_match)
+    # and duplicate categories (for all roles)
     selected: list[dict] = []
     running_total = 0.0
     used_categories: set[str] = set()
+    used_course_types: set[str] = set()
     for d in pool:
         p = _safe_price(d)
         cat = _safe_category(d)
+        course_type = _get_course_type(d)
+        # For query_match: enforce max 1 per course type (salad, soup, main, drink)
+        if role == "query_match" and course_type and course_type in used_course_types:
+            continue
         if running_total + p <= budget_max and cat not in used_categories:
             selected.append(d)
             running_total += p
             used_categories.add(cat)
+            if course_type:
+                used_course_types.add(course_type)
             if len(selected) >= count:
                 break
 
-    # Fallback: allow same category if count not reached
+    # Fallback: allow same category/course-type if count not reached
     if len(selected) < count:
         for d in pool:
             if d in selected:
@@ -601,17 +630,23 @@ def generate_menu_options(
     if not safe_dishes:
         safe_dishes = dishes
 
+    # Detect explicitly requested drink keywords (user asked for coffee, tea, etc.)
+    _query_lower = " ".join((request_context or {}).get("keywords") or []).lower()
+    _explicit_drink_keywords = ["кофе", "чай", "сок", "лимонад", "кофейк", "капучин", "латте", "американо", "эспрессо"]
+    _drink_explicitly_requested = any(kw in _query_lower for kw in _explicit_drink_keywords)
+
     # Intent-based dish filtering
     intent = (request_context or {}).get("intent_consumption")
     if intent == "full_meal":
-        # Always exclude drinks/hookah for meal intent regardless of classification
-        non_drink = [
-            d for d in safe_dishes
-            if d.get("entity_type") not in ("drink", "hookah")
-            and not (_is_drink(d) and d.get("entity_type") is None)
-        ]
-        if non_drink:
-            safe_dishes = non_drink
+        # Exclude drinks unless user explicitly asked for one (кофе, чай, etc.)
+        if not _drink_explicitly_requested:
+            non_drink = [
+                d for d in safe_dishes
+                if d.get("entity_type") not in ("drink", "hookah")
+                and not (_is_drink(d) and d.get("entity_type") is None)
+            ]
+            if non_drink:
+                safe_dishes = non_drink
         # For classified dishes: also require can_be_primary_meal
         has_classified = any(d.get("_classified") for d in safe_dishes)
         if has_classified:
