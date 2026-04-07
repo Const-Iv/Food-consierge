@@ -380,6 +380,35 @@ def test_diversify_returns_all_venues():
     assert len(out) == 8  # все заведения возвращаются, не обрезаются
 
 
+def test_diversify_fill_phase_respects_max_same_cuisine():
+    # Scenario: 3 italian high-score + 1 japanese + 2 chinese + 2 more italian (lower scores)
+    # Phase 1 should fill first 6 slots:
+    #   - 3 italian (0.9, 0.85, 0.80) → final
+    #   - 1 japanese (0.75) → final
+    #   - 2 chinese (0.70, 0.65) → final
+    #   Total: 6 venues (full top_n)
+    # Deferred: 2 italian (0.60, 0.55) at positions 7, 8
+    # Phase 2 fill: Not needed, already have top_n=6
+    # Expectation: top 6 should NOT have 4th+ italian; should have other cuisines prioritized
+    results = [
+        _make_sv("italian", 0.9, 1),
+        _make_sv("italian", 0.85, 2),
+        _make_sv("italian", 0.80, 3),
+        _make_sv("japanese", 0.75, 4),
+        _make_sv("chinese", 0.70, 5),
+        _make_sv("chinese", 0.65, 6),
+        _make_sv("italian", 0.60, 7),    # 4th italian → deferred
+        _make_sv("italian", 0.55, 8),    # 5th italian → deferred
+    ]
+    out = diversify_results(results, top_n=6, max_same_cuisine=3)
+    top6_cuisines = [sv.venue["cuisine"] for sv in out[:6]]
+    # Should have exactly 3 italian, not 4+
+    assert top6_cuisines.count("italian") == 3, f"Expected 3 italian in top 6, got {top6_cuisines} (count={top6_cuisines.count('italian')})"
+    # Should have other cuisines in the top 6
+    assert "japanese" in top6_cuisines
+    assert "chinese" in top6_cuisines
+
+
 def test_get_cuisine_key_plain_string():
     venue = {"cuisine": "italian"}
     assert _get_cuisine_key(venue) == "italian"
