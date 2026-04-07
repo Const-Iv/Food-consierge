@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from bot.services.dietary import canonicalize_restrictions, dish_conflicts_with_restriction
 from bot.services.dish_matcher import score_dish_for_request
+from bot.services.synonyms import keyword_covered_by_dish
 from bot.services.venue_filter import haversine_km, extract_keywords, extract_modifier_tags, _score_dish
 
 
@@ -798,13 +799,9 @@ def rank_venues(
                 best_dish_score = scored_dishes[0][1]
             if len(keywords) > 1 and matched:
                 covered = set()
-                for d in matched:
-                    dname = (d.get("name") or "").lower()
-                    ddesc = (d.get("description") or "").lower()
-                    dcat = (d.get("category") or "").lower()
-                    for kw in keywords:
-                        if kw in dname or kw in ddesc or kw in dcat:
-                            covered.add(kw)
+                for kw in keywords:
+                    if any(keyword_covered_by_dish(kw, d) for d in matched):
+                        covered.add(kw)
                 kw_coverage = len(covered) / len(keywords)
         else:
             matched = []
