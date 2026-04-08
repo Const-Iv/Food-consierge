@@ -358,6 +358,16 @@ def _user_for_ranking(user: dict | None, normalized: NormalizedRequest) -> dict:
     base["restrictions"] = json.dumps(normalized.hard_restrictions, ensure_ascii=False)
     if normalized.budget_constraint.max_rub is not None:
         base["budget_max"] = normalized.budget_constraint.max_rub
+    # Inject query cuisine bias into preferred_cuisines so ranker scores it
+    if normalized.cuisine_bias:
+        try:
+            existing = json.loads(base.get("preferred_cuisines") or "[]")
+        except Exception:
+            existing = []
+        if normalized.cuisine_bias.lower() not in [c.lower() for c in existing]:
+            base["preferred_cuisines"] = json.dumps(
+                [normalized.cuisine_bias] + existing, ensure_ascii=False
+            )
     return base
 
 
