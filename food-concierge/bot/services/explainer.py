@@ -68,11 +68,11 @@ def _build_short(
     if scores.distance >= 0.95:
         return f"Рядом — {eta_minutes} мин пешком"
 
-    if scores.context_fit >= 0.8:
-        return "Подходит по формату"
-
     if scores.preference_match >= 0.7:
         return "Кухня совпадает с предпочтениями"
+
+    if scores.context_fit >= 0.8:
+        return "Подходит по формату"
 
     if scores.distance >= 0.6:
         return f"До {eta_minutes} мин от вас"

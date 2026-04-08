@@ -387,6 +387,33 @@ def restriction_safety_score(
     return _clamp(safe_count / len(venue_dishes))
 
 
+def _norm_cuisine(s: str) -> str:
+    """Normalize cuisine string: lowercase, strip ' кухня' suffix."""
+    return s.lower().removesuffix(" кухня").removesuffix(" cuisine").strip()
+
+
+# English cuisine tag → Russian root word (for cross-language matching)
+_CUISINE_EN_RU: dict[str, str] = {
+    "georgian": "грузинская",
+    "armenian": "армянская",
+    "uzbek": "узбекская",
+    "azerbaijani": "азербайджанская",
+    "caucasian": "кавказская",
+    "japanese": "японская",
+    "chinese": "китайская",
+    "korean": "корейская",
+    "thai": "тайская",
+    "vietnamese": "вьетнамская",
+    "italian": "итальянская",
+    "french": "французская",
+    "russian": "русская",
+    "european": "европейская",
+    "american": "американская",
+    "mexican": "мексиканская",
+    "indian": "индийская",
+}
+
+
 def preference_match_score(
     venue_cuisine: str | None,
     venue_tags: list[str],
@@ -404,14 +431,22 @@ def preference_match_score(
     try:
         parsed = json.loads(raw_cuisine)
         if isinstance(parsed, list):
-            venue_cuisines_l = {c.lower() for c in parsed}
+            venue_cuisines_l = {_norm_cuisine(c) for c in parsed}
         else:
-            venue_cuisines_l = {str(parsed).lower()}
+            venue_cuisines_l = {_norm_cuisine(str(parsed))}
     except (json.JSONDecodeError, TypeError):
-        venue_cuisines_l = {raw_cuisine.lower()} if raw_cuisine else set()
+        venue_cuisines_l = {_norm_cuisine(raw_cuisine)} if raw_cuisine else set()
 
-    user_l = {c.lower() for c in user_cuisines}
-    tags_l = {t.lower() for t in venue_tags}
+    # Normalize user prefs and expand EN→RU aliases
+    user_l: set[str] = set()
+    for c in user_cuisines:
+        norm = _norm_cuisine(c)
+        user_l.add(norm)
+        ru = _CUISINE_EN_RU.get(norm)
+        if ru:
+            user_l.add(ru)
+
+    tags_l = {_norm_cuisine(t) for t in venue_tags}
 
     # Direct match (any venue cuisine in user prefs)
     if venue_cuisines_l & user_l:
@@ -419,23 +454,31 @@ def preference_match_score(
     # Check tags for any preferred cuisine
     if user_l & tags_l:
         return 0.9
+    # Substring match: e.g. user='грузинская' matches venue='грузинская кухня' after norm
+    for vc in venue_cuisines_l:
+        for uc in user_l:
+            if uc in vc or vc in uc:
+                return 1.0
 
     # Related-cuisine mapping (simplified)
     _related: dict[str, set[str]] = {
-        "japanese": {"asian", "sushi", "ramen"},
-        "chinese": {"asian", "wok"},
-        "korean": {"asian"},
-        "thai": {"asian"},
-        "vietnamese": {"asian"},
-        "italian": {"european", "pizza", "pasta"},
-        "french": {"european"},
-        "georgian": {"caucasian", "кавказская"},
-        "armenian": {"caucasian", "кавказская"},
-        "uzbek": {"central_asian", "среднеазиатская"},
-        "японская": {"азиатская", "суши"},
-        "китайская": {"азиатская", "вок"},
-        "итальянская": {"европейская", "пицца"},
-        "грузинская": {"кавказская"},
+        "japanese": {"asian", "sushi", "ramen", "азиатская", "японская"},
+        "японская": {"азиатская", "суши", "japanese"},
+        "chinese": {"asian", "wok", "азиатская", "китайская"},
+        "китайская": {"азиатская", "вок", "chinese"},
+        "korean": {"asian", "азиатская", "корейская"},
+        "корейская": {"азиатская", "asian", "korean"},
+        "thai": {"asian", "азиатская", "тайская"},
+        "vietnamese": {"asian", "азиатская", "вьетнамская"},
+        "italian": {"european", "pizza", "pasta", "европейская", "итальянская"},
+        "итальянская": {"европейская", "пицца", "italian"},
+        "french": {"european", "европейская", "французская"},
+        "georgian": {"caucasian", "кавказская", "грузинская"},
+        "грузинская": {"кавказская", "caucasian", "georgian"},
+        "armenian": {"caucasian", "кавказская", "армянская"},
+        "армянская": {"кавказская", "caucasian", "armenian"},
+        "uzbek": {"central_asian", "среднеазиатская", "узбекская"},
+        "узбекская": {"среднеазиатская", "uzbek"},
     }
 
     for pref in user_l:
