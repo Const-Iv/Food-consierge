@@ -71,7 +71,7 @@ def main():
         "AND (url_yandex IS NULL OR url_yandex = '')"
 
     cur.execute(f"""
-        SELECT id, name, address, lat, lon
+        SELECT id, name, address, lat, lon, yandex_maps_url
         FROM venues
         WHERE is_active=1
           {where_url}
@@ -113,10 +113,14 @@ def main():
             name = v["name"]
             log.info("[%d] %s", vid, name)
 
-            # Build search query: venue name + Киров
-            query = name + " Киров"
+            # Prefer existing yandex_maps_url (has address), fallback to name search
             import urllib.parse
-            search_url = SEARCH_URL.format(query=urllib.parse.quote(query))
+            yandex_maps_url = v["yandex_maps_url"] if v["yandex_maps_url"] else None
+            if yandex_maps_url:
+                search_url = yandex_maps_url
+            else:
+                query = name + " Киров"
+                search_url = SEARCH_URL.format(query=urllib.parse.quote(query))
 
             try:
                 page.goto(search_url, timeout=WAIT_TIMEOUT, wait_until="domcontentloaded")
