@@ -51,21 +51,32 @@ def _build_short(
 ) -> str:
     avg_check = venue.get("avg_check")
 
+    # Explicit priority — most informative signal wins, not highest numeric score.
+    # budget_fit is almost always 1.0 (no budget set), so it must be last resort.
+
     if relationship_type == "familiar" and scores.personal_affinity >= 0.6:
         return "Вы здесь уже бывали"
 
-    signal_scores = [
-        (scores.distance, f"{eta_minutes} мин пешком от вас"),
-        (scores.budget_fit, "укладывается в бюджет" + (f" ~{avg_check} ₽" if avg_check else "")),
-        (scores.preference_match, "кухня совпадает с предпочтениями"),
-        (scores.menu_coverage, "есть блюда по запросу"),
-        (scores.context_fit, "подходит по формату"),
-    ]
-    signal_scores.sort(key=lambda x: -x[0])
-    best_score, best_label = signal_scores[0]
+    if scores.restriction_safety >= 0.9:
+        return "Подходит под ваши ограничения"
 
-    if best_score >= 0.5:
-        return best_label.capitalize()
+    if scores.menu_coverage >= 0.6:
+        return "Есть блюда по вашему запросу"
+
+    if scores.distance >= 0.95:
+        return f"Рядом — {eta_minutes} мин пешком"
+
+    if scores.context_fit >= 0.8:
+        return "Подходит по формату"
+
+    if scores.preference_match >= 0.7:
+        return "Кухня совпадает с предпочтениями"
+
+    if scores.distance >= 0.6:
+        return f"До {eta_minutes} мин от вас"
+
+    if scores.budget_fit >= 0.7 and avg_check:
+        return f"Укладывается в бюджет ~{avg_check} ₽"
 
     if relationship_type == "new":
         return "Новое место со схожей кухней"
@@ -81,24 +92,28 @@ def _build_bullets(
     avg_check = venue.get("avg_check")
     rating = venue.get("rating_2gis") or venue.get("rating_yandex")
 
+    # Distance — always first context fact
     if scores.distance >= 0.8:
         bullets.append(f"{eta_minutes} мин пешком")
     elif scores.distance >= 0.5:
         bullets.append(f"~{eta_minutes} мин от вас")
 
-    if avg_check and scores.budget_fit >= 0.7:
+    # Check — informative even when budget not set
+    if avg_check:
         bullets.append(f"средний чек {avg_check} ₽")
 
+    # Rating — trust signal
     if rating and rating >= 4.0:
         source = "2ГИС" if venue.get("rating_2gis") else "Яндекс"
         bullets.append(f"рейтинг {rating} на {source}")
 
-    if scores.menu_coverage >= 0.7:
+    # Dish / cuisine match
+    if scores.menu_coverage >= 0.6:
         bullets.append("есть блюда по вашему запросу")
-
-    if scores.preference_match >= 0.7:
+    elif scores.preference_match >= 0.7:
         bullets.append("подходит по кухне")
 
+    # Restriction safety — important when user has restrictions
     if scores.restriction_safety >= 0.9:
         bullets.append("безопасно по ограничениям")
     elif scores.restriction_safety >= 0.7:
@@ -109,9 +124,6 @@ def _build_bullets(
 
     if scores.context_fit >= 0.8 and len(bullets) < 3:
         bullets.append("подходит по формату")
-
-    if scores.service_fit >= 0.8 and len(bullets) < 3:
-        bullets.append("укладывается по времени")
 
     # Ensure minimum 2 bullets
     if len(bullets) < 2 and avg_check:
