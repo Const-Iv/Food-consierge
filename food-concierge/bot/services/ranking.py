@@ -256,12 +256,11 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
         if mode_l in tags_lower or any(mode_l in t for t in tags_lower):
             matches += 1
 
-    base = 1.0 if checks == 0 else _clamp(matches / checks)
-
-    # ---- Detect occasion type from explicit flag + query keywords ----
+    # When occasion is detected, start from neutral base (0.55) so proxy
+    # signals can push score up or down. Without detected occasion and no
+    # hard flags: full 1.0 (no context preference).
     query_lower = (context.get("query") or "").lower()
 
-    # Map explicit occasion context to canonical occasion type
     _occasion_map: dict[str, str] = {
         "meeting": "business",
         "date": "romantic",
@@ -273,7 +272,6 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
     }
     detected_occasion = _occasion_map.get(occasion, "") if occasion else ""
 
-    # Infer occasion from query keywords if not explicitly set
     if not detected_occasion and query_lower:
         _keyword_patterns: list[tuple[str, str]] = [
             (r"роман|свидан|свечах|с женой|с девушкой", "romantic"),
@@ -287,6 +285,11 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
                 detected_occasion = occ_type
                 break
 
+    if checks == 0 and detected_occasion:
+        base = 0.55  # neutral start — occasion signals will move this
+    else:
+        base = 1.0 if checks == 0 else _clamp(matches / checks)
+
     description_lower = (venue.get("description") or "").lower()
 
     # ---- Occasion bonus via venue_occasion module ----
@@ -294,7 +297,7 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
     if detected_occasion:
         occasion_bonus = get_occasion_score(venue, detected_occasion) * 0.6
 
-    # Fallback: direct tag matching for corporate/meeting occasions
+    # Fallback: direct tag matching
     if occasion_bonus == 0.0 and detected_occasion:
         _occasion_tags: dict[str, list[str]] = {
             "meeting": ["переговорн", "деловой", "конференц", "тихо", "wifi", "wi-fi"],
@@ -304,9 +307,69 @@ def context_fit_score(venue: dict, context: dict | None) -> float:
         }
         fallback_keywords = _occasion_tags.get(detected_occasion, [])
         if any(kw in description_lower for kw in fallback_keywords):
-            occasion_bonus = 0.10
+            occasion_bonus = 0.20
         elif any(kw in tags_lower for kw in fallback_keywords):
-            occasion_bonus = 0.08
+            occasion_bonus = 0.15
+
+    # ---- Proxy signals: avg_check + venue_type per occasion ----
+    # Used when explicit occasion tags are absent — common for most venues.
+    avg_check = venue.get("avg_check") or 0
+    venue_type_raw = (venue.get("venue_type") or "").lower()
+    _is_fastfood = any(s in venue_type_raw for s in ["fast", "фаст", "столов", "снэк"])
+    rating = max(
+        float(venue.get("rating_2gis") or 0),
+        float(venue.get("rating_yandex") or 0),
+    )
+
+    if detected_occasion == "romantic":
+        # Fine dining → good for romance; cheap fast food → bad
+        if avg_check >= 1200:
+            occasion_bonus += 0.22
+        elif avg_check >= 700:
+            occasion_bonus += 0.10
+        elif avg_check and avg_check < 400:
+            occasion_bonus -= 0.25
+        if _is_fastfood:
+            occasion_bonus -= 0.35
+        # Cozy / quiet keywords in description
+        if any(kw in description_lower for kw in ["уютн", "интимн", "камин", "свечи", "романтич"]):
+            occasion_bonus += 0.15
+
+    elif detected_occasion == "family":
+        # Children-friendly keywords → strong signal
+        if any(kw in description_lower for kw in ["детск", "семейн", "детское меню", "детская"]):
+            occasion_bonus += 0.30
+        elif any(kw in tags_lower for kw in ["детск", "семейн"]):
+            occasion_bonus += 0.18
+        # Bars → bad for families with kids
+        if "бар" in venue_type_raw or "bar" in venue_type_raw:
+            occasion_bonus -= 0.30
+        # Affordable → slightly better for family
+        if avg_check and avg_check <= 800:
+            occasion_bonus += 0.05
+
+    elif detected_occasion == "business":
+        # Proper restaurant with decent avg_check → credible for business
+        if avg_check >= 700:
+            occasion_bonus += 0.12
+        elif avg_check and avg_check < 300:
+            occasion_bonus -= 0.20
+        if _is_fastfood:
+            occasion_bonus -= 0.30
+        # High rating signals reliable venue
+        if rating >= 4.5:
+            occasion_bonus += 0.12
+        elif rating >= 4.0:
+            occasion_bonus += 0.05
+
+    elif detected_occasion == "celebration":
+        # Spacious / banquet → good; fast food → bad
+        if any(kw in description_lower for kw in ["банкет", "зал", "торжеств", "мероприяти"]):
+            occasion_bonus += 0.25
+        if _is_fastfood:
+            occasion_bonus -= 0.30
+        if avg_check >= 1000:
+            occasion_bonus += 0.10
 
     # ---- Direct tag bonuses for non-occasion query hints ----
     tag_bonus = 0.0
