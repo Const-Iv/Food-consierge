@@ -901,6 +901,7 @@ async def run_decision_engine(
         confidences=confidences,
         user_query=query,
         discovery_pref=_discovery_pref(normalized, user),
+        hard_restrictions=normalized.hard_restrictions or None,
     )
 
     decision_cards: list[DecisionCard] = []

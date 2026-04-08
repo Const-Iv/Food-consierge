@@ -190,6 +190,7 @@ def _build_card(
     scored: ScoredVenue,
     confidence: VenueConfidence | None,
     relationship_type: str,
+    hard_restrictions: list[str] | None = None,
 ) -> RecommendationCard:
     """Build a single RecommendationCard from a ScoredVenue."""
     venue = scored.venue
@@ -209,6 +210,7 @@ def _build_card(
         confidence=confidence,
         eta_minutes=scored.eta_minutes,
         relationship_type=relationship_type,
+        hard_restrictions=hard_restrictions,
     )
     fit_explanation = explanation.short
     fit_bullets = explanation.bullets
@@ -320,6 +322,7 @@ def compose_recommendations(
     user_query: str,
     discovery_pref: str = "balanced",
     max_cards: int = DEFAULT_MAX_CARDS,
+    hard_restrictions: list[str] | None = None,
 ) -> list[RecommendationCard]:
     """Select and compose the final set of recommendation cards.
 
@@ -438,7 +441,7 @@ def compose_recommendations(
         venue_id = sv.venue.get("id")
         conf = confidences.get(venue_id) if venue_id else None
         rel_type = "familiar" if sv.is_familiar else "new"
-        card = _build_card(sv, conf, rel_type)
+        card = _build_card(sv, conf, rel_type, hard_restrictions=hard_restrictions)
 
         if rel_type == "familiar":
             familiar_cards.append(card)
@@ -453,7 +456,7 @@ def compose_recommendations(
         preferred = familiar[0]
         venue_id = preferred.venue.get("id")
         conf = confidences.get(venue_id) if venue_id else None
-        familiar_cards = [_build_card(preferred, conf, "familiar")]
+        familiar_cards = [_build_card(preferred, conf, "familiar", hard_restrictions=hard_restrictions)]
         new_cards = new_cards[: max(0, TARGET_CARDS - 1)]
 
     final_cards = familiar_cards + new_cards

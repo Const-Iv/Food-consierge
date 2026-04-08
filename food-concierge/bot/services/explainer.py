@@ -48,6 +48,7 @@ def _build_short(
     scores: ScoreBreakdown,
     eta_minutes: int,
     relationship_type: str,
+    has_restrictions: bool = False,
 ) -> str:
     avg_check = venue.get("avg_check")
 
@@ -57,7 +58,8 @@ def _build_short(
     if relationship_type == "familiar" and scores.personal_affinity >= 0.6:
         return "Вы здесь уже бывали"
 
-    if scores.restriction_safety >= 0.9:
+    # restriction_safety is meaningful only when user actually has restrictions
+    if has_restrictions and scores.restriction_safety >= 0.9:
         return "Подходит под ваши ограничения"
 
     if scores.menu_coverage >= 0.6:
@@ -170,9 +172,11 @@ def build_explanation(
     confidence: Optional[VenueConfidence],
     eta_minutes: int,
     relationship_type: str,  # "familiar" | "new"
+    hard_restrictions: list[str] | None = None,
 ) -> Explanation:
     """Build template-based explanation from pre-computed facts."""
-    short = _build_short(venue, scores, eta_minutes, relationship_type)
+    has_restrictions = bool(hard_restrictions)
+    short = _build_short(venue, scores, eta_minutes, relationship_type, has_restrictions)
     bullets = _build_bullets(venue, scores, eta_minutes)
     risk_note = _build_risk_note(confidence) if confidence else None
     confidence_phrase = _build_confidence_phrase(confidence) if confidence else "в основном подходит"
