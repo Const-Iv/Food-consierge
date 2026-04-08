@@ -397,8 +397,8 @@ def compose_recommendations(
     all_selected.sort(key=lambda sv: -sv.total_score)
     diverse = apply_diversity_filter(all_selected, DIVERSITY_MIN_DISTANCE_KM)
 
-    # If diversity removed too many, backfill from pool
-    if len(diverse) < MIN_CARDS:
+    # If diversity removed too many, backfill from pool up to TARGET_CARDS
+    if len(diverse) < TARGET_CARDS:
         used_ids = {sv.venue.get("id") for sv in diverse}
         for sv in pool:
             if len(diverse) >= TARGET_CARDS:
@@ -421,7 +421,7 @@ def compose_recommendations(
     # --- Step 5: build cards and order ---
     # Pre-compute composition scores per FR-10.4 before building cards
     _comp_scores: dict[int, float] = {}
-    for sv in diverse:
+    for sv in diverse + extras:
         venue_id = sv.venue.get("id")
         if venue_id:
             affinity = getattr(sv, "personal_affinity", None) or 0.0
@@ -434,7 +434,7 @@ def compose_recommendations(
     familiar_cards: list[RecommendationCard] = []
     new_cards: list[RecommendationCard] = []
 
-    for sv in diverse:
+    for sv in diverse + extras:
         venue_id = sv.venue.get("id")
         conf = confidences.get(venue_id) if venue_id else None
         rel_type = "familiar" if sv.is_familiar else "new"
