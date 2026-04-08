@@ -455,30 +455,34 @@ async def update_profile_endpoint(request: Request, data: ProfileUpdate):
         )
 
     # Geocode addresses
-    if data.home_address is not None:
-        from bot.services.geocoder import geocode_address
-        result = await geocode_address(data.home_address)
-        if result:
-            lat, lon, display = result
-            updates["home_address"] = display
-            updates["home_lat"] = lat
-            updates["home_lon"] = lon
-        else:
-            updates["home_address"] = data.home_address
-            updates["home_lat"] = None
-            updates["home_lon"] = None
+    try:
+        if data.home_address is not None:
+            from bot.services.geocoder import geocode_address
+            result = await geocode_address(data.home_address)
+            if result:
+                lat, lon, display = result
+                updates["home_address"] = display
+                updates["home_lat"] = lat
+                updates["home_lon"] = lon
+            else:
+                updates["home_address"] = data.home_address
+                updates["home_lat"] = None
+                updates["home_lon"] = None
 
-    if data.work_address is not None:
-        from bot.services.geocoder import geocode_address
-        result = await geocode_address(data.work_address)
-        if result:
-            lat, lon, display = result
-            await update_work_location(user["id"], lat=lat, lon=lon, address=display)
-        else:
-            await update_work_location(user["id"], lat=None, lon=None, address=data.work_address)
+        if data.work_address is not None:
+            from bot.services.geocoder import geocode_address
+            result = await geocode_address(data.work_address)
+            if result:
+                lat, lon, display = result
+                await update_work_location(user["id"], lat=lat, lon=lon, address=display)
+            else:
+                await update_work_location(user["id"], lat=None, lon=None, address=data.work_address)
 
-    if updates:
-        await update_user_profile(user["id"], **updates)
+        if updates:
+            await update_user_profile(user["id"], **updates)
+    except Exception:
+        logger.exception("update_profile failed for user=%s updates=%s", user.get("id"), list(updates.keys()))
+        raise HTTPException(status_code=500, detail="Failed to save profile")
 
     return {"status": "ok"}
 
@@ -546,11 +550,8 @@ async def submit_survey(request: Request):
 
 
 @app.post("/api/profile/parse", response_model=ParseProfileResponse)
-async def parse_profile_endpoint(request: Request, req: ParseProfileRequest):
-    """AI-parse free-form text into structured profile fields."""
-    user = await _get_user_by_tg_header(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+async def parse_profile_endpoint(req: ParseProfileRequest):
+    """AI-parse free-form text into structured profile fields. No auth required."""
     from bot.services.profile_parser import parse_profile_text
     parsed = await parse_profile_text(req.text)
     return ParseProfileResponse(

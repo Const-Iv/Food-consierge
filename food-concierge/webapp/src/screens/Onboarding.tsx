@@ -90,7 +90,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
         setPhoneLoading(false)
         if (data?.status === 'sent') {
           const phone = data?.response?.contact?.phone_number
-          const tgId = tg.initDataUnsafe?.user?.id?.toString() ?? '0'
+          const tgId = tg.initDataUnsafe?.user?.id?.toString() ?? ''
           if (phone) {
             try {
               await authPhone(phone, tgId)
@@ -119,7 +119,7 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     setPhoneLoading(true)
     try {
       const tg = getTgWebApp()
-      const tgId = tg?.initDataUnsafe?.user?.id?.toString() ?? '0'
+      const tgId = tg?.initDataUnsafe?.user?.id?.toString() ?? ''
       await authPhone(manualPhone.trim(), tgId)
       setStep('consents')
     } catch {
@@ -131,8 +131,8 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
   const finishAsGuest = async () => {
     try {
       const tg = getTgWebApp()
-      const tgId = tg?.initDataUnsafe?.user?.id?.toString() ?? '0'
-      if (tgId !== '0') await authPhone(`tg_${tgId}`, tgId)
+      const tgId = tg?.initDataUnsafe?.user?.id?.toString() ?? ''
+      if (tgId) await authPhone(`tg_${tgId}`, tgId)
       await updateProfile({ is_guest: 1, onboarding_done: 1 })
     } catch { /* best-effort */ }
     onComplete()
@@ -204,6 +204,8 @@ export default function Onboarding({ onComplete, skipPhone = false }: Props) {
     const tg = getTgWebApp()
     if (tg?.requestContact) {
       handleRequestPhone()
+    } else {
+      setShowManual(true)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])

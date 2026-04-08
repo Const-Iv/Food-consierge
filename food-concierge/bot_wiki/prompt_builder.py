@@ -64,8 +64,8 @@ def build_prompt(
         cuisine = block["cuisine"]
         rating = block["rating"]
         distance_km = block["distance_km"]
-        # 250 chars: enough to include Блюда: section, but keeps prompt compact
-        prompt_text = (block["prompt_text"] or "")[:250]
+        # 180 chars: enough for dishes section, keeps prompt under ~2k tokens total
+        prompt_text = (block["prompt_text"] or "")[:180]
 
         lines.append(
             f"{idx}. ID={venue_id} | {name} | {cuisine} | ⭐{rating} | {distance_km:.1f}км"
