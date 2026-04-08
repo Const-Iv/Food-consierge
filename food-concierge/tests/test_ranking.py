@@ -151,7 +151,7 @@ def test_pref_direct_match():
     assert preference_match_score("italian", [], ["italian"]) == 1.0
 
 def test_pref_no_user_prefs():
-    assert preference_match_score("italian", [], []) == 0.7
+    assert preference_match_score("italian", [], []) == 0.5
 
 def test_pref_no_match():
     assert preference_match_score("mexican", [], ["italian"]) == 0.3

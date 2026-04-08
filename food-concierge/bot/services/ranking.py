@@ -424,7 +424,7 @@ def preference_match_score(
     1.0 = direct match, 0.5 = partial/related, 0.3 = no match.
     """
     if not user_cuisines:
-        return 0.7  # user has no preferences set — neutral-positive
+        return 0.5  # user has no preferences set — neutral, no bonus
 
     # venue_cuisine may be a JSON array string like '["asian", "italian"]'
     raw_cuisine = venue_cuisine or ""
