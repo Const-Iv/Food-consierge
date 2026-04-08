@@ -897,7 +897,7 @@ async def run_decision_engine(
         ]
 
     cards = compose_recommendations(
-        scored_venues=scored[:12],
+        scored_venues=scored,
         confidences=confidences,
         user_query=query,
         discovery_pref=_discovery_pref(normalized, user),
