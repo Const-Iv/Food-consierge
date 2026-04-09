@@ -82,9 +82,13 @@ def _score_dish(dish: dict, keywords: list[str], budget_max: int, query_phrase: 
 
     score = 0.0
     name_hits = 0
+    name_words = [w for w in name.split() if len(w) >= 3]
     for kw in keywords:
         if kw in name:
             score += 3.0       # совпадение в названии — самый сильный сигнал
+            name_hits += 1
+        elif any(w in kw for w in name_words if len(w) >= 4):
+            score += 2.5       # стем-матч: "шашлык" в "шашлыков"
             name_hits += 1
         elif kw in category:
             score += 2.0       # совпадение в категории — "бургер" в категории "Бургеры"
