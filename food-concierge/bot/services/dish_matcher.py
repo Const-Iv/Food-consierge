@@ -25,7 +25,7 @@ EXACT_DISH_ALIASES: dict[str, tuple[str, ...]] = {
     "cutlet_mash": ("котлет", "пюре", "cutlet", "mash"),
     "noodle": ("лапш", "удон", "noodle", "udon"),
     "shakshuka": ("шакшук", "shakshuka"),
-    "kebab": ("кебаб", "kebab"),
+    "kebab": ("шашлык", "шашлыч", "кебаб", "kebab"),
     "hummus": ("хумус", "hummus", "пита", "pita"),
 }
 
@@ -71,9 +71,12 @@ def score_dish_for_request(
     carbs = float(dish.get("carbs_g") or 0)
     score = 0.0
 
+    name_words = [w for w in name.split() if len(w) >= 3]
     for keyword in keywords:
         if keyword in name:
             score += 3.0
+        elif any(w in keyword for w in name_words if len(w) >= 4):
+            score += 2.5  # stem match: "шашлык" in "шашлыков"
         elif keyword in text:
             score += 1.2
 

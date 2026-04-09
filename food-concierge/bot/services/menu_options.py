@@ -84,8 +84,8 @@ _ALCOHOL_CATEGORIES = [
     "скотч", "бренди", "ликёр", "ликер", "сидр", "эль", "портер",
     "медовух", "ром", "аперит", "аперол", "амаретто", "глинтвейн",
 ]
-# Non-food items (hookah, entertainment) — always excluded from meal combos
-_NON_FOOD_CATEGORIES = ["кальян"]
+# Non-food items (hookah, entertainment, condiments) — always excluded from meal combos
+_NON_FOOD_CATEGORIES = ["кальян", "соус", "добавк", "специ", "приправ", "хлеб к"]
 _DESSERT_CATEGORIES = ["десерт", "выпечк", "торт", "пирож", "мороженое"]
 
 # Course type mapping: category keywords → broad course type (for diversity)
@@ -720,7 +720,17 @@ def generate_menu_options(
         _count1 = 2
     _count2 = 2  # option 2 always 2 dishes (contrast/alternative)
 
+    # Party size: scale dish counts and budget for groups (≥2 people)
+    # Option 1 = "на стол" (shared spread), Option 2 = individual portions
+    if _party_size >= 2:
+        # "На стол": diverse spread — 1 dish per person + extras, cap at 6
+        _count1 = min(_party_size + 2, 6)
+        # "Каждому": individual portions — 1-2 per person, cap at 5
+        _count2 = min(_party_size, 5)
+        budget_max = budget_max * _party_size
+
     # Enforce 1 dish per course type for solo diner (prevents 2 pizzas, 2 salads)
+    # For groups: allow repeats (2 шашлыка etc.)
     _enforce_diversity = _solo
 
     source_pool1 = safe_matched if role1 == "query_match" and safe_matched else safe_dishes
@@ -794,7 +804,13 @@ def generate_menu_options(
             option2.role = "premium"
             option2.role_label = ROLE_LABELS.get("premium", "На максимум")
 
-    # 4. Collect results
+    # 4. Collect results — annotate group labels
+    if _party_size >= 2:
+        if option1:
+            option1.role_label = f"На стол ({_party_size} чел.)"
+        if option2:
+            option2.role_label = f"Каждому (~{budget_max // _party_size}₽/чел.)"
+
     options: list[MenuOption] = []
     if option1:
         options.append(option1)
