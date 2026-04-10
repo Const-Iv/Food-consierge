@@ -88,12 +88,12 @@ def require_role(*allowed_roles: str) -> Callable:
 
     async def _check(
         request: Request,
-        admin_session: str | None = Cookie(None),
         cabinet_session: str | None = Cookie(None),
         dashboard_user_id: str | None = Cookie(None),
         x_dashboard_user_id: str | None = Header(None),
     ) -> dict:
         # 0. Admin password session cookie (password-based login)
+        admin_session = request.cookies.get("admin_session")
         if admin_session and verify_admin_session(admin_session):
             return {"user_id": 0, "role": "admin"}
 
