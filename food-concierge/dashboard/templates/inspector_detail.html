@@ -1,39 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Request #{{ snapshot.id }} — Inspector{% endblock %}
+{% block title %}Запрос #{{ snapshot.id }} — Инспектор{% endblock %}
 
 {% block content %}
 <div class="mb-6 flex items-center justify-between">
     <div>
-        <a href="/inspector" class="text-amber-800 hover:underline text-sm">&larr; Back to search</a>
-        <h1 class="text-2xl font-bold text-gray-900 mt-1">Request #{{ snapshot.id }}</h1>
+        <a href="/inspector" class="text-amber-800 hover:underline text-sm">&larr; Назад к поиску</a>
+        <h1 class="text-2xl font-bold text-gray-900 mt-1">Запрос #{{ snapshot.id }}</h1>
     </div>
     <span class="text-sm text-gray-500">{{ snapshot.created_at }}</span>
 </div>
 
 <!-- Tab Navigation -->
 <div class="flex space-x-1 mb-6 border-b border-gray-200" id="tabs">
-    <button onclick="showTab('snapshot')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-amber-800 text-amber-800" data-tab="snapshot">Snapshot</button>
-    <button onclick="showTab('scoring')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="scoring">Scoring ({{ candidates|length }})</button>
-    <button onclick="showTab('response')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="response">Response</button>
-    <button onclick="showTab('feedback')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="feedback">Feedback ({{ feedback|length }})</button>
+    <button onclick="showTab('snapshot')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-amber-800 text-amber-800" data-tab="snapshot">Снимок</button>
+    <button onclick="showTab('scoring')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="scoring">Оценки ({{ candidates|length }})</button>
+    <button onclick="showTab('response')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="response">Ответ</button>
+    <button onclick="showTab('feedback')" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="feedback">Обратная связь ({{ feedback|length }})</button>
 </div>
 
 <!-- Snapshot Tab -->
 <div id="tab-snapshot" class="tab-content">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-lg shadow p-6">
-            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Request Info</h3>
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Данные запроса</h3>
             <dl class="space-y-2">
                 <div class="flex justify-between">
-                    <dt class="text-sm text-gray-500">User</dt>
-                    <dd class="text-sm font-medium text-gray-900">{{ snapshot.username or 'anon' }} {% if snapshot.telegram_id %}(tg:{{ snapshot.telegram_id }}){% endif %}</dd>
+                    <dt class="text-sm text-gray-500">Пользователь</dt>
+                    <dd class="text-sm font-medium text-gray-900">{{ snapshot.username or 'аноним' }} {% if snapshot.telegram_id %}(tg:{{ snapshot.telegram_id }}){% endif %}</dd>
                 </div>
                 <div class="flex justify-between">
-                    <dt class="text-sm text-gray-500">Query</dt>
+                    <dt class="text-sm text-gray-500">Запрос</dt>
                     <dd class="text-sm font-medium text-gray-900">{{ snapshot.query_text or '-' }}</dd>
                 </div>
                 <div class="flex justify-between">
-                    <dt class="text-sm text-gray-500">Location</dt>
+                    <dt class="text-sm text-gray-500">Местоположение</dt>
                     <dd class="text-sm font-medium text-gray-900">
                         {% if snapshot.lat and snapshot.lon %}
                         {{ "%.4f"|format(snapshot.lat) }}, {{ "%.4f"|format(snapshot.lon) }}
@@ -41,13 +41,13 @@
                     </dd>
                 </div>
                 <div class="flex justify-between">
-                    <dt class="text-sm text-gray-500">Created</dt>
+                    <dt class="text-sm text-gray-500">Создано</dt>
                     <dd class="text-sm font-medium text-gray-900">{{ snapshot.created_at }}</dd>
                 </div>
             </dl>
         </div>
         <div class="bg-white rounded-lg shadow p-6">
-            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Context</h3>
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Контекст</h3>
             {% if snapshot.context %}
             <dl class="space-y-2">
                 {% for key, val in snapshot.context.items() %}
@@ -58,7 +58,7 @@
                 {% endfor %}
             </dl>
             {% else %}
-            <p class="text-sm text-gray-400">No context data</p>
+            <p class="text-sm text-gray-400">Данные контекста отсутствуют</p>
             {% endif %}
         </div>
     </div>
@@ -70,12 +70,12 @@
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rank</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Venue</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total Score</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Breakdown</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Selected</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rejection</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Место</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Заведение</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Итог</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Разбивка баллов</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Выбрано</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Причина отклонения</th>
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
@@ -99,16 +99,16 @@
                     </td>
                     <td class="px-4 py-3 text-sm">
                         {% if c.is_selected %}
-                        <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-semibold">Yes</span>
+                        <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-semibold">Да</span>
                         {% else %}
-                        <span class="text-gray-400">No</span>
+                        <span class="text-gray-400">Нет</span>
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-sm text-gray-500">{{ c.rejection_reason or '-' }}</td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-gray-500">No candidates recorded</td>
+                    <td colspan="6" class="px-4 py-8 text-center text-gray-500">Кандидаты не записаны</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -121,17 +121,17 @@
     {% if response %}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div class="bg-white rounded-lg shadow p-4">
-            <div class="text-xs font-medium text-gray-500 uppercase">Model</div>
+            <div class="text-xs font-medium text-gray-500 uppercase">Модель</div>
             <div class="text-lg font-semibold text-gray-900 mt-1">{{ response.model_used or '-' }}</div>
         </div>
         <div class="bg-white rounded-lg shadow p-4">
-            <div class="text-xs font-medium text-gray-500 uppercase">Latency</div>
+            <div class="text-xs font-medium text-gray-500 uppercase">Задержка</div>
             <div class="text-lg font-semibold {{ 'text-red-600' if response.latency_ms and response.latency_ms > 5000 else 'text-gray-900' }} mt-1">
-                {{ response.latency_ms or '-' }}ms
+                {{ response.latency_ms or '-' }}мс
             </div>
         </div>
         <div class="bg-white rounded-lg shadow p-4">
-            <div class="text-xs font-medium text-gray-500 uppercase">Cards</div>
+            <div class="text-xs font-medium text-gray-500 uppercase">Карточки</div>
             <div class="text-lg font-semibold text-gray-900 mt-1">{{ response.cards|length }}</div>
         </div>
     </div>
@@ -146,7 +146,7 @@
     </div>
     {% endif %}
     {% else %}
-    <div class="bg-white rounded-lg shadow p-8 text-center text-gray-500">No response recorded</div>
+    <div class="bg-white rounded-lg shadow p-8 text-center text-gray-500">Ответ не записан</div>
     {% endif %}
 </div>
 
@@ -158,11 +158,11 @@
             <thead class="bg-gray-50">
                 <tr>
                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Venue</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rating</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Detail</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Заведение</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Оценка</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Тип</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Детали</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Дата</th>
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
@@ -186,7 +186,7 @@
         </table>
     </div>
     {% else %}
-    <div class="bg-white rounded-lg shadow p-8 text-center text-gray-500">No feedback events found</div>
+    <div class="bg-white rounded-lg shadow p-8 text-center text-gray-500">События обратной связи не найдены</div>
     {% endif %}
 </div>
 {% endblock %}

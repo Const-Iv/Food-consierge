@@ -14,6 +14,28 @@ from dashboard.auth import require_role
 router = APIRouter(dependencies=[Depends(require_role("admin", "operator"))])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
+_FEATURE_KEYS = [
+    "wifi", "terrace", "kids_room", "parking", "dine_in",
+    "takeaway", "delivery", "reservations", "bar", "live_music",
+    "hookah", "non_smoking", "banquet", "karaoke",
+]
+
+
+def _parse_features_from_form(form_data: dict) -> dict:
+    """Extract feature checkboxes from form into a features dict."""
+    return {key: bool(form_data.get(f"feat_{key}")) for key in _FEATURE_KEYS}
+
+
+def _parse_venue_features(tags_json_str: str | None) -> dict:
+    """Parse venue_features from tags_json string."""
+    if not tags_json_str:
+        return {}
+    try:
+        tags = json.loads(tags_json_str)
+        return tags.get("features", {})
+    except Exception:
+        return {}
+
 
 @router.get("/venues", response_class=HTMLResponse)
 async def venues_list(
@@ -93,49 +115,61 @@ async def venue_create_form(request: Request):
         "id": None, "name": "", "address": "", "lat": None, "lon": None,
         "cuisine": "", "avg_check": None, "phone": "", "maps_url": "",
         "yandex_maps_url": "", "venue_type": "", "rating_2gis": None,
-        "rating_yandex": None, "review_snippet": "", "is_active": 1,
-        "instagram": "", "vk": "", "telegram": "", "website": "",
+        "rating_yandex": None, "review_snippet": "", "description": "",
+        "is_active": 1, "instagram": "", "vk": "", "telegram": "",
+        "website": "", "tags_json": "{}",
     }
     return templates.TemplateResponse("venue_edit.html", {
         "request": request,
         "venue": venue,
         "is_new": True,
+        "venue_features": {},
     })
 
 
 @router.post("/venues/create")
-async def venue_create(
-    request: Request,
-    name: str = Form(...),
-    address: str = Form(""),
-    lat: str = Form(""),
-    lon: str = Form(""),
-    cuisine: str = Form(""),
-    avg_check: str = Form(""),
-    phone: str = Form(""),
-    maps_url: str = Form(""),
-    yandex_maps_url: str = Form(""),
-    venue_type: str = Form(""),
-    review_snippet: str = Form(""),
-    instagram: str = Form(""),
-    vk: str = Form(""),
-    telegram: str = Form(""),
-    website: str = Form(""),
-):
+async def venue_create(request: Request):
     """Create a new venue."""
+    form = await request.form()
+    features = _parse_features_from_form(form)
+    tags_json_str = json.dumps({"features": features}, ensure_ascii=False)
+
+    name = form.get("name", "")
+    address = form.get("address", "")
+    lat = form.get("lat", "")
+    lon = form.get("lon", "")
+    cuisine = form.get("cuisine", "")
+    avg_check = form.get("avg_check", "")
+    phone = form.get("phone", "")
+    maps_url = form.get("maps_url", "")
+    yandex_maps_url = form.get("yandex_maps_url", "")
+    venue_type = form.get("venue_type", "")
+    review_snippet = form.get("review_snippet", "")
+    description = form.get("description", "")
+    rating_2gis = form.get("rating_2gis", "")
+    rating_yandex = form.get("rating_yandex", "")
+    instagram = form.get("instagram", "")
+    vk = form.get("vk", "")
+    telegram = form.get("telegram", "")
+    website = form.get("website", "")
+
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute("""
             INSERT INTO venues (name, address, lat, lon, cuisine, avg_check, phone,
                                 maps_url, yandex_maps_url, venue_type, review_snippet,
-                                instagram, vk, telegram, website, is_active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                                description, rating_2gis, rating_yandex,
+                                instagram, vk, telegram, website, tags_json, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
         """, (
             name, address or None,
             float(lat) if lat else None, float(lon) if lon else None,
             cuisine or None, int(avg_check) if avg_check else None,
             phone or None, maps_url or None, yandex_maps_url or None,
-            venue_type or None, review_snippet or None,
+            venue_type or None, review_snippet or None, description or None,
+            float(rating_2gis) if rating_2gis else None,
+            float(rating_yandex) if rating_yandex else None,
             instagram or None, vk or None, telegram or None, website or None,
+            tags_json_str,
         ))
         await db.commit()
     return RedirectResponse(url="/venues", status_code=303)
@@ -151,6 +185,8 @@ async def venue_edit_form(request: Request, venue_id: int):
         if not venue:
             return HTMLResponse("<h1>Venue not found</h1>", status_code=404)
 
+        venue = dict(venue)
+
         # Get other venues for merge dropdown
         async with db.execute(
             "SELECT id, name, address FROM venues WHERE id != ? AND is_active = 1 ORDER BY name",
@@ -158,54 +194,90 @@ async def venue_edit_form(request: Request, venue_id: int):
         ) as cur:
             other_venues = [dict(r) for r in await cur.fetchall()]
 
+        # Count dishes for this venue
+        async with db.execute(
+            "SELECT COUNT(*) FROM dishes WHERE venue_id = ? AND is_available = 1",
+            (venue_id,),
+        ) as cur:
+            venue_dish_count = (await cur.fetchone())[0]
+
+    venue_features = _parse_venue_features(venue.get("tags_json"))
+
     return templates.TemplateResponse("venue_edit.html", {
         "request": request,
-        "venue": dict(venue),
+        "venue": venue,
         "is_new": False,
         "other_venues": other_venues,
+        "venue_dish_count": venue_dish_count,
+        "venue_features": venue_features,
     })
 
 
 @router.post("/venues/{venue_id}/edit")
-async def venue_edit_save(
-    request: Request,
-    venue_id: int,
-    name: str = Form(...),
-    address: str = Form(""),
-    lat: str = Form(""),
-    lon: str = Form(""),
-    cuisine: str = Form(""),
-    avg_check: str = Form(""),
-    phone: str = Form(""),
-    maps_url: str = Form(""),
-    yandex_maps_url: str = Form(""),
-    venue_type: str = Form(""),
-    review_snippet: str = Form(""),
-    instagram: str = Form(""),
-    vk: str = Form(""),
-    telegram: str = Form(""),
-    website: str = Form(""),
-):
+async def venue_edit_save(request: Request, venue_id: int):
     """Save venue edits."""
+    form = await request.form()
+
+    name = form.get("name", "")
+    address = form.get("address", "")
+    lat = form.get("lat", "")
+    lon = form.get("lon", "")
+    cuisine = form.get("cuisine", "")
+    avg_check = form.get("avg_check", "")
+    phone = form.get("phone", "")
+    maps_url = form.get("maps_url", "")
+    yandex_maps_url = form.get("yandex_maps_url", "")
+    venue_type = form.get("venue_type", "")
+    review_snippet = form.get("review_snippet", "")
+    description = form.get("description", "")
+    rating_2gis = form.get("rating_2gis", "")
+    rating_yandex = form.get("rating_yandex", "")
+    instagram = form.get("instagram", "")
+    vk = form.get("vk", "")
+    telegram = form.get("telegram", "")
+    website = form.get("website", "")
+
+    new_features = _parse_features_from_form(form)
+
     async with aiosqlite.connect(get_db_path()) as db:
+        # Load existing tags_json to preserve other keys (business_lunch, promotions, etc.)
+        async with db.execute("SELECT tags_json FROM venues WHERE id = ?", (venue_id,)) as cur:
+            row = await cur.fetchone()
+        existing_tags = {}
+        if row and row[0]:
+            try:
+                existing_tags = json.loads(row[0])
+            except Exception:
+                pass
+        existing_tags["features"] = new_features
+        new_tags_json = json.dumps(existing_tags, ensure_ascii=False)
+
         await db.execute("""
             UPDATE venues SET
                 name = ?, address = ?, lat = ?, lon = ?, cuisine = ?,
                 avg_check = ?, phone = ?, maps_url = ?, yandex_maps_url = ?,
-                venue_type = ?, review_snippet = ?,
-                instagram = ?, vk = ?, telegram = ?, website = ?
+                venue_type = ?, review_snippet = ?, description = ?,
+                rating_2gis = ?, rating_yandex = ?,
+                instagram = ?, vk = ?, telegram = ?, website = ?,
+                tags_json = ?
             WHERE id = ?
         """, (
             name, address or None,
             float(lat) if lat else None, float(lon) if lon else None,
             cuisine or None, int(avg_check) if avg_check else None,
             phone or None, maps_url or None, yandex_maps_url or None,
-            venue_type or None, review_snippet or None,
+            venue_type or None, review_snippet or None, description or None,
+            float(rating_2gis) if rating_2gis else None,
+            float(rating_yandex) if rating_yandex else None,
             instagram or None, vk or None, telegram or None, website or None,
+            new_tags_json,
             venue_id,
         ))
         await db.commit()
-    await log_audit("edit", "venue", venue_id, new_value={"name": name, "cuisine": cuisine}, actor="admin")
+
+    await log_audit("edit", "venue", venue_id,
+                    new_value={"name": name, "cuisine": cuisine, "features": new_features},
+                    actor="admin")
     return RedirectResponse(url=f"/venues/{venue_id}/edit", status_code=303)
 
 

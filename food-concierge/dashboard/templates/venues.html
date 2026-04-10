@@ -1,72 +1,72 @@
 {% extends "base.html" %}
-{% block title %}Venues — Food Concierge{% endblock %}
+{% block title %}Заведения — Food Concierge{% endblock %}
 
 {% block content %}
 <div class="mb-6 flex items-center justify-between">
     <div>
-        <h1 class="text-2xl font-bold text-gray-900">Venue Catalog</h1>
-        <p class="text-sm text-gray-500 mt-1">{{ total }} venues total</p>
+        <h1 class="text-2xl font-bold text-gray-900">Каталог заведений</h1>
+        <p class="text-sm text-gray-500 mt-1">{{ total }} заведений всего</p>
     </div>
     <a href="/venues/create" class="bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">
-        + New Venue
+        + Добавить заведение
     </a>
 </div>
 
-<!-- Filters -->
+<!-- Фильтры -->
 <div class="bg-white rounded-lg shadow p-4 mb-6">
     <form method="GET" action="/venues" class="flex flex-wrap gap-4 items-end">
         <div>
-            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">City / Address</label>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Город / Адрес</label>
             <input type="text" name="city" value="{{ filters.city }}"
                    class="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500"
-                   placeholder="Search address...">
+                   placeholder="Искать по адресу...">
         </div>
         <div>
-            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Has Menu</label>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Есть меню</label>
             <select name="has_menu" class="border border-gray-300 rounded-md px-3 py-2 text-sm">
-                <option value="">Any</option>
-                <option value="1" {{ 'selected' if filters.has_menu == '1' }}>Yes</option>
-                <option value="0" {{ 'selected' if filters.has_menu == '0' }}>No</option>
+                <option value="">Любой</option>
+                <option value="1" {{ 'selected' if filters.has_menu == '1' }}>Да</option>
+                <option value="0" {{ 'selected' if filters.has_menu == '0' }}>Нет</option>
             </select>
         </div>
         <div>
-            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Has Phone</label>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Есть телефон</label>
             <select name="has_phone" class="border border-gray-300 rounded-md px-3 py-2 text-sm">
-                <option value="">Any</option>
-                <option value="1" {{ 'selected' if filters.has_phone == '1' }}>Yes</option>
-                <option value="0" {{ 'selected' if filters.has_phone == '0' }}>No</option>
+                <option value="">Любой</option>
+                <option value="1" {{ 'selected' if filters.has_phone == '1' }}>Да</option>
+                <option value="0" {{ 'selected' if filters.has_phone == '0' }}>Нет</option>
             </select>
         </div>
         <div>
-            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Active</label>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Активно</label>
             <select name="is_active" class="border border-gray-300 rounded-md px-3 py-2 text-sm">
-                <option value="">Any</option>
-                <option value="1" {{ 'selected' if filters.is_active == '1' }}>Active</option>
-                <option value="0" {{ 'selected' if filters.is_active == '0' }}>Inactive</option>
+                <option value="">Любой</option>
+                <option value="1" {{ 'selected' if filters.is_active == '1' }}>Активно</option>
+                <option value="0" {{ 'selected' if filters.is_active == '0' }}>Неактивно</option>
             </select>
         </div>
         <div>
-            <button type="submit" class="bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Filter</button>
-            <a href="/venues" class="ml-2 text-sm text-gray-500 hover:text-gray-700">Clear</a>
+            <button type="submit" class="bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">Найти</button>
+            <a href="/venues" class="ml-2 text-sm text-gray-500 hover:text-gray-700">Сбросить</a>
         </div>
     </form>
 </div>
 
-<!-- Venues Table -->
+<!-- Таблица заведений -->
 <div class="bg-white rounded-lg shadow overflow-hidden">
     <table class="min-w-full divide-y divide-gray-200">
         <thead class="bg-gray-50">
             <tr>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Address</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cuisine</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Avg Check</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Menu</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Socials</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rating</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Active</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Название</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Адрес</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Кухня</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Средний чек</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Телефон</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Меню</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Соцсети</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Рейтинг</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Активно</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Действия</th>
             </tr>
         </thead>
         <tbody class="bg-white divide-y divide-gray-200">
@@ -82,14 +82,14 @@
                     {% if v.phone %}
                     <span class="text-green-600">{{ v.phone }}</span>
                     {% else %}
-                    <span class="text-red-400">missing</span>
+                    <span class="text-red-400">нет</span>
                     {% endif %}
                 </td>
                 <td class="px-4 py-3 text-sm">
                     {% if v.menu_count > 0 %}
-                    <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs font-semibold">{{ v.dish_count }} dishes</span>
+                    <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs font-semibold">{{ v.dish_count }} блюд</span>
                     {% else %}
-                    <span class="bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-xs font-semibold">no menu</span>
+                    <span class="bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-xs font-semibold">нет меню</span>
                     {% endif %}
                 </td>
                 <td class="px-4 py-3 text-sm">
@@ -97,26 +97,26 @@
                         {% if v.instagram %}<a href="{{ v.instagram }}" target="_blank" title="Instagram" class="text-pink-500 hover:text-pink-700 text-base">IG</a>{% endif %}
                         {% if v.vk %}<a href="{{ v.vk }}" target="_blank" title="VK" class="text-blue-600 hover:text-blue-800 text-base">VK</a>{% endif %}
                         {% if v.telegram %}<a href="{{ v.telegram }}" target="_blank" title="Telegram" class="text-sky-500 hover:text-sky-700 text-base">TG</a>{% endif %}
-                        {% if v.website %}<a href="{{ v.website }}" target="_blank" title="Website" class="text-gray-500 hover:text-gray-700 text-base">WEB</a>{% endif %}
+                        {% if v.website %}<a href="{{ v.website }}" target="_blank" title="Сайт" class="text-gray-500 hover:text-gray-700 text-base">WEB</a>{% endif %}
                         {% if not v.instagram and not v.vk and not v.telegram and not v.website %}
-                        <span class="text-red-300 text-xs">none</span>
+                        <span class="text-red-300 text-xs">нет</span>
                         {% endif %}
                     </div>
                 </td>
                 <td class="px-4 py-3 text-sm text-gray-500">{{ v.rating_2gis or '-' }}</td>
                 <td class="px-4 py-3 text-sm">
                     {% if v.is_active %}
-                    <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs font-semibold">active</span>
+                    <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs font-semibold">активно</span>
                     {% else %}
-                    <span class="bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full text-xs font-semibold">inactive</span>
+                    <span class="bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full text-xs font-semibold">неактивно</span>
                     {% endif %}
                 </td>
                 <td class="px-4 py-3 text-sm">
                     <div class="flex space-x-2">
-                        <a href="/venues/{{ v.id }}/edit" class="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded hover:bg-amber-200">Edit</a>
+                        <a href="/venues/{{ v.id }}/edit" class="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded hover:bg-amber-200">Изменить</a>
                         <form method="POST" action="/venues/{{ v.id }}/toggle" class="inline">
                             <button type="submit" class="text-xs {{ 'bg-red-100 text-red-800 hover:bg-red-200' if v.is_active else 'bg-green-100 text-green-800 hover:bg-green-200' }} px-2 py-1 rounded">
-                                {{ 'Deactivate' if v.is_active else 'Activate' }}
+                                {{ 'Деактивировать' if v.is_active else 'Активировать' }}
                             </button>
                         </form>
                     </div>
@@ -140,17 +140,17 @@
     </table>
 </div>
 
-<!-- Pagination -->
+<!-- Пагинация -->
 {% if total_pages > 1 %}
 <div class="flex justify-center mt-6 space-x-2">
     {% if page > 1 %}
     <a href="/venues?page={{ page - 1 }}&city={{ filters.city }}&has_menu={{ filters.has_menu }}&has_phone={{ filters.has_phone }}&is_active={{ filters.is_active }}"
-       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Prev</a>
+       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Назад</a>
     {% endif %}
-    <span class="px-3 py-2 text-sm text-gray-500">Page {{ page }} of {{ total_pages }}</span>
+    <span class="px-3 py-2 text-sm text-gray-500">Страница {{ page }} из {{ total_pages }}</span>
     {% if page < total_pages %}
     <a href="/venues?page={{ page + 1 }}&city={{ filters.city }}&has_menu={{ filters.has_menu }}&has_phone={{ filters.has_phone }}&is_active={{ filters.is_active }}"
-       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Next</a>
+       class="px-3 py-2 rounded bg-gray-200 text-gray-700 text-sm hover:bg-gray-300">Далее</a>
     {% endif %}
 </div>
 {% endif %}
