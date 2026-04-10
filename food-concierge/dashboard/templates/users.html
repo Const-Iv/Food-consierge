@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Пользователи — Food Concierge{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-gray-900">Пользователи бота</h1>
+    <p class="text-sm text-gray-500 mt-1">{{ total }} зарегистрировано</p>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 border-b border-gray-100">
+        <tr>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">ID</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Платформа</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Имя</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Телефон</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Онбординг</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Роль</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Бюджет</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Кухни</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Ограничения</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Адрес</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Отзывы</th>
+          <th class="px-4 py-3 text-left font-semibold text-gray-600">Дата</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for u in users %}
+        <tr class="hover:bg-gray-50 transition-colors">
+          <td class="px-4 py-3 text-gray-400 text-xs">{{ u.id }}</td>
+          <td class="px-4 py-3">
+            {% if u.platform == 'telegram' %}
+            <span class="inline-flex items-center gap-1 text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium">
+              TG
+            </span>
+            {% elif u.platform == 'webapp' %}
+            <span class="inline-flex items-center gap-1 text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-medium">
+              Web
+            </span>
+            {% elif u.platform %}
+            <span class="inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
+              {{ u.platform }}
+            </span>
+            {% else %}
+            <span class="text-gray-300">—</span>
+            {% endif %}
+            {% if u.platform_id %}
+            <div class="text-xs text-gray-400 mt-0.5">{{ u.platform_id }}</div>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 font-medium text-gray-800">
+            {% if u.username %}@{{ u.username }}{% else %}<span class="text-gray-300">—</span>{% endif %}
+          </td>
+          <td class="px-4 py-3 text-gray-600">{{ u.phone or '—' }}</td>
+          <td class="px-4 py-3">
+            {% if u.onboarding_done %}
+            <span class="inline-block w-2 h-2 rounded-full bg-green-400" title="Завершён"></span>
+            {% else %}
+            <span class="inline-block w-2 h-2 rounded-full bg-gray-300" title="Не завершён"></span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3">
+            {% if u.role == 'admin' %}
+            <span class="text-xs bg-red-50 text-red-700 px-2 py-0.5 rounded font-medium">admin</span>
+            {% elif u.role and u.role != 'user' %}
+            <span class="text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded">{{ u.role }}</span>
+            {% else %}
+            <span class="text-gray-300 text-xs">user</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-gray-600 text-xs">
+            {% if u.budget_min is not none and u.budget_max %}
+            {{ u.budget_min }}–{{ u.budget_max }}₽
+            {% else %}
+            <span class="text-gray-300">—</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3">
+            {% if u.cuisines_list %}
+            {% for c in u.cuisines_list[:3] %}
+            <span class="inline-block text-xs bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded mr-0.5">{{ c }}</span>
+            {% endfor %}
+            {% if u.cuisines_list|length > 3 %}
+            <span class="text-xs text-gray-400">+{{ u.cuisines_list|length - 3 }}</span>
+            {% endif %}
+            {% else %}
+            <span class="text-gray-300">—</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3">
+            {% if u.restrictions %}
+            <span class="text-xs bg-yellow-50 text-yellow-700 px-2 py-0.5 rounded">{{ u.restrictions }}</span>
+            {% else %}
+            <span class="text-gray-300">—</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-xs text-gray-500 max-w-xs truncate">{{ u.home_address or '—' }}</td>
+          <td class="px-4 py-3 text-center">
+            {% if u.feedback_count > 0 %}
+            <span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full font-medium">{{ u.feedback_count }}</span>
+            {% else %}
+            <span class="text-gray-300 text-xs">0</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-xs text-gray-400 whitespace-nowrap">
+            {% if u.created_at %}{{ u.created_at[:10] }}{% else %}—{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not users %}
+        <tr>
+          <td colspan="12" class="px-4 py-12 text-center text-gray-400">Пользователей пока нет</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
