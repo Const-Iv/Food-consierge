@@ -91,14 +91,15 @@ jobs:
             # Run main deploy (bot, API)
             bash /root/food-concierge/deploy.sh
             # Restart dashboard (new Jinja2 SSR admin on port 8765)
-            cd /root/food-concierge
+            chmod +x /root/food-concierge/scripts/start_dashboard.sh
             pm2 stop food-concierge-api 2>/dev/null || true
             pm2 delete food-concierge-api 2>/dev/null || true
-            pm2 start "uvicorn dashboard.app:app --host 127.0.0.1 --port 8765" \
+            pm2 start /root/food-concierge/scripts/start_dashboard.sh \
               --name food-concierge-api \
-              --cwd /root/food-concierge \
-              --interpreter none \
+              --interpreter bash \
               2>&1 | tail -5
+            sleep 3
+            pm2 status food-concierge-api
             pm2 save
             echo "Dashboard restarted on port 8765"
             # Restart wiki bot
