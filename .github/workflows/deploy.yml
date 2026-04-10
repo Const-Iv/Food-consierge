@@ -71,10 +71,12 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           command_timeout: 5m
           script: |
-            # Copy scripts to food-concierge
+            # Copy new code to food-concierge
             rsync -a /tmp/food-deploy/scripts/ /root/food-concierge/scripts/
-            # Copy bot_wiki
             rsync -a /tmp/food-deploy/bot_wiki/ /root/food-concierge/bot_wiki/
+            rsync -a /tmp/food-deploy/dashboard/ /root/food-concierge/dashboard/
+            rsync -a /tmp/food-deploy/bot/ /root/food-concierge/bot/
+            rsync -a /tmp/food-deploy/api/ /root/food-concierge/api/
             # Apply behavioral tags SQL patch (idempotent)
             DB=/root/food-concierge/data/food_concierge.db
             PATCH=/root/food-concierge/scripts/patch_behavioral_tags.sql
@@ -86,7 +88,18 @@ jobs:
             if [ -f "scripts/parse_lunch_prices.py" ]; then
               DB_PATH="$DB" python3 scripts/parse_lunch_prices.py --clean-only 2>&1 | tail -10 && echo "Lunch prices cleaned"
             fi
-            # Run main deploy
+            # Run main deploy (bot, API)
             bash /root/food-concierge/deploy.sh
+            # Restart dashboard (new Jinja2 SSR admin on port 8765)
+            cd /root/food-concierge
+            pm2 stop food-concierge-api 2>/dev/null || true
+            pm2 delete food-concierge-api 2>/dev/null || true
+            pm2 start "uvicorn dashboard.app:app --host 127.0.0.1 --port 8765" \
+              --name food-concierge-api \
+              --cwd /root/food-concierge \
+              --interpreter none \
+              2>&1 | tail -5
+            pm2 save
+            echo "Dashboard restarted on port 8765"
             # Restart wiki bot
             systemctl restart food-wiki-bot 2>/dev/null && echo "Wiki bot restarted" || echo "Wiki bot service not found (skip)"
