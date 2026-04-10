@@ -78,10 +78,13 @@ from starlette.staticfiles import StaticFiles as _StaticFiles  # noqa: E402
 app.mount("/uploads", _StaticFiles(directory=config.UPLOAD_DIR), name="uploads")
 
 
-@app.exception_handler(401)
-async def auth_redirect_handler(request, exc):
-    from fastapi.responses import RedirectResponse
-    return RedirectResponse(url="/login", status_code=303)
+@app.middleware("http")
+async def redirect_unauthed(request, call_next):
+    response = await call_next(request)
+    if response.status_code == 401:
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(url="/login", status_code=303)
+    return response
 
 
 @app.exception_handler(Exception)
