@@ -1,43 +1,43 @@
 {% extends "base.html" %}
-{% block title %}Inspector — Food Concierge{% endblock %}
+{% block title %}Инспектор — Food Concierge{% endblock %}
 
 {% block content %}
 <div class="mb-6">
-    <h1 class="text-2xl font-bold text-gray-900">Recommendation Inspector</h1>
-    <p class="text-sm text-gray-500 mt-1">Search and drill into individual recommendation requests</p>
+    <h1 class="text-2xl font-bold text-gray-900">Инспектор рекомендаций</h1>
+    <p class="text-sm text-gray-500 mt-1">Поиск и детальный анализ отдельных запросов рекомендаций</p>
 </div>
 
 <!-- Search Form -->
 <div class="bg-white rounded-lg shadow p-6 mb-6">
     <form method="GET" action="/inspector" class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
-            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Request ID</label>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">ID запроса</label>
             <input type="number" name="request_id" value="{{ filters.request_id }}"
                    class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500"
-                   placeholder="e.g. 42">
+                   placeholder="напр. 42">
         </div>
         <div>
             <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Telegram ID</label>
             <input type="text" name="telegram_id" value="{{ filters.telegram_id }}"
                    class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500"
-                   placeholder="e.g. 123456789">
+                   placeholder="напр. 123456789">
         </div>
         <div>
-            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Date From</label>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Дата с</label>
             <input type="date" name="date_from" value="{{ filters.date_from }}"
                    class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
         </div>
         <div>
-            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Date To</label>
+            <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Дата по</label>
             <input type="date" name="date_to" value="{{ filters.date_to }}"
                    class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
         </div>
         <div class="md:col-span-4 flex space-x-3">
             <button type="submit" class="bg-amber-800 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">
-                Search
+                Поиск
             </button>
             <a href="/inspector" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-300 transition-colors">
-                Clear
+                Сбросить
             </a>
         </div>
     </form>
@@ -50,12 +50,12 @@
         <thead class="bg-gray-50">
             <tr>
                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">User</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Query</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Latency</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cards</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Model</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Пользователь</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Запрос</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Дата</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Задержка</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Карточки</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Модель</th>
             </tr>
         </thead>
         <tbody class="bg-white divide-y divide-gray-200">
@@ -65,14 +65,14 @@
                     <a href="/inspector/{{ r.id }}" class="hover:underline">#{{ r.id }}</a>
                 </td>
                 <td class="px-4 py-3 text-sm text-gray-900">
-                    {{ r.username or r.telegram_id or 'anon' }}
+                    {{ r.username or r.telegram_id or 'аноним' }}
                 </td>
                 <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate">{{ r.query_text or '-' }}</td>
                 <td class="px-4 py-3 text-sm text-gray-500">{{ r.created_at[:16] if r.created_at else '' }}</td>
                 <td class="px-4 py-3 text-sm text-gray-500">
                     {% if r.latency_ms %}
                     <span class="{{ 'text-red-600 font-semibold' if r.latency_ms > 5000 else 'text-gray-500' }}">
-                        {{ r.latency_ms }}ms
+                        {{ r.latency_ms }}мс
                     </span>
                     {% else %}-{% endif %}
                 </td>
@@ -81,7 +81,7 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="7" class="px-4 py-8 text-center text-gray-500">No results found</td>
+                <td colspan="7" class="px-4 py-8 text-center text-gray-500">Результаты не найдены</td>
             </tr>
             {% endfor %}
         </tbody>

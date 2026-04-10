@@ -21,7 +21,7 @@ if _project_root not in sys.path:
 import config  # noqa: E402
 from bot.db.database import init_db  # noqa: E402
 
-from dashboard.routes import metrics, review, menu, api, inspector, venues, dishes, audit, flags, readiness  # noqa: E402
+from dashboard.routes import metrics, review, menu, api, inspector, venues, dishes, audit, flags, readiness, ranking  # noqa: E402
 from dashboard.routes import cabinet_auth  # noqa: E402
 from dashboard.routes.cabinet import router as cabinet_router  # noqa: E402
 from dashboard.routes.cabinet_menu import router as cabinet_menu_router  # noqa: E402
@@ -63,6 +63,7 @@ app.include_router(dishes.router)
 app.include_router(audit.router)
 app.include_router(flags.router)
 app.include_router(readiness.router)
+app.include_router(ranking.router)
 app.include_router(cabinet_auth.router)
 app.include_router(cabinet_router)
 app.include_router(cabinet_menu_router)

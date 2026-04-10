@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Веса ранжирования — Food Concierge{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Веса ранжирования</h1>
+        <p class="text-sm text-gray-500 mt-1">Управление весами компонентов скоринга. Сумма весов должна быть равна 1.0</p>
+    </div>
+    {% if saved %}
+    <div class="bg-green-100 text-green-800 px-4 py-2 rounded-md text-sm font-medium">
+        ✓ Сохранено
+    </div>
+    {% endif %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2">
+        <form method="POST" action="/ranking" class="bg-white rounded-lg shadow p-6 space-y-3">
+            {% set descriptions = {
+                'distance': 'Близость заведения (ближе = лучше)',
+                'budget_fit': 'Соответствие среднего чека бюджету пользователя',
+                'context_fit': 'Совпадение с поводом, форматом, компанией',
+                'menu_coverage': 'Наличие запрошенных блюд в меню',
+                'menu_goal_fit': 'Соответствие блюд цели запроса (сытно, лёгкое и т.д.)',
+                'restriction_safety': 'Безопасность для ограничений (аллергии, диеты)',
+                'preference_match': 'Совпадение кухни с предпочтениями пользователя',
+                'popularity': 'Рейтинг и количество отзывов заведения',
+                'reliability': 'Качество и свежесть данных о заведении',
+                'service_fit': 'Соответствие формата обслуживания (ETA vs время)',
+                'personal_affinity': 'История посещений пользователя',
+            } %}
+
+            {% set total = namespace(v=0) %}
+            {% for key, val in weights.items() %}{% set total.v = total.v + val %}{% endfor %}
+
+            <div class="mb-4 flex items-center justify-between p-3 rounded-lg {{ 'bg-green-50 border border-green-200' if (total.v - 1.0)|abs < 0.01 else 'bg-red-50 border border-red-200' }}">
+                <span class="text-sm font-medium {{ 'text-green-700' if (total.v - 1.0)|abs < 0.01 else 'text-red-700' }}">Сумма весов:</span>
+                <span class="font-bold text-lg {{ 'text-green-600' if (total.v - 1.0)|abs < 0.01 else 'text-red-600' }}">
+                    {{ "%.3f"|format(total.v) }}
+                    {% if (total.v - 1.0)|abs >= 0.01 %}⚠ должно быть 1.000{% endif %}
+                </span>
+            </div>
+
+            {% for key, val in weights.items() %}
+            <div class="border border-gray-100 rounded-lg p-4 hover:border-amber-200 transition-colors">
+                <div class="flex items-center justify-between mb-1">
+                    <div>
+                        <span class="text-sm font-semibold text-gray-900 font-mono">{{ key }}</span>
+                        <p class="text-xs text-gray-400 mt-0.5">{{ descriptions.get(key, '') }}</p>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <div class="w-32 bg-gray-100 rounded-full h-2">
+                            <div class="bg-amber-500 h-2 rounded-full transition-all" style="width: {{ [val * 100, 100]|min|int }}%"></div>
+                        </div>
+                        <input type="number" name="{{ key }}" value="{{ val }}"
+                               step="0.01" min="0" max="1"
+                               class="w-20 border border-gray-300 rounded-md px-2 py-1 text-sm text-right focus:ring-amber-500 focus:border-amber-500 font-mono">
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="pt-4 flex space-x-3">
+                <button type="submit"
+                        class="bg-amber-800 text-white px-6 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">
+                    Сохранить веса
+                </button>
+                <a href="/ranking/reset"
+                   class="px-6 py-2 rounded-md text-sm font-medium border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
+                   onclick="return confirm('Сбросить все веса к значениям по умолчанию?')">
+                    Сбросить к умолчаниям
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Сайдбар: значения по умолчанию -->
+    <div class="space-y-4">
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Значения по умолчанию</h3>
+            {% for key, val in defaults.items() %}
+            <div class="flex justify-between text-sm mb-2">
+                <span class="text-gray-500 font-mono">{{ key }}</span>
+                <span class="font-mono font-medium text-gray-700">{{ val }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% if updated_at %}
+        <div class="bg-white rounded-lg shadow p-4 text-sm text-gray-500">
+            Последнее изменение:<br>
+            <span class="font-medium text-gray-700">{{ updated_at }}</span>
+        </div>
+        {% endif %}
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-xs text-amber-800">
+            <strong>Как работают веса:</strong><br>
+            Каждое заведение получает оценку по 9 компонентам (0–1). Итоговый балл = сумма (компонент × вес). Чем выше вес — тем важнее компонент при ранжировании.
+        </div>
+    </div>
+</div>
+{% endblock %}

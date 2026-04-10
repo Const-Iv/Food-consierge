@@ -14,7 +14,7 @@ from bot.services.confidence import ConfidenceLevel, VenueConfidence, calculate_
 from bot.services.dietary import canonicalize_restrictions
 from bot.services.dish_matcher import is_exact_match
 from bot.services.menu_options import generate_menu_options
-from bot.services.ranking import ScoredVenue, rank_venues
+from bot.services.ranking import ScoredVenue, rank_venues, load_weights
 from bot.services.request_parser import RecommendationRequest, parse_request
 from bot.services.venue_filter import haversine_km, is_venue_valid
 from bot.services.event_bus import emit
@@ -824,7 +824,9 @@ async def run_decision_engine(
 
     filtered_venues = [v for v in filtered_venues if v.get("id") in _feasible_ids]
 
-    weights = REQUEST_FAMILY_WEIGHTS.get(normalized.request_family or "", None)
+    _db_weights = await load_weights()
+    _family_weights = REQUEST_FAMILY_WEIGHTS.get(normalized.request_family or "", None)
+    weights = {**_db_weights, **(_family_weights or {})}
     scored = rank_venues(
         venues=filtered_venues,
         user_lat=anchor_location[0],

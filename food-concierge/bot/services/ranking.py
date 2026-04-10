@@ -67,6 +67,26 @@ DEFAULT_WEIGHTS: dict[str, float] = {
 }
 
 
+async def load_weights() -> dict[str, float]:
+    """Load ranking weights from config table, fall back to DEFAULT_WEIGHTS."""
+    try:
+        import aiosqlite
+        from bot.db.database import get_db_path
+        async with aiosqlite.connect(get_db_path()) as db:
+            async with db.execute(
+                "SELECT value FROM config WHERE key = 'ranking_weights'"
+            ) as cur:
+                row = await cur.fetchone()
+        if row and row[0]:
+            saved = json.loads(row[0])
+            merged = dict(DEFAULT_WEIGHTS)
+            merged.update({k: float(v) for k, v in saved.items() if k in merged})
+            return merged
+    except Exception:
+        pass
+    return dict(DEFAULT_WEIGHTS)
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

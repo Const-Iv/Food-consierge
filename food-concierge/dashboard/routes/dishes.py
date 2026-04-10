@@ -1,4 +1,4 @@
-"""Dish intelligence module — list, edit, suppress dishes with allergen/nutrition filters."""
+"""Dish intelligence module — list, create, edit, suppress dishes with allergen/nutrition filters."""
 
 import json
 from fastapi import APIRouter, Depends, Request, Form
@@ -86,6 +86,77 @@ async def dishes_list(
     })
 
 
+@router.get("/dishes/create", response_class=HTMLResponse)
+async def dish_create_form(request: Request, venue_id: int | None = None):
+    """Form to create a new dish."""
+    async with aiosqlite.connect(get_db_path()) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT id, name FROM venues WHERE is_active = 1 ORDER BY name"
+        ) as cur:
+            venue_options = [dict(r) for r in await cur.fetchall()]
+
+    dish = {
+        "id": None, "name": "", "description": "", "category": "",
+        "price": None, "kcal": None, "protein_g": None, "fat_g": None,
+        "carbs_g": None, "allergens_list": [], "tags_list": [],
+        "venue_id": venue_id or "", "venue_name": "",
+    }
+    return templates.TemplateResponse("dish_edit.html", {
+        "request": request,
+        "dish": dish,
+        "is_new": True,
+        "venue_options": venue_options,
+    })
+
+
+@router.post("/dishes/create")
+async def dish_create_save(
+    request: Request,
+    venue_id: int = Form(...),
+    name: str = Form(...),
+    description: str = Form(""),
+    category: str = Form(""),
+    price: str = Form(""),
+    kcal: str = Form(""),
+    protein_g: str = Form(""),
+    fat_g: str = Form(""),
+    carbs_g: str = Form(""),
+    allergens: str = Form(""),
+    tags: str = Form(""),
+):
+    """Create a new dish."""
+    allergens_json = json.dumps(
+        [a.strip() for a in allergens.split(",") if a.strip()],
+        ensure_ascii=False,
+    ) if allergens.strip() else "[]"
+    tags_json_val = json.dumps(
+        [t.strip() for t in tags.split(",") if t.strip()],
+        ensure_ascii=False,
+    ) if tags.strip() else "[]"
+
+    async with aiosqlite.connect(get_db_path()) as db:
+        cur = await db.execute("""
+            INSERT INTO dishes (venue_id, name, description, category, price,
+                                kcal, protein_g, fat_g, carbs_g,
+                                allergens, tags, is_available)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        """, (
+            venue_id, name, description or None, category or None,
+            float(price) if price else None,
+            float(kcal) if kcal else None,
+            float(protein_g) if protein_g else None,
+            float(fat_g) if fat_g else None,
+            float(carbs_g) if carbs_g else None,
+            allergens_json, tags_json_val,
+        ))
+        new_id = cur.lastrowid
+        await db.commit()
+    await log_audit("create", "dish", new_id,
+                    new_value={"name": name, "venue_id": venue_id}, actor="admin")
+    return RedirectResponse(url=f"/dishes/{new_id}/edit", status_code=303)
+
+
 @router.get("/dishes/{dish_id}/edit", response_class=HTMLResponse)
 async def dish_edit_form(request: Request, dish_id: int):
     """Edit form for a dish."""
@@ -118,6 +189,8 @@ async def dish_edit_form(request: Request, dish_id: int):
     return templates.TemplateResponse("dish_edit.html", {
         "request": request,
         "dish": dish,
+        "is_new": False,
+        "venue_options": [],
     })
 
 
@@ -137,13 +210,12 @@ async def dish_edit_save(
     tags: str = Form(""),
 ):
     """Save dish edits."""
-    # Parse comma-separated to JSON arrays
     allergens_json = json.dumps(
         [a.strip() for a in allergens.split(",") if a.strip()],
         ensure_ascii=False,
     ) if allergens.strip() else "[]"
 
-    tags_json = json.dumps(
+    tags_json_val = json.dumps(
         [t.strip() for t in tags.split(",") if t.strip()],
         ensure_ascii=False,
     ) if tags.strip() else "[]"
@@ -162,11 +234,12 @@ async def dish_edit_save(
             float(protein_g) if protein_g else None,
             float(fat_g) if fat_g else None,
             float(carbs_g) if carbs_g else None,
-            allergens_json, tags_json,
+            allergens_json, tags_json_val,
             dish_id,
         ))
         await db.commit()
-    await log_audit("edit", "dish", dish_id, new_value={"name": name, "allergens": allergens_json}, actor="admin")
+    await log_audit("edit", "dish", dish_id,
+                    new_value={"name": name, "allergens": allergens_json}, actor="admin")
     return RedirectResponse(url=f"/dishes/{dish_id}/edit", status_code=303)
 
 

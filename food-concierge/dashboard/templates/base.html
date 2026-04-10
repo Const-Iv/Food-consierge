@@ -17,7 +17,7 @@
                 </div>
                 {% set _path = request.url.path %}
                 <div class="flex space-x-4">
-                    {% for _href, _label in [('/dashboard','Dashboard'),('/review','Review Queue'),('/menus','Menus'),('/inspector','Inspector'),('/venues','Venues'),('/dishes','Dishes'),('/audit','Audit'),('/flags','Flags'),('/readiness','Readiness')] %}
+                    {% for _href, _label in [('/dashboard','Дашборд'),('/review','Очередь проверки'),('/menus','Меню'),('/inspector','Инспектор'),('/venues','Заведения'),('/dishes','Блюда'),('/audit','Аудит'),('/flags','Флаги'),('/readiness','Готовность'),('/ranking','Веса')] %}
                     <a href="{{ _href }}" class="px-3 py-2 rounded-md text-sm font-medium transition-colors {{ 'bg-amber-900 font-semibold' if _path == _href or _path.startswith(_href + '/') else 'hover:bg-amber-700' }}">{{ _label }}</a>
                     {% endfor %}
                 </div>
