@@ -1058,6 +1058,16 @@ def rank_venues(
             if _evening:
                 total = _clamp(total + 0.03)
 
+        # Manual admin score boost (set via admin dashboard per-venue)
+        _tags_raw = venue.get("tags_json") or "{}"
+        try:
+            _tags = json.loads(_tags_raw) if isinstance(_tags_raw, str) else _tags_raw
+            _boost = float(_tags.get("manual_score_boost", 0.0))
+            if _boost != 0.0:
+                total = _clamp(total + _boost)
+        except Exception:
+            pass
+
         # When no keyword match, show top dishes by price as display fallback
         display_dishes = matched or [
             d for d in dishes if float(d.get("price") or 0) > 0

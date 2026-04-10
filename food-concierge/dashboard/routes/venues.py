@@ -194,22 +194,68 @@ async def venue_edit_form(request: Request, venue_id: int):
         ) as cur:
             other_venues = [dict(r) for r in await cur.fetchall()]
 
-        # Count dishes for this venue
+        # All dishes for this venue (shown inline on page)
         async with db.execute(
-            "SELECT COUNT(*) FROM dishes WHERE venue_id = ? AND is_available = 1",
+            """SELECT id, name, category, price, is_available, venue_id
+               FROM dishes WHERE venue_id = ? ORDER BY is_available DESC, category, name""",
             (venue_id,),
         ) as cur:
-            venue_dish_count = (await cur.fetchone())[0]
+            venue_dishes = [dict(r) for r in await cur.fetchall()]
+
+        # Last score breakdown from recommendation_candidates
+        async with db.execute(
+            """SELECT rc.score_breakdown_json, rc.total_score, rr.query_text, rr.created_at
+               FROM recommendation_candidates rc
+               JOIN recommendation_requests rr ON rc.request_id = rr.id
+               WHERE rc.venue_id = ?
+               ORDER BY rc.id DESC LIMIT 1""",
+            (venue_id,),
+        ) as cur:
+            score_row = await cur.fetchone()
 
     venue_features = _parse_venue_features(venue.get("tags_json"))
+
+    # Parse tags for business_lunch and manual_boost
+    existing_tags = {}
+    if venue.get("tags_json"):
+        try:
+            existing_tags = json.loads(venue["tags_json"])
+        except Exception:
+            pass
+    business_lunch = existing_tags.get("business_lunch", {})
+    manual_boost = float(existing_tags.get("manual_score_boost", 0.0))
+
+    # Last score breakdown
+    last_scores = {}
+    last_score_total = None
+    last_score_query = None
+    last_score_time = None
+    if score_row:
+        last_score_total = score_row[1]
+        last_score_query = score_row[2]
+        last_score_time = score_row[3]
+        if score_row[0]:
+            try:
+                last_scores = json.loads(score_row[0])
+            except Exception:
+                pass
+
+    from bot.services.ranking import DEFAULT_WEIGHTS
 
     return templates.TemplateResponse("venue_edit.html", {
         "request": request,
         "venue": venue,
         "is_new": False,
         "other_venues": other_venues,
-        "venue_dish_count": venue_dish_count,
+        "venue_dishes": venue_dishes,
         "venue_features": venue_features,
+        "business_lunch": business_lunch,
+        "manual_boost": manual_boost,
+        "last_scores": last_scores,
+        "last_score_total": last_score_total,
+        "last_score_query": last_score_query,
+        "last_score_time": last_score_time,
+        "default_weights": DEFAULT_WEIGHTS,
     })
 
 
@@ -239,8 +285,21 @@ async def venue_edit_save(request: Request, venue_id: int):
 
     new_features = _parse_features_from_form(form)
 
+    # Business lunch
+    has_lunch = bool(form.get("has_lunch"))
+    bl_time_from = form.get("bl_time_from", "").strip()
+    bl_time_to = form.get("bl_time_to", "").strip()
+    bl_price = form.get("bl_price", "").strip()
+
+    # Manual score boost
+    manual_boost_str = form.get("manual_score_boost", "0").strip()
+    try:
+        manual_boost = round(float(manual_boost_str), 2)
+    except (ValueError, TypeError):
+        manual_boost = 0.0
+
     async with aiosqlite.connect(get_db_path()) as db:
-        # Load existing tags_json to preserve other keys (business_lunch, promotions, etc.)
+        # Load existing tags_json to preserve other keys (promotions, vk_posts, etc.)
         async with db.execute("SELECT tags_json FROM venues WHERE id = ?", (venue_id,)) as cur:
             row = await cur.fetchone()
         existing_tags = {}
@@ -250,6 +309,16 @@ async def venue_edit_save(request: Request, venue_id: int):
             except Exception:
                 pass
         existing_tags["features"] = new_features
+        existing_tags["business_lunch"] = {
+            "has_lunch": has_lunch,
+            "time_from": bl_time_from or None,
+            "time_to": bl_time_to or None,
+            "price": int(bl_price) if bl_price.isdigit() else (float(bl_price) if bl_price else None),
+        }
+        if manual_boost != 0.0:
+            existing_tags["manual_score_boost"] = manual_boost
+        else:
+            existing_tags.pop("manual_score_boost", None)
         new_tags_json = json.dumps(existing_tags, ensure_ascii=False)
 
         await db.execute("""
