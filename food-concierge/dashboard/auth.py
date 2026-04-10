@@ -46,6 +46,25 @@ def read_session_cookie(token: str) -> int | None:
     except (BadSignature, SignatureExpired, ValueError, TypeError):
         return None
 
+# ── Admin password session ───────────────────────────────────────
+
+_ADMIN_SESSION_SALT = "dashboard-admin-session"
+
+
+def create_admin_session() -> str:
+    """Create a signed token that grants admin access."""
+    return _get_serializer().dumps("admin", salt=_ADMIN_SESSION_SALT)
+
+
+def verify_admin_session(token: str) -> bool:
+    """Return True if the token is a valid admin session cookie."""
+    try:
+        val = _get_serializer().loads(token, max_age=_SESSION_MAX_AGE, salt=_ADMIN_SESSION_SALT)
+        return val == "admin"
+    except (BadSignature, SignatureExpired, ValueError, TypeError):
+        return False
+
+
 # Viewer has implicit read-only access to all dashboard pages.
 _VIEWER_READABLE_ROLES = {"admin", "operator", "moderator", "analyst", "viewer"}
 
@@ -69,10 +88,15 @@ def require_role(*allowed_roles: str) -> Callable:
 
     async def _check(
         request: Request,
+        admin_session: str | None = Cookie(None),
         cabinet_session: str | None = Cookie(None),
         dashboard_user_id: str | None = Cookie(None),
         x_dashboard_user_id: str | None = Header(None),
     ) -> dict:
+        # 0. Admin password session cookie (password-based login)
+        if admin_session and verify_admin_session(admin_session):
+            return {"user_id": 0, "role": "admin"}
+
         uid: int | None = None
 
         # 1. Cabinet session cookie (signed, timed)
