@@ -51,8 +51,7 @@ async def readiness_page(request: Request):
 
     overall_pct = round(passed_checks / total_checks * 100) if total_checks > 0 else 0
 
-    return templates.TemplateResponse("readiness.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "readiness.html", {
         "readiness": readiness,
         "category_labels": CATEGORY_LABELS,
         "criterion_labels": CRITERION_LABELS,

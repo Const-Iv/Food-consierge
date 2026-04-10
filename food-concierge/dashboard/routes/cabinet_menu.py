@@ -72,6 +72,7 @@ async def venue_menu_list(
     categories = await get_venue_dish_categories(venue_id)
 
     return templates.TemplateResponse(
+        request,
         "cabinet/menu.html",
         _cabinet_context(
             request, user, venues,
@@ -105,6 +106,7 @@ async def dish_new_get(
     categories = await get_venue_dish_categories(venue_id)
 
     return templates.TemplateResponse(
+        request,
         "cabinet/dish_edit.html",
         _cabinet_context(
             request, user, venues,
@@ -216,6 +218,7 @@ async def dish_edit_get(
     dish["tags_str"] = _csv_from_json(dish.get("tags"))
 
     return templates.TemplateResponse(
+        request,
         "cabinet/dish_edit.html",
         _cabinet_context(
             request, user, venues,

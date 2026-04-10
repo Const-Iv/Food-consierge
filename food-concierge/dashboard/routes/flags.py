@@ -19,8 +19,7 @@ templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent
 async def flags_page(request: Request):
     """Display all feature flags with inline edit."""
     flags = await get_all_flags()
-    return templates.TemplateResponse("flags.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "flags.html", {
         "flags": flags,
     })
 

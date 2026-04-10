@@ -24,8 +24,7 @@ async def review_page(request: Request, severity: str | None = None):
     items = await get_review_queue(status=None, severity=severity)
     counts = await _count_open_issues(["P0", "P1", "P2", "P3"])
 
-    return templates.TemplateResponse("review.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "review.html", {
         "items": items,
         "counts": counts,
         "current_severity": severity,

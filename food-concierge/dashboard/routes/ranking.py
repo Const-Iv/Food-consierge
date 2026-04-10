@@ -40,8 +40,7 @@ async def _load_weights() -> tuple[dict, str | None]:
 @router.get("/ranking", response_class=HTMLResponse)
 async def ranking_weights_page(request: Request, saved: str = ""):
     weights, updated_at = await _load_weights()
-    return templates.TemplateResponse("ranking_weights.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "ranking_weights.html", {
         "weights": weights,
         "defaults": DEFAULT_WEIGHTS,
         "updated_at": updated_at,

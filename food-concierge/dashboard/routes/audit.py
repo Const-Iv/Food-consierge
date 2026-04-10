@@ -64,8 +64,7 @@ async def audit_page(
 
     total_pages = max(1, (total + per_page - 1) // per_page)
 
-    return templates.TemplateResponse("audit.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "audit.html", {
         "entries": entries,
         "total": total,
         "page": page,

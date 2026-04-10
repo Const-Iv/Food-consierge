@@ -93,8 +93,7 @@ async def venues_list(
 
     total_pages = max(1, (total + per_page - 1) // per_page)
 
-    return templates.TemplateResponse("venues.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "venues.html", {
         "venues": venues,
         "total": total,
         "page": page,
@@ -119,8 +118,7 @@ async def venue_create_form(request: Request):
         "is_active": 1, "instagram": "", "vk": "", "telegram": "",
         "website": "", "tags_json": "{}",
     }
-    return templates.TemplateResponse("venue_edit.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "venue_edit.html", {
         "venue": venue,
         "is_new": True,
         "venue_features": {},
@@ -242,8 +240,7 @@ async def venue_edit_form(request: Request, venue_id: int):
 
     from bot.services.ranking import DEFAULT_WEIGHTS
 
-    return templates.TemplateResponse("venue_edit.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "venue_edit.html", {
         "venue": venue,
         "is_new": False,
         "other_venues": other_venues,

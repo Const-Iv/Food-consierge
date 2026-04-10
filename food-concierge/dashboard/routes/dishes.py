@@ -71,8 +71,7 @@ async def dishes_list(
 
     total_pages = max(1, (total + per_page - 1) // per_page)
 
-    return templates.TemplateResponse("dishes.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "dishes.html", {
         "dishes": dishes,
         "total": total,
         "page": page,
@@ -102,8 +101,7 @@ async def dish_create_form(request: Request, venue_id: int | None = None):
         "carbs_g": None, "allergens_list": [], "tags_list": [],
         "venue_id": venue_id or "", "venue_name": "",
     }
-    return templates.TemplateResponse("dish_edit.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "dish_edit.html", {
         "dish": dish,
         "is_new": True,
         "venue_options": venue_options,
@@ -186,8 +184,7 @@ async def dish_edit_form(request: Request, dish_id: int):
             else:
                 dish[field + "_list"] = []
 
-    return templates.TemplateResponse("dish_edit.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "dish_edit.html", {
         "dish": dish,
         "is_new": False,
         "venue_options": [],
