@@ -90,9 +90,9 @@ async def redirect_unauthed(request, call_next):
 @app.exception_handler(Exception)
 async def debug_exception_handler(request, exc):
     import traceback
-    traceback.print_exc()
+    tb = traceback.format_exc()
     from fastapi.responses import PlainTextResponse
-    return PlainTextResponse(str(exc), status_code=500)
+    return PlainTextResponse(f"{type(exc).__name__}: {exc}\n\n{tb}", status_code=500)
 
 
 @app.get("/")
