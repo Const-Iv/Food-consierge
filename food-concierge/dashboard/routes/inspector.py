@@ -74,8 +74,7 @@ async def inspector_search(
                     r["cards_count"] = cards_count
                     results.append(r)
 
-    return templates.TemplateResponse("inspector.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "inspector.html", {
         "results": results,
         "searched": searched,
         "filters": {
@@ -167,8 +166,7 @@ async def inspector_detail(request: Request, request_id: int):
             """, (snapshot["user_id"], snapshot["created_at"], snapshot["created_at"])) as cur:
                 feedback = [dict(r) for r in await cur.fetchall()]
 
-    return templates.TemplateResponse("inspector_detail.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "inspector_detail.html", {
         "snapshot": snapshot,
         "response": response_data,
         "candidates": candidates,

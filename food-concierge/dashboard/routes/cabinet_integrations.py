@@ -74,6 +74,7 @@ async def venue_integrations_get(
         delivery_links = []
 
     return templates.TemplateResponse(
+        request,
         "cabinet/integrations.html",
         _cabinet_context(
             request, user, venues,

@@ -73,6 +73,7 @@ async def venue_events_list(
     events = await get_venue_events(venue_id, event_type=type_filter or None)
 
     return templates.TemplateResponse(
+        request,
         "cabinet/events.html",
         _cabinet_context(
             request, user, venues,
@@ -103,6 +104,7 @@ async def event_new_get(
         return RedirectResponse(url="/cabinet/my-venues", status_code=303)
 
     return templates.TemplateResponse(
+        request,
         "cabinet/event_edit.html",
         _cabinet_context(
             request, user, venues,
@@ -185,6 +187,7 @@ async def event_edit_get(
         )
 
     return templates.TemplateResponse(
+        request,
         "cabinet/event_edit.html",
         _cabinet_context(
             request, user, venues,

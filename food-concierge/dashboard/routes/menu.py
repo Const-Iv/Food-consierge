@@ -68,7 +68,6 @@ async def menu_versions(request: Request):
     """Render the menu freshness page."""
     venues = await _get_menu_freshness()
 
-    return templates.TemplateResponse("menu_versions.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "menu_versions.html", {
         "venues": venues,
     })

@@ -60,6 +60,7 @@ async def venue_stats(
     top_queries = await get_venue_top_queries(venue_id, limit=10)
 
     return templates.TemplateResponse(
+        request,
         "cabinet/stats.html",
         _cabinet_context(
             request, user, venues,

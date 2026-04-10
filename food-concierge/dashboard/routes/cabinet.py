@@ -28,7 +28,6 @@ _sms_codes: dict[tuple[int, int], str] = {}
 
 def _cabinet_context(request: Request, user: dict, venues: list, **extra) -> dict:
     return {
-        "request": request,
         "user": user,
         "venues": venues,
         "venue_type_labels": VENUE_TYPE_LABELS,
@@ -42,6 +41,7 @@ def _cabinet_context(request: Request, user: dict, venues: list, **extra) -> dic
 async def my_venues(request: Request, user: dict = Depends(require_role("venue_owner"))):
     venues = await get_owned_venues(user["user_id"])
     return templates.TemplateResponse(
+        request,
         "cabinet/my_venues.html",
         _cabinet_context(request, user, venues, page="my_venues"),
     )
@@ -56,6 +56,7 @@ async def verify_venue_page(
     if q.strip():
         results = await search_venues_for_claim(q.strip())
     return templates.TemplateResponse(
+        request,
         "cabinet/verify_venue.html",
         _cabinet_context(request, user, venues, page="verify", q=q, results=results,
                          sms_sent=False, venue_id=None, masked_phone=None, error=None),
@@ -76,6 +77,7 @@ async def send_sms_code(
     venues = await get_owned_venues(user["user_id"])
     masked = phone[:4] + "***" + phone[-2:] if len(phone) > 6 else phone
     return templates.TemplateResponse(
+        request,
         "cabinet/verify_venue.html",
         _cabinet_context(request, user, venues, page="verify",
                          q="", results=None, sms_sent=True,
@@ -94,6 +96,7 @@ async def confirm_sms_code(
         phone = await get_venue_phone(venue_id)
         masked = phone[:4] + "***" + phone[-2:] if phone and len(phone) > 6 else (phone or "")
         return templates.TemplateResponse(
+            request,
             "cabinet/verify_venue.html",
             _cabinet_context(request, user, venues, page="verify",
                              q="", results=None, sms_sent=True,
@@ -174,6 +177,7 @@ async def venue_card_get(
         pass
 
     return templates.TemplateResponse(
+        request,
         "cabinet/venue_card.html",
         _cabinet_context(
             request, user, venues,

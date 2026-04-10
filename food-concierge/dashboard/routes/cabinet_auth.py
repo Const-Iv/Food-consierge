@@ -26,7 +26,7 @@ _COOKIE_MAX_AGE = 30 * 24 * 3600  # 30 days
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     return templates.TemplateResponse(
-        "cabinet/login.html", {"request": request, "error": None}
+        request, "cabinet/login.html", {"error": None}
     )
 
 
@@ -39,8 +39,9 @@ async def login_submit(
     user = await verify_venue_owner_password(email, password)
     if not user:
         return templates.TemplateResponse(
+            request,
             "cabinet/login.html",
-            {"request": request, "error": "Неверный email или пароль"},
+            {"error": "Неверный email или пароль"},
             status_code=401,
         )
 
@@ -61,7 +62,7 @@ async def login_submit(
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request):
     return templates.TemplateResponse(
-        "cabinet/register.html", {"request": request, "error": None}
+        request, "cabinet/register.html", {"error": None}
     )
 
 
@@ -74,15 +75,17 @@ async def register_submit(
 ):
     if password != password_confirm:
         return templates.TemplateResponse(
+            request,
             "cabinet/register.html",
-            {"request": request, "error": "Пароли не совпадают"},
+            {"error": "Пароли не совпадают"},
             status_code=422,
         )
 
     if len(password) < 6:
         return templates.TemplateResponse(
+            request,
             "cabinet/register.html",
-            {"request": request, "error": "Пароль должен содержать не менее 6 символов"},
+            {"error": "Пароль должен содержать не менее 6 символов"},
             status_code=422,
         )
 
@@ -90,8 +93,9 @@ async def register_submit(
         user_id = await register_venue_owner(email, password)
     except ValueError:
         return templates.TemplateResponse(
+            request,
             "cabinet/register.html",
-            {"request": request, "error": "Этот email уже зарегистрирован"},
+            {"error": "Этот email уже зарегистрирован"},
             status_code=409,
         )
 

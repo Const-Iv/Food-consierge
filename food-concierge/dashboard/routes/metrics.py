@@ -22,8 +22,7 @@ async def dashboard(request: Request, days: int = 7):
     venues_no_menu = await get_venues_without_menu()
     guardrails = await calculate_guardrails(days)
 
-    return templates.TemplateResponse("dashboard.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "dashboard.html", {
         "metrics": metrics,
         "venue_count": venue_count,
         "venues_no_menu_count": len(venues_no_menu),
