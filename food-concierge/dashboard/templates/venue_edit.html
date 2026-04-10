@@ -172,6 +172,44 @@
                 </div>
             </div>
 
+            <!-- Бизнес-ланч -->
+            <div class="border-t border-gray-100 pt-4">
+                <p class="text-xs font-medium text-gray-500 uppercase mb-3">Бизнес-ланч</p>
+                <div class="flex flex-wrap gap-4 items-end">
+                    <label class="flex items-center space-x-2 text-sm text-gray-700 cursor-pointer">
+                        <input type="checkbox" name="has_lunch" value="1"
+                               {{ 'checked' if business_lunch.get('has_lunch') }}
+                               class="rounded border-gray-300 text-amber-600 focus:ring-amber-500">
+                        <span>Есть бизнес-ланч</span>
+                    </label>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Время с</label>
+                        <input type="time" name="bl_time_from" value="{{ business_lunch.get('time_from') or '' }}"
+                               class="border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-amber-500 focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">до</label>
+                        <input type="time" name="bl_time_to" value="{{ business_lunch.get('time_to') or '' }}"
+                               class="border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-amber-500 focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Цена, ₽</label>
+                        <input type="number" name="bl_price" value="{{ business_lunch.get('price') or '' }}"
+                               placeholder="490"
+                               class="w-24 border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-amber-500 focus:border-amber-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ручной буст скора -->
+            <div class="border-t border-gray-100 pt-4">
+                <p class="text-xs font-medium text-gray-500 uppercase mb-1">Ручной буст рейтинга</p>
+                <p class="text-xs text-gray-400 mb-3">Добавляется к итоговому баллу. +0.1 = небольшой приоритет, +0.3 = сильный буст, -0.2 = понижение. Допустимо: от -1.0 до +1.0</p>
+                <input type="number" name="manual_score_boost" value="{{ manual_boost }}"
+                       step="0.05" min="-1" max="1"
+                       class="w-32 border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500 focus:border-amber-500">
+            </div>
+
             <div class="pt-2">
                 <button type="submit" class="bg-amber-800 text-white px-6 py-2 rounded-md text-sm font-medium hover:bg-amber-700 transition-colors">
                     {{ 'Создать заведение' if is_new else 'Сохранить' }}
@@ -201,13 +239,10 @@
             </form>
         </div>
 
-        <!-- Блюда заведения -->
+        <!-- Блюда -->
         <div class="bg-white rounded-lg shadow p-6">
-            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Блюда заведения</h3>
-            <a href="/dishes?venue_id={{ venue.id }}"
-               class="block w-full text-center text-sm bg-amber-100 text-amber-800 px-4 py-2 rounded-md hover:bg-amber-200 transition-colors mb-2">
-                Смотреть блюда ({{ venue_dish_count | default(0) }})
-            </a>
+            <h3 class="text-sm font-medium text-gray-500 uppercase mb-3">Блюда</h3>
+            <p class="text-sm text-gray-600 mb-3">{{ venue_dishes | length }} блюд (таблица ниже)</p>
             <a href="/dishes/create?venue_id={{ venue.id }}"
                class="block w-full text-center text-sm bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors">
                 + Добавить блюдо
@@ -235,4 +270,136 @@
     </div>
     {% endif %}
 </div>
+
+{% if not is_new %}
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- БЛЮДА ЗАВЕДЕНИЯ                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="mt-8">
+    <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-900">Блюда заведения</h2>
+        <a href="/dishes/create?venue_id={{ venue.id }}"
+           class="bg-green-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-green-700 transition-colors">
+            + Добавить блюдо
+        </a>
+    </div>
+
+    {% if venue_dishes %}
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Название</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Категория</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Цена, ₽</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Статус</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Действия</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                {% for d in venue_dishes %}
+                <tr class="hover:bg-gray-50 {{ 'opacity-50' if not d.is_available }}">
+                    <td class="px-4 py-2 text-sm font-medium text-gray-900">
+                        <a href="/dishes/{{ d.id }}/edit" class="text-amber-800 hover:underline">{{ d.name }}</a>
+                    </td>
+                    <td class="px-4 py-2 text-sm text-gray-500">{{ d.category or '-' }}</td>
+                    <td class="px-4 py-2 text-sm text-gray-500">{{ d.price | int if d.price else '-' }}</td>
+                    <td class="px-4 py-2 text-sm">
+                        {% if d.is_available %}
+                        <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs">активно</span>
+                        {% else %}
+                        <span class="bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full text-xs">скрыто</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-2 text-sm">
+                        <div class="flex space-x-2">
+                            <a href="/dishes/{{ d.id }}/edit" class="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded hover:bg-amber-200">Изменить</a>
+                            {% if d.is_available %}
+                            <form method="POST" action="/dishes/{{ d.id }}/suppress" class="inline"
+                                  onsubmit="return confirm('Скрыть блюдо?');">
+                                <button type="submit" class="text-xs bg-red-100 text-red-800 px-2 py-1 rounded hover:bg-red-200">Скрыть</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-lg shadow p-8 text-center text-gray-400">
+        <p class="mb-3">Блюда не загружены</p>
+        <a href="/dishes/create?venue_id={{ venue.id }}" class="text-amber-800 text-sm hover:underline">+ Добавить первое блюдо</a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- СКОРЫ РАНЖИРОВАНИЯ                                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+{% if last_scores %}
+<div class="mt-8">
+    <div class="flex items-center justify-between mb-4">
+        <div>
+            <h2 class="text-lg font-semibold text-gray-900">Последние баллы ранжирования</h2>
+            {% if last_score_query %}
+            <p class="text-sm text-gray-500 mt-0.5">
+                Запрос: «{{ last_score_query }}»
+                {% if last_score_time %} — {{ last_score_time[:16] }}{% endif %}
+            </p>
+            {% endif %}
+        </div>
+        {% if last_score_total is not none %}
+        <div class="text-right">
+            <div class="text-2xl font-bold {{ 'text-green-600' if last_score_total >= 0.6 else ('text-amber-600' if last_score_total >= 0.4 else 'text-red-600') }}">
+                {{ "%.3f"|format(last_score_total) }}
+            </div>
+            <div class="text-xs text-gray-400">итоговый балл</div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="space-y-3">
+            {% set score_labels = {
+                'distance': 'Расстояние',
+                'budget_fit': 'Бюджет',
+                'context_fit': 'Контекст (повод)',
+                'menu_coverage': 'Покрытие меню',
+                'menu_goal_fit': 'Цель запроса',
+                'restriction_safety': 'Ограничения/аллергены',
+                'preference_match': 'Кухня',
+                'popularity': 'Рейтинг',
+                'reliability': 'Качество данных',
+                'service_fit': 'Формат обслуживания',
+                'personal_affinity': 'История посещений',
+            } %}
+            {% for key, label in score_labels.items() %}
+            {% set val = last_scores.get(key, 0) | float %}
+            {% set weight = default_weights.get(key, 0) | float %}
+            <div class="flex items-center gap-4">
+                <div class="w-40 text-sm text-gray-600 flex-shrink-0">{{ label }}</div>
+                <div class="flex-1 bg-gray-100 rounded-full h-3 relative">
+                    <div class="h-3 rounded-full {{ 'bg-green-400' if val >= 0.7 else ('bg-amber-400' if val >= 0.4 else 'bg-red-400') }}"
+                         style="width: {{ (val * 100)|int }}%"></div>
+                </div>
+                <div class="w-12 text-sm font-mono text-right {{ 'text-green-600' if val >= 0.7 else ('text-amber-600' if val >= 0.4 else 'text-red-600') }}">
+                    {{ "%.2f"|format(val) }}
+                </div>
+                <div class="w-16 text-xs text-gray-400 text-right">вес {{ weight }}</div>
+                <div class="w-16 text-xs font-mono text-gray-500 text-right">
+                    ×{{ "%.3f"|format(val * weight) }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% elif not is_new %}
+<div class="mt-8 bg-gray-50 rounded-lg p-4 text-sm text-gray-400 text-center">
+    Скоры появятся когда заведение попадёт в рекомендации
+</div>
+{% endif %}
+{% endif %}
 {% endblock %}
