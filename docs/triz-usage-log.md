@@ -16,6 +16,14 @@ TRIZ здесь ведётся вручную как shared artifact и не з�
 
 ## Entries
 
+- 2026-06-01
+  - Task ID or task title: Codex worktree deep link and dirty finish guard
+  - Why TRIZ was required: нетривиальный process/tooling bugfix на общем task conveyor seam, влияющий на будущие Codex handoff и безопасность cleanup
+  - Contradiction: нужно автоматически переводить владельца в точный созданный worktree и уметь делать recovery-cleanup, но нельзя считать best-effort `codex app` доказательством открытого чата и нельзя удалять dirty task-worktree только потому, что HEAD уже опубликован
+  - Principles or approach: сегментация launch attempt и verified chat state; guard-before-cleanup для published-branch recovery; точечное изменение Python conveyor без переноса тяжёлого JS-conveyor
+  - What was resolved: `task:start` теперь делает exact-worktree deep link и сохраняет честный `openStatus=unverified`; `task:finish` не делает recovery-cleanup для dirty worktree и отправляет такую задачу в обычный publish flow
+  - Fallback or debt: в `Food-consierge` пока нет Codex thread read-back API внутри Python conveyor, поэтому deep link остаётся unverified до внешней проверки
+
 - 2026-04-04
   - Task ID or task title: auth fallback для `task:finish` / `task:commit`
   - Why TRIZ was required: нетривиальный process/tooling bugfix на общем publish seam с влиянием на все task-worktree publish flows

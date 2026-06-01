@@ -1,5 +1,81 @@
 # QA implementation log
 
+## 2026-06-01 17:48 — Task start deep link and dirty finish cleanup guard
+
+- Plan: `N/A` (точечный tooling bugfix по подтверждённому cross-project scope)
+- Commit: `pending`
+- Scope:
+  - `scripts/task_worktree.py`
+  - `food-concierge/tests/test_task_worktree.py`
+  - `.memory-bank/code-rules.md`
+  - `docs/task-conveyor-user-guide.md`
+  - `docs/triz-usage-log.md`
+  - `docs/qa-implementation-log.md`
+
+### Intent
+
+- сделать Python `task:start` совместимым с общим Codex Desktop handoff fix;
+- открывать/регистрировать точный созданный worktree через `codex://new?path=<worktreePath>`;
+- не выдавать best-effort запуск `codex app` за подтверждённый открытый чат без read-back;
+- защитить `task:finish` от удаления dirty task-worktree в already-published recovery path, отправляя такой worktree в обычный publish flow.
+
+### Defect triage
+
+- Situation: `task:start` создавал правильный worktree, но полагался только на `codex app <worktreePath>`; во время проверки также обнаружено, что `task:finish` может выполнить cleanup, если HEAD уже опубликован, даже при uncommitted diff.
+- Defect class: process/tooling handoff verification gap plus cleanup data-loss guard gap.
+- Broken invariant: best-effort launch не является opened-chat proof; recovery-cleanup не должен обходить publish flow при незакоммиченной работе.
+- Shared seam: `scripts/task_worktree.py::open_codex_app` и published-branch branch in `finish_task`.
+- Systemic fix: обновлены общие Python seam'ы открытия и cleanup recovery, а не отдельные call-sites.
+
+### Stage history
+
+1. Stage: Codex Desktop handoff fix
+- Result: `PASS`
+- Notes:
+  - добавлен `codex://new?path=...&prompt=...` deep link после best-effort `codex app`;
+  - task-state теперь сохраняет `openedChat`, `openAttempted`, `openCommand`, `openDiagnostics`;
+  - без read-back `openStatus` остаётся `unverified`.
+
+2. Stage: dirty cleanup guard
+- Result: `PASS`
+- Notes:
+  - before published-branch cleanup, `task:finish` checks `git status --porcelain`;
+  - dirty task-worktree skips recovery-cleanup and continues through the normal publish helper.
+
+3. Stage: regression coverage and docs
+- Result: `PASS`
+- Notes:
+  - добавлены tests на deep link exact path/prompt и dirty published-cleanup blocker;
+  - `.memory-bank/code-rules.md`, task conveyor guide и TRIZ log синхронизированы.
+
+### QA
+
+- Deterministic checks run:
+  - `python3 -m py_compile scripts/task_worktree.py` -> `PASS`
+  - `python3 -m unittest discover -s food-concierge/tests -p 'test_task_worktree.py'` -> `PASS`
+  - `git diff --check` -> `PASS`
+  - `npm run task:commit:dry-run` -> `PASS`
+- Wider baseline check:
+  - `../scripts/repo_python.sh -m pytest` from `food-concierge/` -> `FAIL` (`1509 passed`, `4 failed`, `1 xfailed`, `1 xpassed`)
+- Full-suite baseline failures observed:
+  - `tests/test_exploration.py::TestCuisineSimilarity::test_no_user_prefs`
+  - `tests/test_golden_engine.py::test_golden_engine_cases[T13-008]`
+  - `tests/test_golden_engine.py::test_golden_engine_cases[T19-015]`
+  - `tests/test_profile_parser.py::test_format_profile_for_confirmation_restrictions`
+- Scope relation:
+  - the 4 full-suite failures are product/parser/ranking expectations and do not touch `scripts/task_worktree.py` or `food-concierge/tests/test_task_worktree.py`.
+
+### Standing Orders compliance (soft)
+
+- Перед mutating-правками было дано краткое объяснение.
+- Placeholder-реализация не использовалась.
+- Секреты и env-значения не раскрывались.
+
+### baseline debt changes
+
+- `docs/qa-baseline.md` unchanged.
+- New debt items added: `0`.
+
 ## 2026-04-04 21:27 — Task finish auth fallback: use git credential helper before failing publish
 
 - Plan: `plans/2026-04-04-fix-task-finish-auth.md`

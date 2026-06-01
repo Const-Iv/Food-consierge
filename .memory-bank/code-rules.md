@@ -87,7 +87,9 @@
   - `npm run task:list`
 - In chat, explicit commands `Создай новый worktree "..."`, `Заверши задачу`, `Покажи активные worktree`, and `коммит` map to the repo-local task conveyor and publish flows.
 - `task:start` must create a dedicated task worktree from the latest `origin/main`.
+- `task:start` must open/register the exact created worktree through Codex Desktop's `codex://new?path=<worktreePath>` deep link after the best-effort `codex app <worktreePath>` launch; without read-back verification it must report `openStatus=unverified` instead of claiming the chat is opened.
 - `task:finish` must run from the task worktree, reuse `npm run task:commit` as the publish engine, sync local `main`, and clean up the task worktree only after successful publish.
+- `task:finish` must not remove a task worktree when the branch HEAD is already in `origin/main` but the worktree has uncommitted changes; it must route the dirty worktree through the normal publish flow instead of recovery-cleanup.
 - Before merge, the branch owner must sync with the latest `main`, resolve conflicts, and rerun the relevant QA gate on the final branch state.
 - Merge into `main` only after the relevant QA gate passes.
 - After merge or abandonment, remove the local `worktree` and delete or close the branch unless there is an explicit reason to keep it.

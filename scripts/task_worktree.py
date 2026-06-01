@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import secrets
 import subprocess
 import sys
@@ -202,29 +203,57 @@ def resolve_owner(repo_root: Path, explicit_owner: str | None) -> tuple[str, str
     )
 
 
-def open_codex_app(worktree_path: Path) -> dict[str, Any]:
-    try:
-        completed = subprocess.run(
-            ["codex", "app", str(worktree_path)],
-            text=True,
-            capture_output=True,
-            check=False,
-            env=python_runtime.subprocess_env(),
-        )
-    except OSError as exc:
-        return {
-            "opened": False,
-            "warning": f"Cannot open Codex app automatically: {exc}",
-        }
-    if completed.returncode == 0:
-        return {
-            "opened": True,
-            "warning": None,
-        }
-    reason = completed.stderr.strip() or completed.stdout.strip() or f"exit {completed.returncode}"
+def build_codex_new_thread_url(worktree_path: Path, seed_message: str | None = None) -> str:
+    params = f"path={quote(str(worktree_path), safe='')}"
+    if seed_message:
+        params += f"&prompt={quote(seed_message, safe='')}"
+    return f"codex://new?{params}"
+
+
+def format_command(command: list[str]) -> str:
+    return " ".join(shlex.quote(part) for part in command)
+
+
+def open_codex_app(worktree_path: Path, seed_message: str | None = None) -> dict[str, Any]:
+    deep_link = build_codex_new_thread_url(worktree_path, seed_message)
+    attempts = [
+        ["codex", "app", str(worktree_path)],
+        ["open", deep_link],
+    ]
+    diagnostics: list[str] = []
+    successful_attempts = 0
+
+    for command in attempts:
+        try:
+            completed = subprocess.run(
+                command,
+                text=True,
+                capture_output=True,
+                check=False,
+                env=python_runtime.subprocess_env(),
+            )
+        except OSError as exc:
+            diagnostics.append(f"{format_command(command)}: {exc}")
+            continue
+
+        if completed.returncode == 0:
+            successful_attempts += 1
+            diagnostics.append(f"{format_command(command)}: ok")
+            continue
+
+        reason = completed.stderr.strip() or completed.stdout.strip() or f"exit {completed.returncode}"
+        diagnostics.append(f"{format_command(command)}: {reason}")
+
+    status = "unverified" if successful_attempts else "failed"
+    warning = None if successful_attempts else f"Cannot open Codex app automatically: {'; '.join(diagnostics)}"
     return {
         "opened": False,
-        "warning": f"Cannot open Codex app automatically: {reason}",
+        "attempted": True,
+        "status": status,
+        "warning": warning,
+        "command": " && ".join(format_command(command) for command in attempts),
+        "deepLink": deep_link,
+        "diagnostics": diagnostics,
     }
 
 
@@ -443,13 +472,21 @@ def start_task(args: argparse.Namespace) -> int:
         "pullRequestUrl": None,
         "publishedSubject": None,
         "openStatus": "pending" if args.open else "skipped",
+        "openedChat": False,
+        "openAttempted": False,
+        "openCommand": None,
+        "openDiagnostics": [],
     }
     state_path = save_task_state(common_dir, state)
 
     open_info = None
     if args.open:
-        open_info = open_codex_app(worktree_path)
-        state["openStatus"] = "opened" if open_info["opened"] else "failed"
+        open_info = open_codex_app(worktree_path, seed_message)
+        state["openStatus"] = open_info["status"]
+        state["openedChat"] = open_info["opened"]
+        state["openAttempted"] = open_info["attempted"]
+        state["openCommand"] = open_info["command"]
+        state["openDiagnostics"] = open_info["diagnostics"]
         update_task_state(common_dir, state_path, state)
 
     payload = {
@@ -501,7 +538,7 @@ def list_tasks(args: argparse.Namespace) -> int:
                 "pullRequestUrl": state.get("pullRequestUrl"),
                 "lastError": state.get("lastError"),
                 "resumeCommand": state.get("resumeCommand"),
-                "reopenCommand": f"codex app {worktree_path}" if worktree_path else None,
+                "reopenCommand": f"open {build_codex_new_thread_url(Path(worktree_path))}" if worktree_path else None,
                 "statePath": state.get("statePath"),
             }
         )
@@ -544,7 +581,8 @@ def finish_task(args: argparse.Namespace) -> int:
 
     remote = state.get("remote") or DEFAULT_REMOTE
     base_branch = state.get("baseBranch") or DEFAULT_BASE_BRANCH
-    if branch_head_is_published(repo_root, remote, base_branch):
+    dirty_entries = list_dirty_entries(repo_root)
+    if branch_head_is_published(repo_root, remote, base_branch) and not dirty_entries:
         state["publishStatus"] = "published"
         state["publishedAt"] = state.get("publishedAt") or to_iso_datetime()
         state["publishedSubject"] = state.get("publishedSubject") or commit_publish.git_output(
