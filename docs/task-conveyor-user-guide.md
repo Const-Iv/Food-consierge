@@ -28,7 +28,8 @@
 4. Создаёт отдельную ветку по шаблону `<owner>/<task-id>-<slug>`.
 5. Создаёт отдельный worktree в `~/.codex/worktrees/food-consierge/*`.
 6. Записывает task-state в `$(git rev-parse --git-common-dir)/codex-task-pipeline/tasks/*.json`.
-7. Открывает новый workspace через `codex app <worktreePath>`.
+7. Пробует открыть новый workspace через `codex app <worktreePath>`, затем регистрирует точный путь в Codex Desktop через `codex://new?path=<worktreePath>&prompt=<seed>`.
+8. Сохраняет `openStatus=unverified`, если нет read-back подтверждения, вместо того чтобы выдавать best-effort запуск за гарантированно открытый чат.
 
 ## Что делает `task:finish`
 
@@ -50,6 +51,7 @@
 4. После успешного publish `task:finish` удаляет локальный worktree и локальную ветку.
 5. Если publish или QA падают, cleanup не выполняется: worktree, ветка и task-state сохраняются для продолжения работы.
 6. Если publish был завершён вручную и HEAD ветки уже вошёл в `origin/main`, повторный `npm run task:finish` выполняет recovery-cleanup без повторного publish.
+7. Если при таком recovery-cleanup в task-worktree есть uncommitted changes, `task:finish` идёт через обычный publish flow вместо cleanup, чтобы не удалить незакоммиченную работу.
 
 ## Chat-команды
 
