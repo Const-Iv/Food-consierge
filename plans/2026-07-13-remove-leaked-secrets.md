@@ -48,7 +48,7 @@
 - [x] Gitleaks по текущему дереву и переписанной истории даёт 0 реальных findings.
 - [x] Force-push завершён, свежий удалённый клон повторно проверен.
 - [x] GitHub security settings прочитаны после попытки записи: native feature недоступна по тарифу, добавлен CI fallback.
-- [ ] Временный replacement-файл уничтожен.
+- [x] Временный replacement-файл уничтожен.
 
 ## Проверка
 
@@ -73,3 +73,5 @@
 - Изменились 11 GitHub-owned PR refs; для удаления cached views и PR refs требуется GitHub Support.
 - Native Secret Protection/Push Protection: GitHub API вернул `Advanced security has not been purchased (HTTP 422)`.
 - Fallback: pinned Gitleaks workflow на pull request, push в `main` и ручной запуск.
+- GitHub Actions read-back: PR-run и push-run `29260879099` завершились `success`.
+- Временный replacement-файл, rewrite/fresh-clone каталоги и локально установленные audit tools удалены.
