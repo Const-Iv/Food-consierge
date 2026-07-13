@@ -1,7 +1,8 @@
 import { stitch } from "@google/stitch-sdk";
 
-const STITCH_API_KEY = "***REMOVED-SENSITIVE-DATA***";
-process.env.STITCH_API_KEY = STITCH_API_KEY;
+import { requireEnv } from "./require_env.mjs";
+
+process.env.STITCH_API_KEY = requireEnv("STITCH_API_KEY");
 
 const prompt = `
 Design a modern, premium landing page for "Food Concierge" — an AI-powered Telegram bot that gives personalized restaurant recommendations.
