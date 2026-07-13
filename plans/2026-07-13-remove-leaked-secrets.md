@@ -42,12 +42,12 @@
 
 ## Критерии приёмки
 
-- [ ] Тест `requireEnv` проходит для present, missing и whitespace-only значений.
-- [ ] Все три Stitch-скрипта проходят синтаксическую проверку.
-- [ ] Поиск обоих исходных значений в текущем дереве даёт 0 совпадений.
-- [ ] Gitleaks по текущему дереву и переписанной истории даёт 0 реальных findings.
-- [ ] Force-push завершён, свежий удалённый клон повторно проверен.
-- [ ] GitHub security settings прочитаны после записи.
+- [x] Тест `requireEnv` проходит для present, missing и whitespace-only значений.
+- [x] Все три Stitch-скрипта проходят синтаксическую проверку.
+- [x] Поиск обоих исходных значений в текущем дереве даёт 0 совпадений.
+- [x] Gitleaks по текущему дереву и переписанной истории даёт 0 реальных findings.
+- [x] Force-push завершён, свежий удалённый клон повторно проверен.
+- [x] GitHub security settings прочитаны после попытки записи: native feature недоступна по тарифу, добавлен CI fallback.
 - [ ] Временный replacement-файл уничтожен.
 
 ## Проверка
@@ -64,3 +64,12 @@
 
 - [x] Подтверждено пользователем запросом «сделай 2–4 пункты».
 
+## Фактические результаты
+
+- PR с удалением tracked-секретов: `#11`.
+- Переписаны и принудительно обновлены четыре remote branch refs; tags отсутствовали.
+- Fresh clone: 0 совпадений двух fingerprints, 0 Gitleaks findings, env regression-тест прошёл.
+- `git-filter-repo` First Changed Commit: `16cffb50bc89eb4eef0a81867f1281fdf690d75b`.
+- Изменились 11 GitHub-owned PR refs; для удаления cached views и PR refs требуется GitHub Support.
+- Native Secret Protection/Push Protection: GitHub API вернул `Advanced security has not been purchased (HTTP 422)`.
+- Fallback: pinned Gitleaks workflow на pull request, push в `main` и ручной запуск.
