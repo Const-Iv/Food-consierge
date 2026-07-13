@@ -1226,7 +1226,7 @@ Expected: все тесты PASS.
 - [ ] **Step 3: Set env vars and do a smoke run (5 venues)**
 
 ```bash
-export FIRECRAWL_API_KEY=fc-72c5e47ee0144786b76fb789371b9f53
+export FIRECRAWL_API_KEY="<set-locally>"
 export CLAUDE_PROXY_API_KEY=<ключ>
 export TELEGRAM_TOKEN=dummy
 

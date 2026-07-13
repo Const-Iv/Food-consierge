@@ -1,7 +1,9 @@
 import { stitch } from "@google/stitch-sdk";
 import { writeFileSync, mkdirSync } from "fs";
 
-process.env.STITCH_API_KEY = "AQ.Ab8RN6LrDXYbNl1J5ekih1IuYbEe62KqhHNv96hiw6Czhihm7g";
+import { requireEnv } from "./require_env.mjs";
+
+process.env.STITCH_API_KEY = requireEnv("STITCH_API_KEY");
 
 const DESIGN = `Style: warm cream background #fefccf, terracotta primary #9f402d, amber secondary #795900, amber container #ffbf00, Noto Serif bold headlines, Inter body text, rounded corners 16px cards, NO borders — use tonal surface shifts, Material Symbols Outlined icons, ambient shadows (6% opacity, 32px blur). Russian language. Mobile 375px.`;
 

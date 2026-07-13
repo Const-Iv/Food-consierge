@@ -1,7 +1,9 @@
 import { stitch } from "@google/stitch-sdk";
 import { writeFileSync, mkdirSync } from "fs";
 
-process.env.STITCH_API_KEY = "AQ.Ab8RN6LrDXYbNl1J5ekih1IuYbEe62KqhHNv96hiw6Czhihm7g";
+import { requireEnv } from "./require_env.mjs";
+
+process.env.STITCH_API_KEY = requireEnv("STITCH_API_KEY");
 
 const DESIGN_CONTEXT = `
 DESIGN SYSTEM — Food Concierge "The Culinary Curator":
